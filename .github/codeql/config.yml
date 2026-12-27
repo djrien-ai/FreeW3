@@ -1,0 +1,9 @@
+name: FreeW3
+paths-ignore:
+  - TransparentBrowser/pdfjs/build
+  - TransparentBrowser/pdfjs/pdf-lib
+  - TransparentBrowser/pdfjs/web/viewer.mjs
+  - TransparentBrowser/pdfjs/web/wasm
+  - TransparentBrowser/editor/monaco
+  - TransparentBrowser/terminal/xterm.js
+  - TransparentBrowser/terminal/addon-fit.js

@@ -123,7 +123,7 @@ public static class Firewall
         (FirewallParts.Other, "Other", "Pings, reports and everything that fits nowhere else.")
     ];
 
-    public static string PartsText(FirewallParts parts) => string.Join(", ", Parts.Where(p => parts.HasFlag(p.Part)).Select(p => p.Name.ToLowerInvariant()));
+    public static string PartsText(FirewallParts parts) => string.Join(", ", Parts.Where(p => parts.HasFlag(p.Part)).Select(p => p.Name.ToLowerInvariant().Replace(" pc", " PC").Replace("https", "HTTPS")));
 
     // ---- Uitvoeren en inlezen ----
 

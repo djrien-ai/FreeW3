@@ -18,7 +18,7 @@ public static class StartPage
         ["/logo.png"] = ("logo.png", "image/png"), ["/over"] = ("over.html", "text/html; charset=utf-8"), ["/basis"] = ("basis.html", "text/html; charset=utf-8"), ["/help"] = ("help.html", "text/html; charset=utf-8"), ["/help.js"] = ("help.js", "text/javascript; charset=utf-8"), ["/help.css"] = ("help.css", "text/css; charset=utf-8"), ["/pagina.css"] = ("pagina.css", "text/css; charset=utf-8")
     };
 
-    public static string TitleOf(string url) => url.StartsWith(About) ? "About FreeW3" : url.StartsWith(Help) ? "Help" : url.StartsWith(Basics) ? "IT basics" : "Home page";
+    public static string TitleOf(string url) => url.StartsWith(About) ? "About FreeW3" : url.StartsWith(Help) ? "Help" : url.StartsWith(Basics) ? "IT basics" : "Start page";
 
     /// <summary>De eigen achtergrond, een kopie in de gegevensmap van de browser.</summary>
     public static string OwnImage { get; set; } = "";

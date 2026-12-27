@@ -1,11 +1,11 @@
 <UserControl x:Class="TransparentBrowser.SshPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="SshPage" AutomationProperties.Name="SSH-terminal">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="SshPage" AutomationProperties.Name="SSH terminal">
     <Grid>
         <ScrollViewer x:Name="LoginPanel" VerticalScrollBarVisibility="Auto">
             <WrapPanel Margin="16">
                 <StackPanel Width="560" Margin="0,0,24,16">
-                    <TextBlock Text="SSH-terminal" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <TextBlock Text="SSH terminal" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>

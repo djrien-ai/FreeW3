@@ -255,7 +255,7 @@ public partial class SshPage : UserControl
         TitleText.Text = text;
         Post(new { regel = text }); // Wat op het scherm stond, blijft leesbaar.
         (CloseButton.Visibility, AgainButton.Visibility) = (Visibility.Collapsed, Visibility.Visible);
-        _title("SSH-terminal");
+        _title("SSH terminal");
     }
 
     /// <summary>Sluit de verbinding en het scherm.</summary>
@@ -268,7 +268,7 @@ public partial class SshPage : UserControl
         CloseView();
         (LoginPanel.Visibility, TerminalPanel.Visibility) = (Visibility.Visible, Visibility.Collapsed);
         StateText.Text = why;
-        _title("SSH-terminal");
+        _title("SSH terminal");
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Stop("The connection is closed.");
