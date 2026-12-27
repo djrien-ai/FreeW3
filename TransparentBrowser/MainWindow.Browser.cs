@@ -494,23 +494,23 @@ public partial class MainWindow
     /// <summary>Alleen kopieën van bestanden: aanmeldingen, cookies en instellingen van sites blijven.</summary>
     private async Task ClearCacheAsync()
     {
-        if (AnyCore is not { } core) { StatusText.Text = "Open a website first, then clear the cache."; return; }
-        await RunExclusiveAsync(async () =>
+        StatusText.Text = "Clearing the cache…";
+        try
         {
-            StatusText.Text = "Clearing the cache…";
-            await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage);
+            // Werkt ook zonder open website: dan even met een lege pagina op de achtergrond.
+            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage); return true; });
             StatusText.Text = "The cache of all sites has been cleared. You are still signed in everywhere.";
-        });
+        }
+        catch (Exception ex) { StatusText.Text = $"Could not clear the cache: {ex.Message}"; }
     }
 
     private async void ClearData_Click(object sender, RoutedEventArgs e)
     {
-        if (AnyCore is not { } core) { StatusText.Text = "Open a website first, then erase."; return; }
         if (MessageBox.Show(this, "Erase all cookies, cache and history of this browser, including those of the tools and Pro sessions? You will be signed out everywhere, including protected sites.",
                 "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
         {
-            await core.Profile.ClearBrowsingDataAsync();
+            await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
             _history.Remove(_history.Entries.ToList());
             foreach (var tab in AllTabs) tab.Visit = null;
             _history.Save();
