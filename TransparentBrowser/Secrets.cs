@@ -40,6 +40,14 @@ public static class Secrets
         File.Move(path + ".tmp", path, overwrite: true);
     }
 
+    /// <summary>Virusscanners en back-ups houden een bestand soms heel even vast: dan nog een paar keer proberen.</summary>
+    internal static byte[] Read(string path)
+    {
+        for (int i = 0; ; i++)
+            try { return File.ReadAllBytes(path); }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && i < 5 && File.Exists(path)) { Thread.Sleep(100); }
+    }
+
     internal static string MirrorOf(string path) => path + ".bak";
 
     /// <summary>Het tweede exemplaar is altijd gelijk aan het eerste: zo blijven er geen sleutels van gewiste bestanden of van een oud slot achter.</summary>
@@ -52,7 +60,7 @@ public static class Secrets
     /// <summary>Bij een ander slot mag dit niet stil mislukken: het tweede exemplaar zou anders met de oude bescherming blijven liggen.</summary>
     internal static void MirrorOrFail(string path, byte[] data)
     {
-        if (!File.Exists(MirrorOf(path)) || !File.ReadAllBytes(MirrorOf(path)).AsSpan().SequenceEqual(data)) Replace(MirrorOf(path), data);
+        if (!File.Exists(MirrorOf(path)) || !Read(MirrorOf(path)).AsSpan().SequenceEqual(data)) Replace(MirrorOf(path), data);
     }
 
     /// <summary>Leest een gevoelig bestand. Is het weg of beschadigd, dan komt het terug uit het tweede exemplaar.</summary>
@@ -65,7 +73,7 @@ public static class Secrets
         foreach (var file in new[] { path, MirrorOf(path) })
         {
             if (!File.Exists(file)) continue;
-            var data = File.ReadAllBytes(file);
+            var data = Read(file); // Wel aanwezig maar bezet: een fout, want het tweede exemplaar kan ouder zijn.
             try
             {
                 if (System.Text.Json.JsonSerializer.Deserialize<T>(Unprotect(data)) is not { } result) throw new InvalidDataException("The file is empty.");
@@ -76,7 +84,7 @@ public static class Secrets
             }
             catch (Exception ex) when (ex is CryptographicException or System.Text.Json.JsonException or InvalidDataException) { problem ??= ex; }
         }
-        return problem is null ? null : throw problem;
+        return problem is null ? null : throw (problem as CryptographicException ?? new CryptographicException($"{Path.GetFileName(path)} is damaged.", problem));
     }
 
     // ---- Alles omzetten na een ander slot ----
@@ -93,7 +101,7 @@ public static class Secrets
         foreach (var file in IsDoubled(path) ? new[] { path, MirrorOf(path) } : [path])
         {
             if (!File.Exists(file)) continue;
-            var data = File.ReadAllBytes(file);
+            var data = Read(file);
             try { return (data, sensitive ? Unprotect(data) : Uncover(data)); }
             catch (CryptographicException ex) { problem ??= ex; }
         }
@@ -108,7 +116,7 @@ public static class Secrets
         {
             var (data, plain) = ReadEither(path, sensitive);
             var fresh = open ? sensitive ? WindowsProtect(plain) : plain : Vault!.IsCurrent(data) ? data : Vault.Protect(plain);
-            if (!File.Exists(path) || !fresh.AsSpan().SequenceEqual(File.ReadAllBytes(path))) Replace(path, fresh);
+            if (!File.Exists(path) || !fresh.AsSpan().SequenceEqual(Read(path))) Replace(path, fresh);
             if (IsDoubled(path)) MirrorOrFail(path, fresh); // Mislukt dit, dan blijven de oude sleutels en het slot nog bestaan.
         }
         if (open) return;

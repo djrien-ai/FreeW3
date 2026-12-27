@@ -21,11 +21,12 @@ public partial class LockWindow : Window
     public bool ByCode { get; private set; }
     public bool WantsSwitch => SwitchBox.IsChecked == true;
 
-    public LockWindow(string file, bool running)
+    /// <param name="slot">Het slot dat nu in gebruik is; anders komt het van schijf.</param>
+    public LockWindow(string file, bool running, VaultSlot? slot = null)
     {
         InitializeComponent();
         _file = file;
-        _slot = Vault.ReadHeader(file).Slots.First(s => s.Kind == "gewoon");
+        _slot = slot ?? Vault.ReadHeader(file).Slots.First(s => s.Kind == "gewoon");
         CodeButton.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
         if (running) (WindowState, Topmost) = (WindowState.Maximized, true);
         ShowMode();

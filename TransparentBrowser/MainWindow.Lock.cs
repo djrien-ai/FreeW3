@@ -50,7 +50,7 @@ public partial class MainWindow
         {
             while (true)
             {
-                var screen = new LockWindow(VaultFile, running: true);
+                var screen = new LockWindow(VaultFile, running: true, Secrets.Vault.Slot);
                 screen.ShowDialog();
                 if (screen.Result is not null) { if (screen.WantsSwitch) Dispatcher.InvokeAsync(ChangeLock); break; }
                 // Weggeklikt zonder te openen: FreeW3 sluiten mag wel.
@@ -101,9 +101,10 @@ public partial class MainWindow
         try
         {
             Secrets.Convert(DataFolder, open: true);
-            DeviceKey.Forget(Secrets.Vault!.Slot.DeviceData);
+            var device = Secrets.Vault!.Slot.DeviceData;
+            Vault.Delete(VaultFile); // Mislukt dit, dan blijft het slot met zijn sleutel gewoon werken.
             Secrets.Vault = null;
-            Vault.Delete(VaultFile);
+            DeviceKey.Forget(device);
             Log.Clear();
             StatusText.Text = "The lock has been removed.";
         }

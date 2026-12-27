@@ -60,16 +60,21 @@ public sealed class Vault
     public static bool Exists(string file) => File.Exists(file) || File.Exists(Secrets.MirrorOf(file));
 
     /// <summary>De kop, uit het eerste exemplaar dat te lezen is. Wijzigt niets op schijf: of hij echt klopt, blijkt pas bij het openen.</summary>
-    public static VaultHeader ReadHeader(string file) => Headers(file)[0].Header;
+    public static VaultHeader ReadHeader(string file) => Headers(file, out _)[0].Header;
 
-    private static List<(VaultHeader Header, byte[] Data)> Headers(string file)
+    /// <summary>Alle verschillende koppen die te lezen zijn. Eén onleesbaar exemplaar houdt het andere niet tegen.</summary>
+    /// <param name="complete">false: er is nog een exemplaar, maar dat was niet te lezen.</param>
+    private static List<(VaultHeader Header, byte[] Data)> Headers(string file, out bool complete)
     {
         Exception? problem = null;
+        complete = true;
         var found = new List<(VaultHeader Header, byte[] Data)>();
         foreach (var copy in new[] { file, Secrets.MirrorOf(file) })
         {
             if (!File.Exists(copy)) continue;
-            var data = File.ReadAllBytes(copy);
+            byte[] data;
+            try { data = Secrets.Read(copy); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem ??= ex; complete = false; continue; }
             if (found.Any(f => f.Data.AsSpan().SequenceEqual(data))) continue;
             try { found.Add((JsonSerializer.Deserialize<VaultHeader>(data) is { Slots.Count: > 0 } header ? header : throw new InvalidDataException("The vault header is empty."), data)); }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { problem ??= ex; }
@@ -81,22 +86,22 @@ public sealed class Vault
     private static Vault? OpenEither(string file, string kind, VaultInput input)
     {
         Vault? unsure = null;
-        var all = Headers(file);
+        var all = Headers(file, out bool complete);
         foreach (var (header, data) in all)
         {
             var vault = header.Slots.Where(s => s.Kind == kind).Select(slot => TryOpen(file, header, slot, KeyOf(slot, input))).FirstOrDefault(v => v is not null);
             if (vault is null) continue;
             if (header.Check.Length > 0 && CheckOf(header, vault._ring[vault._current]).AsSpan().SequenceEqual(header.Check))
             {
-                try { if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(data)) Secrets.Replace(file, data); }
+                try { if (!File.Exists(file) || !Secrets.Read(file).AsSpan().SequenceEqual(data)) Secrets.Replace(file, data); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"The lock was not repaired: {ex.GetType().Name}"); }
                 Secrets.Mirror(file, data);
                 return vault;
             }
             unsure ??= vault;
         }
-        // Een kop van voor 0.21.1 heeft nog geen controlegetal. Zonder ander exemplaar dat iets anders zegt, krijgt hij er nu een.
-        if (unsure is { Header.Check.Length: 0 } && all.Count == 1)
+        // Een kop van voor 0.21.1 heeft nog geen controlegetal. Alleen als er zeker geen ander exemplaar is dat iets anders zegt, krijgt hij er nu een.
+        if (unsure is { Header.Check.Length: 0 } && complete && all.Count == 1)
         {
             try { unsure.WriteHeader(unsure.Header, unsure._ring[unsure._current]); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"No second copy of the lock: {ex.GetType().Name}"); }
@@ -188,9 +193,18 @@ public sealed class Vault
         header.Check = CheckOf(header, master);
         var data = JsonSerializer.SerializeToUtf8Bytes(header);
         // Het tweede exemplaar eerst: mislukt dat, dan is er niets veranderd en werkt de oude sleutel gewoon verder.
+        // Beide oude exemplaren worden vooraf gelezen, zodat terugdraaien geen enkele leesfout meer kan geven.
+        var mirror = Secrets.MirrorOf(_file);
+        if (File.Exists(_file)) Secrets.Read(_file);
+        var before = File.Exists(mirror) ? Secrets.Read(mirror) : null;
         Secrets.MirrorOrFail(_file, data);
         try { Secrets.Replace(_file, data); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { if (File.Exists(_file)) Secrets.Mirror(_file, File.ReadAllBytes(_file)); else File.Delete(Secrets.MirrorOf(_file)); throw; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (before is not null) Secrets.Mirror(_file, before);
+            else try { File.Delete(mirror); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"The second copy of the lock was not removed: {inner.GetType().Name}"); }
+            throw;
+        }
     }
 
     private static byte[]? KeyOf(VaultSlot slot, VaultInput input)

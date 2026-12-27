@@ -51,7 +51,13 @@ public partial class App : Application
         if (Vault.Exists(TransparentBrowser.MainWindow.VaultFile))
         {
             Theme.Apply(BrowserSettings.Themes[0]);
-            var screen = new LockWindow(TransparentBrowser.MainWindow.VaultFile, running: false);
+            LockWindow screen;
+            try { screen = new LockWindow(TransparentBrowser.MainWindow.VaultFile, running: false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or InvalidOperationException)
+            {
+                MessageBox.Show($"FreeW3 could not read its lock: {ex.Message}\n\nNothing was erased. Close other programs that may be using it, or restart the PC, and try again.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Error);
+                instance.Dispose(); Environment.Exit(1); return;
+            }
             screen.ShowDialog();
             if (screen.Result is not { } vault) { instance.Dispose(); Environment.Exit(0); return; }
             Secrets.Vault = vault;

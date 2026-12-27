@@ -677,6 +677,17 @@ File.WriteAllBytes(lockFile, Dent("herstel")); Check("Reserve: beschadigde herst
 File.WriteAllBytes(lockFile, Dent("gewoon")); Check("Reserve: fout wachtwoord verandert niets", Vault.Open(lockFile, new("zomaar iets", null, null)) is null && File.ReadAllBytes(lockFile + ".bak").AsSpan().SequenceEqual(goodLock)); File.WriteAllBytes(lockFile, goodLock);
 var oldLock = Vault.ReadHeader(lockFile); oldLock.Check = []; File.WriteAllBytes(lockFile, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(oldLock)); File.Delete(lockFile + ".bak");
 Check("Reserve: kop van een vorige versie krijgt controle en tweede exemplaar", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Vault.ReadHeader(lockFile).Check.Length == 32 && Same(lockFile));
+// Een exemplaar dat een ander programma vasthoudt, mag het starten niet tegenhouden, en telt niet als "er is geen ander".
+FileStream Hold(string f) => new(f, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+foreach (var busy in new[] { lockFile + ".bak", lockFile })
+    using (Hold(busy)) Check($"Reserve: {Path.GetFileName(busy)} bezet, het slot opent toch", Vault.ReadHeader(lockFile).Slots.Count == 2 && Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null);
+Check("Reserve: na bezet zijn ze nog gelijk", Same(lockFile));
+var unmarked = Vault.ReadHeader(lockFile); unmarked.Check = []; var unmarkedData = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(unmarked); var marked = File.ReadAllBytes(lockFile); File.WriteAllBytes(lockFile, unmarkedData);
+using (Hold(lockFile + ".bak")) Check("Reserve: oude kop wordt niet bijgewerkt zolang het andere exemplaar bezet is", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && File.ReadAllBytes(lockFile).AsSpan().SequenceEqual(unmarkedData));
+File.WriteAllBytes(lockFile, marked);
+using (Hold(lockFile)) using (Hold(lockFile + ".bak")) Check("Reserve: allebei bezet is een fout", Fails(() => Vault.ReadHeader(lockFile)));
+using (Hold(indexFile)) Check("Reserve: bezette lijst valt niet terug op een misschien oudere", Fails(() => new FileStore(root)));
+Check("Reserve: daarna is de lijst er nog", new FileStore(root).Files.Count == 2 && Bins() == 2);
 // Een ander slot is pas klaar als ook het tweede exemplaar om is. Een map op die plaats laat het schrijven mislukken.
 File.Delete(lockFile + ".bak"); Directory.CreateDirectory(lockFile + ".bak"); var beforeKey = File.ReadAllBytes(lockFile);
 Check("Reserve: slot wijzigen mislukt helemaal of niet", Fails(() => Secrets.Vault!.Rekey(new VaultSlot { Lock = LockKind.Password }, new("derde wachtwoord", null, null), Vault.NewCode(), Low)) && File.ReadAllBytes(lockFile).AsSpan().SequenceEqual(beforeKey)); Directory.Delete(lockFile + ".bak"); Check("Reserve: daarna werkt het oude nog", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
