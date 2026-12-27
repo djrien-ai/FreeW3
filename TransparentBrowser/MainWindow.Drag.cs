@@ -165,6 +165,7 @@ public partial class MainWindow
     private async void Dock(TabWindow window, int? place = null)
     {
         var tab = window.Tab;
+        if (window.Full.On) LeaveFull(tab); // Voor het verhuizen: de speler hoort bij dat venster.
         window.Docking = true;
         foreach (var part in new FrameworkElement?[] { tab.View, tab.Inner }.OfType<FrameworkElement>())
         {

@@ -27,6 +27,7 @@ public partial class PlayerPage : UserControl
         MessageText.Text = "Loading…";
         _watch.Tick += (_, _) => Watch();
         Loaded += (_, _) => Focus();
+        _host.Clicked += twice => Click(twice);
         _host.Ready += window =>
         {
             if (_player is not null) return;
@@ -68,6 +69,7 @@ public partial class PlayerPage : UserControl
             FullPopup.Child = null;
             ControlBar.Width = double.NaN;
             Layout.Children.Insert(0, ControlBar);
+            _host.HideMouse = false;
             Cursor = null;
         }
         Dispatcher.InvokeAsync(() => Focus(), DispatcherPriority.Input);
@@ -86,11 +88,19 @@ public partial class PlayerPage : UserControl
             FullPopup.VerticalOffset = Layout.ActualHeight - ControlBar.DesiredSize.Height;
         }
         FullPopup.IsOpen = show;
-        Cursor = show ? null : Cursors.None;
+        _host.HideMouse = !show && Window.GetWindow(this)?.IsActive == true;
+        Cursor = _host.HideMouse ? Cursors.None : null;
     }
 
     private void Full_Click(object sender, RoutedEventArgs e) => FullScreenAsked?.Invoke();
-    private void Screen_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) { Focus(); if (e.ClickCount == 2) { e.Handled = true; FullScreenAsked?.Invoke(); } }
+    private void Screen_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => Click(e.ClickCount == 2);
+
+    private void Click(bool twice)
+    {
+        Window.GetWindow(this)?.Activate();
+        Focus();
+        if (twice) Dispatcher.InvokeAsync(() => FullScreenAsked?.Invoke());
+    }
 
     private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -151,6 +161,25 @@ public partial class PlayerPage : UserControl
             Dispatcher.InvokeAsync(() => Ready?.Invoke(window));
             return new HandleRef(this, window);
         }
+
+        public event Action<bool>? Clicked; // true: dubbelklik.
+        public bool HideMouse { get; set; }
+
+        /// <summary>Het venster van VLC neemt geen muis aan, dus alles komt hier terecht. WPF merkt daar niets van.</summary>
+        protected override nint WndProc(nint window, int message, nint first, nint second, ref bool handled)
+        {
+            const int SetCursorMessage = 0x20, HitTest = 0x84, Down = 0x201, Double = 0x203;
+            switch (message)
+            {
+                case HitTest: handled = true; return 1; // Gewoon binnen het venster; anders laat Windows de muis erdoor vallen.
+                case SetCursorMessage: handled = true; SetCursor(HideMouse ? 0 : LoadCursor(0, 32512)); return 1;
+                case Down or Double: handled = true; Clicked?.Invoke(message == Double); return 0;
+            }
+            return base.WndProc(window, message, first, second, ref handled);
+        }
+
+        [DllImport("user32.dll")] private static extern nint SetCursor(nint cursor);
+        [DllImport("user32.dll", EntryPoint = "LoadCursorW")] private static extern nint LoadCursor(nint instance, nint name);
 
         protected override void DestroyWindowCore(HandleRef window) => DestroyWindow(window.Handle);
 
