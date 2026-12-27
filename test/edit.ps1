@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -63,7 +63,7 @@ $s = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File $srv -lo
 Remove-Item "$data\settings.json" -ErrorAction SilentlyContinue
 $p = Start-Process $exe -PassThru; sleep 40; Say "start: $(Status)"
 function Val($w, $id, $v) { $x = (Id $w $id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern); if ($PSBoundParameters.ContainsKey('v')) { $x.SetValue($v) } else { $x.Current.Value } }
-function Dialog { $c = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Verzoek beoordelen'); $A::RootElement.FindFirst($T::Descendants, $c) }
+function Dialog { $c = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Review request'); $A::RootElement.FindFirst($T::Descendants, $c) }
 Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'StepButton'); sleep 1; Go 'http://localhost:8123/page?x=orig'
 $shot = $false
 for ($n = 0; $n -lt 90; $n++) {
@@ -73,13 +73,13 @@ for ($n = 0; $n -lt 90; $n++) {
     (Id $d 'EditBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep -m 400
     Say "  bewerken: $(Val $d 'UrlBox') | $((Val $d 'BodyBox') -replace '\s+',' ')"; $h = Val $d 'HeadersBox'
     if ($u -match 'page') { Val $d 'UrlBox' 'http://localhost:8123/page?x=AANGEPAST'; Val $d 'HeadersBox' (($h -replace 'User-Agent: .*', 'User-Agent: TestAgent1.0') + "`r`nX-Nieuw: ja") }
-    if ($u -match 'alles') { Val $d 'HeadersBox' 'fout'; Click (Nm $d 'Toestaan'); sleep -m 500; Say "  foutmelding: $((Id $d 'ErrorText').Current.Name)"
+    if ($u -match 'everything') { Val $d 'HeadersBox' 'fout'; Click (Nm $d 'Allow'); sleep -m 500; Say "  foutmelding: $((Id $d 'ErrorText').Current.Name)"
       Val $d 'UrlBox' 'http://localhost:8123/api/ANDERS'; Val $d 'MethodBox' 'PUT'; Val $d 'HeadersBox' ((($h -replace '(?i)X-Orig: a', 'X-Orig: b') -replace '(?im)^X-Weg:.*$', '') + "`r`nX-Nieuw: ja"); Val $d 'BodyBox' '{"bedrag":99999,"password":"véél langer dan het origineel"}'; Shot 'aanpassen' }
     if ($u -match 'body') { Val $d 'BodyBox' '{}' }
     if ($u -match 'get') { Val $d 'MethodBox' 'POST'; Val $d 'BodyBox' 'nu met inhoud' }
     if ($u -match 'form') { Val $d 'BodyBox' 'naam=piet&password=nieuw&extra=1' }
   }
-  Click (Nm $d 'Toestaan'); sleep -m 900
+  Click (Nm $d 'Allow'); sleep -m 900
   if ((Test-Path $log) -and (Select-String -Path $log -Pattern '/form/' -Quiet)) { break }
 }
 sleep 3; Shot 'na'; Pro $true; (Id (Main) 'NetworkButton').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); sleep 3; Shot 'netdonker'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); sleep 1; Set-ItemProperty $th AppsUseLightTheme 1 -Type DWord; Add-Type 'using System;using System.Runtime.InteropServices;public class B{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,string l,uint f,uint t,out IntPtr r);}'; $r=[IntPtr]::Zero; [void][B]::SendMessageTimeout([IntPtr]0xffff,0x1A,[IntPtr]::Zero,'ImmersiveColorSet',2,3000,[ref]$r); sleep 3; Shot 'wissel'; foreach ($i in (Id (Main) 'TrafficList').FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($i.Current.Name -match 'DIAG|EDITED|ERROR') { Say "LOG $($i.Current.Name)" } }; Get-Content $log -Encoding UTF8 | % { Say "SERVER $_" }

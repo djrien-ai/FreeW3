@@ -26,7 +26,7 @@ public partial class FirewallPage : UserControl
     {
         InitializeComponent();
         (_settings, _hits, _changed) = (settings, hits, changed);
-        KindBox.ItemsSource = new[] { "Alle soorten" }.Concat(Firewall.Parts.Where(p => FirewallParts.Kinds.HasFlag(p.Part)).Select(p => p.Name)).ToList();
+        KindBox.ItemsSource = new[] { "All types" }.Concat(Firewall.Parts.Where(p => FirewallParts.Kinds.HasFlag(p.Part)).Select(p => p.Name)).ToList();
         KindBox.SelectedIndex = 0;
         foreach (var (part, name, text) in Firewall.Parts)
         {
@@ -45,13 +45,13 @@ public partial class FirewallPage : UserControl
         var parts = Firewall.PartsOf(_settings);
         foreach (var box in PartBoxes) box.IsChecked = parts.HasFlag((FirewallParts)box.Tag);
         var chosen = Hits.SelectedItems.Cast<FirewallRow>().Select(r => r.Hit).ToHashSet();
-        var rows = _hits.OrderByDescending(h => h.Last).Select(h => new FirewallRow($"{h.Last:HH:mm:ss}", h.Site.Length > 0 ? h.Site : "(zelf geopend)", h.Target, h.Count, Firewall.Explain(h.Reason), string.Join(", ", h.Kinds), h)).ToList();
+        var rows = _hits.OrderByDescending(h => h.Last).Select(h => new FirewallRow($"{h.Last:HH:mm:ss}", h.Site.Length > 0 ? h.Site : "(opened by you)", h.Target, h.Count, Firewall.Explain(h.Reason), string.Join(", ", h.Kinds), h)).ToList();
         Hits.ItemsSource = rows;
         foreach (var row in rows.Where(r => chosen.Contains(r.Hit))) Hits.SelectedItems.Add(row);
 
-        Rules.ItemsSource = _settings.AllFirewallRules.Select(r => new FirewallRuleRow(r.Allow ? "Toestaan" : "Weigeren", r.What, (r.Site == Firewall.Everywhere ? "op alle sites" : $"op {r.Site}") + (_settings.FirewallTemporary.Contains(r) ? ", tot sluiten" : ""), () => { if (!_settings.FirewallTemporary.Remove(r)) _settings.FirewallRules.Remove(r); }))
-            .Concat(_settings.FirewallSites.Select(s => new FirewallRuleRow("Op mijn lijst", s, "mag open in Slot", () => _settings.FirewallSites.Remove(s))))
-            .Concat(_settings.FirewallInsecure.Select(s => new FirewallRuleRow("Zonder HTTPS toestaan", s, "in Streng en Slot", () => _settings.FirewallInsecure.Remove(s)))).ToList();
+        Rules.ItemsSource = _settings.AllFirewallRules.Select(r => new FirewallRuleRow(r.Allow ? "Allow" : "Deny", r.What, (r.Site == Firewall.Everywhere ? "on all sites" : $"on {r.Site}") + (_settings.FirewallTemporary.Contains(r) ? ", until closing" : ""), () => { if (!_settings.FirewallTemporary.Remove(r)) _settings.FirewallRules.Remove(r); }))
+            .Concat(_settings.FirewallSites.Select(s => new FirewallRuleRow("On my list", s, "may open in Lockdown", () => _settings.FirewallSites.Remove(s))))
+            .Concat(_settings.FirewallInsecure.Select(s => new FirewallRuleRow("Allow without HTTPS", s, "in Strict and Lockdown", () => _settings.FirewallInsecure.Remove(s)))).ToList();
         ShowButtons();
     }
 
@@ -60,14 +60,14 @@ public partial class FirewallPage : UserControl
     private void Preset_Click(object sender, RoutedEventArgs e)
     {
         (_settings.Firewall, _settings.FirewallCustom) = ((FirewallMode)int.Parse((string)((Button)sender).Tag), null);
-        Done($"De firewall staat op {Firewall.Name(_settings)}.");
+        Done($"The firewall is set to {Firewall.Name(_settings)}.");
     }
 
     private void Part_Click(object sender, RoutedEventArgs e)
     {
         var box = (CheckBox)sender;
         var part = (FirewallParts)box.Tag;
-        if (part == FirewallParts.Home && box.IsChecked != true && MessageBox.Show(Window.GetWindow(this)!, "Dan kan elke website proberen bij je router, NAS, camera's en programma's op je pc te komen. Een regel voor één toestel is veiliger.\n\nToch uitzetten?", "Thuisnetwerk openzetten", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (part == FirewallParts.Home && box.IsChecked != true && MessageBox.Show(Window.GetWindow(this)!, "Any website can then try to reach your router, NAS, cameras and programs on your PC. A rule for one device is safer.\n\nTurn it off anyway?", "Open up home network", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             box.IsChecked = true;
             return;
@@ -76,27 +76,27 @@ public partial class FirewallPage : UserControl
         // Is het weer precies een van de standen, dan heet het ook zo.
         var same = Enum.GetValues<FirewallMode>().Where(m => Firewall.PartsOf(m) == parts).ToList();
         if (same.Count > 0) (_settings.Firewall, _settings.FirewallCustom) = (same[0], null); else _settings.FirewallCustom = parts;
-        Done($"{box.Content}: {(box.IsChecked == true ? "geweigerd" : "toegestaan")}.");
+        Done($"{box.Content}: {(box.IsChecked == true ? "denied" : "allowed")}.");
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Firewallregels exporteren", FileName = "freew3-firewall.json", Filter = "JSON|*.json" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Export firewall rules", FileName = "freew3-firewall.json", Filter = "JSON|*.json" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
-        try { System.IO.File.WriteAllText(dialog.FileName, Firewall.ToJson(_settings)); StateText.Text = $"Bewaard: {dialog.FileName}. Regels tot sluiten zitten er niet in."; }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { StateText.Text = $"Exporteren lukte niet: {ex.Message}"; }
+        try { System.IO.File.WriteAllText(dialog.FileName, Firewall.ToJson(_settings)); StateText.Text = $"Saved: {dialog.FileName}. Rules that last until closing are not included."; }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { StateText.Text = $"Could not export: {ex.Message}"; }
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Firewallregels importeren", Filter = "JSON|*.json" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import firewall rules", Filter = "JSON|*.json" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
-            if (Firewall.Import(_settings, System.IO.File.ReadAllText(dialog.FileName)) is { } count) Done($"{(count == 1 ? "1 regel" : $"{count} regels")} toegevoegd. De stand is niet veranderd.");
-            else StateText.Text = "Dit is geen bestand met firewallregels van FreeW3.";
+            if (Firewall.Import(_settings, System.IO.File.ReadAllText(dialog.FileName)) is { } count) Done($"{(count == 1 ? "1 rule" : $"{count} rules")} added. The level has not changed.");
+            else StateText.Text = "This is not a FreeW3 firewall rules file.";
         }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { StateText.Text = $"Importeren lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { StateText.Text = $"Could not import: {ex.Message}"; }
     }
 
     private List<FirewallHit> Selected => Hits.SelectedItems.Cast<FirewallRow>().Select(r => r.Hit).ToList();
@@ -142,7 +142,7 @@ public partial class FirewallPage : UserControl
             else _settings.TrustSite(hit.Target, hit.Reason);
             _hits.Remove(hit);
         }
-        Done(hits.Count == 1 ? $"{hits[0].Target} is toegestaan." : $"{hits.Count} regels toegevoegd.");
+        Done(hits.Count == 1 ? $"{hits[0].Target} is allowed." : $"{hits.Count} rules added.");
     }
 
     private void Empty_Click(object sender, RoutedEventArgs e)
@@ -158,17 +158,17 @@ public partial class FirewallPage : UserControl
     {
         if ((TargetBox.Text.Trim() == Firewall.Everywhere ? Firewall.Everywhere : Host(TargetBox.Text)) is not { } target) return;
         int port = 0;
-        if (PortBox.Text.Trim().Length > 0 && (!int.TryParse(PortBox.Text.Trim(), out port) || port is < 1 or > 65535)) { StateText.Text = "Een poort is een getal van 1 tot 65535, of leeg voor alle poorten."; return; }
+        if (PortBox.Text.Trim().Length > 0 && (!int.TryParse(PortBox.Text.Trim(), out port) || port is < 1 or > 65535)) { StateText.Text = "A port is a number from 1 to 65535, or empty for all ports."; return; }
         var kind = Firewall.Parts.FirstOrDefault(p => p.Name == KindBox.SelectedItem as string).Part;
         var site = SiteBox.Text.Trim().Length == 0 ? Firewall.Everywhere : Host(SiteBox.Text);
-        if (site is null) { StateText.Text = "Die site klopt niet. Gebruik bijvoorbeeld hln.be, of laat het vak leeg voor alle sites."; return; }
+        if (site is null) { StateText.Text = "That site is not valid. Use for example example.com, or leave the box empty for all sites."; return; }
         var rule = new FirewallRule(site, target, allow, kind, port);
         bool temporary = TemporaryBox.IsChecked == true;
         _settings.SetFirewallRule(rule, temporary);
         TargetBox.Clear();
         PortBox.Clear();
         KindBox.SelectedIndex = 0;
-        Done($"{rule}{(temporary ? ", tot je FreeW3 sluit" : "")}.");
+        Done($"{rule}{(temporary ? ", until you close FreeW3" : "")}.");
     }
 
     private void List_Click(object sender, RoutedEventArgs e)
@@ -176,21 +176,21 @@ public partial class FirewallPage : UserControl
         if (Host(TargetBox.Text) is not { } site) return;
         _settings.TrustSite(site, FirewallReason.NotListed);
         TargetBox.Clear();
-        Done($"{site} staat op je lijst.");
+        Done($"{site} is on your list.");
     }
 
     private void Favorites_Click(object sender, RoutedEventArgs e)
     {
         int before = _settings.FirewallSites.Count;
         foreach (var favorite in _settings.Favorites) if (Host(favorite.Url) is { } site) _settings.TrustSite(site, FirewallReason.NotListed);
-        Done($"{_settings.FirewallSites.Count - before} sites toegevoegd aan je lijst.");
+        Done($"{_settings.FirewallSites.Count - before} sites added to your list.");
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         var rows = Rules.SelectedItems.Cast<FirewallRuleRow>().ToList();
         foreach (var row in rows) row.Remove();
-        Done(rows.Count == 1 ? "Regel verwijderd." : $"{rows.Count} regels verwijderd.");
+        Done(rows.Count == 1 ? "Rule removed." : $"{rows.Count} rules removed.");
     }
 
     private void Rules_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Delete && RemoveButton.IsEnabled) Remove_Click(sender, e); }

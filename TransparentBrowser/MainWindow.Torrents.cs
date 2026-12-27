@@ -62,7 +62,7 @@ public partial class MainWindow
 
     private void TorrentsDone()
     {
-        StatusText.Text = "Alle torrents zijn binnen.";
+        StatusText.Text = "All torrents are complete.";
         var action = _whenDone;
         _whenDone = WhenDone.Nothing;
         TorrentPageOpen?.ShowWhenDone();
@@ -70,10 +70,10 @@ public partial class MainWindow
         // Een minuut bedenktijd. Kan alles bewaard worden, dan sluit FreeW3 zelf netjes af voor Windows uitgaat.
         var left = 60;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        var window = new Window { Title = "Torrents klaar", Owner = this, Icon = Icon, Width = 440, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var window = new Window { Title = "Torrents complete", Owner = this, Icon = Icon, Width = 440, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var text = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap };
-        var stop = new System.Windows.Controls.Button { Content = "Niet doen", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-        void Show() => text.Text = $"Alles is binnen. De pc gaat over {left} seconden {(action == WhenDone.Sleep ? "in slaapstand" : "uit")}.";
+        var stop = new System.Windows.Controls.Button { Content = "Do not do this", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        void Show() => text.Text = $"Everything is complete. The PC will {(action == WhenDone.Sleep ? "sleep" : "shut down")} in {left} seconds.";
         Show();
         window.Content = new System.Windows.Controls.StackPanel { Margin = new Thickness(20), Children = { text, stop } };
         stop.Click += (_, _) => window.Close();
@@ -94,7 +94,7 @@ public partial class MainWindow
     private async Task ResumeTorrentsAsync()
     {
         try { if ((File.Exists(Path.Combine(DataFolder, "torrents", "lijst.dat")) && TorrentEngine.Any) || _settings.Torrent.Feeds.Any(f => f.Auto)) { _ = TorrentEngine; await RestartTorrentsAsync(); } }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"De torrents zijn niet te lezen: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"The torrents cannot be read: {ex.Message}"; }
     }
 
     private bool TorrentsAllowed => _settings.VpnEnabled ? _route is not null && _route.Scheme is "socks5" or "http" : !_settings.TorrentOnlyVpn;
@@ -109,12 +109,12 @@ public partial class MainWindow
     private string TorrentStatus()
     {
         if (_torrents is not { } t) return "";
-        if (!t.Running) return _settings.VpnEnabled ? "Gestopt: de VPN is niet verbonden." : _settings.TorrentOnlyVpn ? "Gestopt: zet de VPN aan, of haal hierboven het vinkje weg." : "Gestopt.";
+        if (!t.Running) return _settings.VpnEnabled ? "Stopped: the VPN is not connected." : _settings.TorrentOnlyVpn ? "Stopped: turn on the VPN, or clear the check mark above." : "Stopped.";
         var (down, up) = t.Speed;
-        var parts = new List<string> { t.ViaVpn ? "Door de VPN" : "Zonder VPN: je echte IP-adres is zichtbaar voor anderen in dezelfde torrent", $"binnen {FileKinds.SizeText(down)}/s", $"gedeeld {FileKinds.SizeText(up)}/s" };
-        if (_settings.Torrent.Limits(DateTime.Now).Stop) parts.Add("stil volgens het tijdplan"); else if (_settings.Torrent.Slow) parts.Add("trage stand"); else if (_settings.Torrent.InPlan(DateTime.Now)) parts.Add("traag volgens het tijdplan");
-        if (t.Blocked > 0) parts.Add($"{t.Blocked} geblokkeerde reeksen");
-        return (t.Any ? "" : "Geen torrents. Klik op een magneetlink op een site, of plak er hierboven een. ") + string.Join("  ·  ", parts);
+        var parts = new List<string> { t.ViaVpn ? "Through the VPN" : "Without VPN: your real IP address is visible to others in the same torrent", $"down {FileKinds.SizeText(down)}/s", $"up {FileKinds.SizeText(up)}/s" };
+        if (_settings.Torrent.Limits(DateTime.Now).Stop) parts.Add("paused by the schedule"); else if (_settings.Torrent.Slow) parts.Add("slow mode"); else if (_settings.Torrent.InPlan(DateTime.Now)) parts.Add("slow by the schedule");
+        if (t.Blocked > 0) parts.Add($"{t.Blocked} blocked ranges");
+        return (t.Any ? "" : "No torrents. Click a magnet link on a site, or paste one above. ") + string.Join("  ·  ", parts);
     }
 
     private async Task ShowTorrentsAsync()
@@ -126,13 +126,13 @@ public partial class MainWindow
             await OpenInnerAsync(new TorrentPage(TorrentEngine, _settings, actions), "Torrents");
             if (!TorrentEngine.Running) await RestartTorrentsAsync();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"De torrents zijn niet te lezen: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"The torrents cannot be read: {ex.Message}"; }
     }
 
     /// <summary>Voor RSS en blokkeerlijsten: langs dezelfde weg als de torrents, of niet.</summary>
     private HttpClient TorrentHttp()
     {
-        if (!TorrentsAllowed) throw new IOException("De VPN staat uit. Er wordt niets opgehaald.");
+        if (!TorrentsAllowed) throw new IOException("The VPN is off. Nothing is fetched.");
         var http = VpnRoute.CreateHttpClient(_route);
         http.MaxResponseContentBufferSize = 200_000_000;
         return http;
@@ -140,7 +140,7 @@ public partial class MainWindow
 
     private async Task PickTorrentAsync()
     {
-        var dialog = new OpenFileDialog { Title = "Torrent-bestand", Filter = "Torrents|*.torrent" };
+        var dialog = new OpenFileDialog { Title = "Torrent file", Filter = "Torrents|*.torrent" };
         if (dialog.ShowDialog(this) == true) await AddTorrentAsync("", await File.ReadAllBytesAsync(dialog.FileName));
     }
 
@@ -200,6 +200,6 @@ public partial class MainWindow
     {
         if (item.Link.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)) return await TorrentEngine.AddAsync(item.Link, null, t => t.Label = label);
         var data = await http.GetByteArrayAsync(item.Link);
-        return data.Length > 20_000_000 ? "Dit torrent-bestand is te groot." : await TorrentEngine.AddAsync("", data, t => t.Label = label);
+        return data.Length > 20_000_000 ? "This torrent file is too large." : await TorrentEngine.AddAsync("", data, t => t.Label = label);
     }
 }

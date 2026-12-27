@@ -19,7 +19,7 @@ public sealed class FilterListStore(string folder)
     {
         Directory.CreateDirectory(folder);
         if (!File.Exists(OwnFilters))
-            File.WriteAllText(OwnFilters, "! Eigen filters, één per regel. Voorbeeld:\n! ||reclame.voorbeeld.be^\n! voorbeeld.be##.banner\n");
+            File.WriteAllText(OwnFilters, "! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
         var texts = urls.Select(CachePath).Append(OwnFilters).Where(File.Exists).Select(File.ReadAllText).ToList();
         return FilterEngine.Load(texts);
     }
@@ -56,10 +56,10 @@ public sealed class FilterListStore(string folder)
             try
             {
                 if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("alleen https is toegestaan");
+                    throw new InvalidDataException("only https is allowed");
                 var text = await http.GetStringAsync(url);
                 if (!text.TrimStart('\uFEFF', ' ', '\r', '\n').StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("geen filterlijst");
+                    throw new InvalidDataException("not a filter list");
                 await File.WriteAllTextAsync(CachePath(url) + ".tmp", text);
                 File.Move(CachePath(url) + ".tmp", CachePath(url), overwrite: true);
             }

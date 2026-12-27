@@ -15,12 +15,12 @@ public partial class EraseWindow : Window
         var folders = Eraser.Folders().Where(Directory.Exists).ToList();
         ListText.Text = string.Join("\n", new[]
         {
-            "•  het programma zelf, de snelkoppelingen en de registersleutels",
-            "•  geschiedenis, favorieten, instellingen, cookies, cache, aanmeldingen, extensies en VPN-instellingen",
-            "•  logbestanden en het logboek FreeW3 in Windows",
-            "•  de opstarttaak voor het MAC-adres; een aangepast adres wordt eerst hersteld"
-        }.Concat(folders.Select(f => $"•  de map {f}")));
-        DownloadsBox.Content = downloads == 0 ? "Ook gedownloade bestanden (geen gevonden)" : $"Ook de {downloads} bestanden die je met FreeW3 downloadde";
+            "•  the program itself, its shortcuts and registry keys",
+            "•  history, favorites, settings, cookies, cache, sign-ins, extensions and VPN settings",
+            "•  log files and the FreeW3 log in Windows",
+            "•  the startup task for the MAC address; a changed address is restored first"
+        }.Concat(folders.Select(f => $"•  the folder {f}")));
+        DownloadsBox.Content = downloads == 0 ? "Downloaded files too (none found)" : $"Also the {downloads} files you downloaded with FreeW3";
         DownloadsBox.IsEnabled = downloads > 0;
     }
 

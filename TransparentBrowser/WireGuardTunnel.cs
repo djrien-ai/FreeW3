@@ -24,7 +24,7 @@ public sealed class WireGuardTunnel : IDisposable
 
     public static async Task<WireGuardTunnel> StartAsync(string executable, string wireGuardConfig, string folder)
     {
-        if (!File.Exists(executable)) throw new FileNotFoundException("wireproxy.exe ontbreekt naast de browser.", executable);
+        if (!File.Exists(executable)) throw new FileNotFoundException("wireproxy.exe is missing next to the browser.", executable);
         if (VpnRoute.ValidateWireGuard(wireGuardConfig) is { } problem) throw new InvalidDataException(problem);
 
         int port;
@@ -50,7 +50,7 @@ public sealed class WireGuardTunnel : IDisposable
         {
             for (var deadline = DateTime.UtcNow.AddSeconds(10); ;)
             {
-                if (process.HasExited) throw new InvalidOperationException("WireGuard kon niet starten. Controleer het configuratiebestand.");
+                if (process.HasExited) throw new InvalidOperationException("WireGuard could not start. Check the configuration file.");
                 try
                 {
                     using var client = new TcpClient();

@@ -51,11 +51,11 @@ public static class Updater
             valid = ecdsa.VerifyData(manifest, Convert.FromBase64String(signature.Trim()), HashAlgorithmName.SHA256);
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException) { valid = false; }
-        if (!valid) throw new InvalidDataException("De handtekening van de nieuwe versie klopt niet. Er wordt niets geïnstalleerd.");
+        if (!valid) throw new InvalidDataException("The signature of the new version is not valid. Nothing is installed.");
         UpdateOffer? offer;
         try { offer = JsonSerializer.Deserialize<UpdateOffer>(manifest); } catch (JsonException) { offer = null; }
         if (offer is null || !Version.TryParse(offer.Version, out var version) || offer.File != $"FreeW3-{version.ToString(3)}-x64.msi" || offer.Size is <= 0 or > MostSize || offer.Sha256 is not { Length: 64 })
-            throw new InvalidDataException("De beschrijving van de nieuwe versie klopt niet.");
+            throw new InvalidDataException("The description of the new version is not valid.");
         return Trim(version) > current ? offer : null;
     }
 
@@ -84,7 +84,7 @@ public static class Updater
         try
         {
             var (manifest, signature) = await FetchAsync(http, source, stop);
-            if (manifest is null || Read(manifest, signature, source.Key, Current) is not { } now || now != offer) throw new InvalidDataException("De nieuwe versie is ondertussen veranderd. Probeer het opnieuw.");
+            if (manifest is null || Read(manifest, signature, source.Key, Current) is not { } now || now != offer) throw new InvalidDataException("The new version has changed in the meantime. Try again.");
             await File.WriteAllBytesAsync(Path.Combine(target, ManifestName), manifest, stop);
             await File.WriteAllTextAsync(Path.Combine(target, SignatureName), signature, stop);
             using (var answer = await http.GetAsync(source.Files.Replace("{version}", offer.Version) + offer.File, HttpCompletionOption.ResponseHeadersRead, stop))
@@ -96,7 +96,7 @@ public static class Updater
                 long done = 0;
                 for (int n; (n = await from.ReadAsync(buffer, stop)) > 0;)
                 {
-                    if ((done += n) > offer.Size) throw new InvalidDataException("De nieuwe versie is groter dan beschreven.");
+                    if ((done += n) > offer.Size) throw new InvalidDataException("The new version is larger than described.");
                     await to.WriteAsync(buffer.AsMemory(0, n), stop);
                     progress?.Report((double)done / offer.Size);
                 }
@@ -110,7 +110,7 @@ public static class Updater
     private static async Task MatchAsync(Stream file, UpdateOffer offer, CancellationToken stop = default)
     {
         if (file.Length != offer.Size || !Convert.ToHexString(await SHA256.HashDataAsync(file, stop)).Equals(offer.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("De nieuwe versie is niet goed binnengekomen.");
+            throw new InvalidDataException("The new version did not arrive correctly.");
     }
 
     // ---- Installeren ----
@@ -158,7 +158,7 @@ public static class Updater
         try
         {
             foreach (var name in (string[])[ManifestName, SignatureName]) File.Copy(Path.Combine(folder, name), Path.Combine(safe, name));
-            var offer = Read(File.ReadAllBytes(Path.Combine(safe, ManifestName)), File.ReadAllText(Path.Combine(safe, SignatureName)), key, current) ?? throw new InvalidDataException("Deze versie is niet nieuwer.");
+            var offer = Read(File.ReadAllBytes(Path.Combine(safe, ManifestName)), File.ReadAllText(Path.Combine(safe, SignatureName)), key, current) ?? throw new InvalidDataException("This version is not newer.");
             File.Copy(Path.Combine(folder, offer.File), Path.Combine(safe, offer.File));
             using var file = File.OpenRead(Path.Combine(safe, offer.File));
             Task.Run(() => MatchAsync(file, offer)).GetAwaiter().GetResult(); // Task.Run: op de schermdraad zou dit op zichzelf wachten.

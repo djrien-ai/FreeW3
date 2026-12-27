@@ -28,13 +28,13 @@ public partial class MainWindow
                 else if (!extension.Enabled && current is not null) await current.RemoveAsync();
             }
         }
-        catch (Exception ex) { AddTraffic($"LIJSTFOUT Extensies laden: {ex.Message}"); }
+        catch (Exception ex) { AddTraffic($"LIST ERROR Loading extensions: {ex.Message}"); }
     }
 
     public async Task InstallFromStoreAsync(string link, Window owner)
     {
         var id = ExtensionPackage.ParseId(link)
-            ?? throw new FormatException("Plak de link van een extensie uit de Edge-winkel (microsoftedge.microsoft.com/addons/detail/…).");
+            ?? throw new FormatException("Paste the link of an extension from the Edge store (microsoftedge.microsoft.com/addons/detail/…).");
         using var http = VpnRoute.CreateHttpClient(_route);
         http.Timeout = TimeSpan.FromMinutes(3);
         var url = ExtensionPackage.DownloadUrl(id);
@@ -58,7 +58,7 @@ public partial class MainWindow
 
     private async Task InstallAsync(Action<string> unpack, Window owner)
     {
-        if (AnyCore is not { } core) throw new InvalidOperationException("De browser is nog niet klaar.");
+        if (AnyCore is not { } core) throw new InvalidOperationException("The browser is not ready yet.");
         // Elke installatie krijgt een eigen map; WebView2 leest de bestanden daar rechtstreeks uit.
         var name = $"ext-{Guid.NewGuid():N}";
         var folder = Path.Combine(ExtensionFolder, name);
@@ -66,13 +66,13 @@ public partial class MainWindow
         try
         {
             await Task.Run(() => unpack(folder));
-            info = ExtensionPackage.Read(folder) ?? throw new InvalidDataException("In deze map staat geen bruikbare extensie.");
-            var rights = info.Permissions.Count == 0 ? "geen" : string.Join(", ", info.Permissions.Take(12)) + (info.Permissions.Count > 12 ? ", …" : "");
-            if (MessageBox.Show(owner, $"{info.Name} {info.Version} installeren?\n\nRechten: {rights}", "Extensie installeren",
+            info = ExtensionPackage.Read(folder) ?? throw new InvalidDataException("There is no usable extension in this folder.");
+            var rights = info.Permissions.Count == 0 ? "none" : string.Join(", ", info.Permissions.Take(12)) + (info.Permissions.Count > 12 ? ", …" : "");
+            if (MessageBox.Show(owner, $"Install {info.Name} {info.Version}?\n\nPermissions: {rights}", "Install extension",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 TryDelete(folder);
-                ExtensionMessage = "Niet geïnstalleerd.";
+                ExtensionMessage = "Not installed.";
                 return;
             }
             var added = await core.Profile.AddBrowserExtensionAsync(folder);
@@ -90,8 +90,8 @@ public partial class MainWindow
             throw;
         }
         await OfferPrivateAsync(owner);
-        ExtensionMessage = ExtensionsIdle ? $"{info.Name} is geïnstalleerd en werkt zodra je Privacy uitzet."
-            : $"{info.Name} is geïnstalleerd. Vernieuw een open pagina om ze daar te gebruiken.";
+        ExtensionMessage = ExtensionsIdle ? $"{info.Name} is installed and works as soon as you turn Privacy off."
+            : $"{info.Name} is installed. Refresh an open page to use it there.";
     }
 
     public bool ExtensionsIdle => _settings.PrivacyEnabled && !_settings.ExtensionsInPrivate;
@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         _settings.ExtensionsInPrivate = value;
         _settings.Save();
-        ExtensionMessage = value ? "Extensies werken nu ook in de privémodus." : "Extensies werken nu alleen als Privacy uit staat.";
+        ExtensionMessage = value ? "Extensions now also work in private mode." : "Extensions now only work when Privacy is off.";
         if (!_settings.PrivacyEnabled || _environment is null) return;
         await RunExclusiveAsync(async () =>
         {
@@ -114,10 +114,10 @@ public partial class MainWindow
     private async Task OfferPrivateAsync(Window owner)
     {
         if (!ExtensionsIdle) return;
-        if (MessageBox.Show(owner, "Extensies werken niet in de strengste privémodus. Wil je ze daar toch gebruiken?\n\n"
-                + "Ja: cookies en geschiedenis staan tijdens het surfen op je schijf en worden bij het sluiten gewist.\n"
-                + "Nee: er komt niets op je schijf, en extensies werken alleen als je Privacy uitzet.",
-                "Extensies in de privémodus", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (MessageBox.Show(owner, "Extensions do not work in the strictest private mode. Do you want to use them there anyway?\n\n"
+                + "Yes: cookies and history are on your disk while browsing and are erased on exit.\n"
+                + "No: nothing is written to your disk, and extensions only work when you turn Privacy off.",
+                "Extensions in private mode", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             await SetExtensionsInPrivateAsync(true);
     }
 
@@ -127,7 +127,7 @@ public partial class MainWindow
         _settings.Extensions.Remove(extension);
         _settings.Save();
         TryDelete(Path.Combine(ExtensionFolder, extension.Folder));
-        ExtensionMessage = $"{extension.Name} is verwijderd.";
+        ExtensionMessage = $"{extension.Name} has been removed.";
     }
 
     public async Task EnableExtensionAsync(InstalledExtension extension, bool enable)
@@ -136,7 +136,7 @@ public partial class MainWindow
         else if (!enable) await UnloadAsync(extension);
         _settings.Extensions[_settings.Extensions.IndexOf(extension)] = extension with { Enabled = enable };
         _settings.Save();
-        ExtensionMessage = $"{extension.Name} staat {(enable ? "aan" : "uit")}.";
+        ExtensionMessage = $"{extension.Name} is {(enable ? "on" : "off")}.";
     }
 
     private async Task UnloadAsync(InstalledExtension extension)
@@ -162,13 +162,13 @@ public partial class MainWindow
     private async void InstallThis_Click(object sender, RoutedEventArgs e)
     {
         InstallThisButton.IsEnabled = false;
-        StatusText.Text = "Extensie ophalen…";
+        StatusText.Text = "Fetching extension…";
         try
         {
             await InstallFromStoreAsync(_browser?.CoreWebView2?.Source ?? "", this);
             StatusText.Text = ExtensionMessage;
         }
-        catch (Exception ex) { StatusText.Text = $"Extensie niet geïnstalleerd: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Extension not installed: {ex.Message}"; }
         InstallThisButton.IsEnabled = true;
     }
 
@@ -242,6 +242,6 @@ public partial class MainWindow
         foreach (var core in Cores) ApplyEdgeOptions(core);
         foreach (var tab in AllTabs) if (tab.View is { } view) view.ZoomFactor = _settings.Edge.Zoom / 100.0;
         _browser?.CoreWebView2?.Reload();
-        StatusText.Text = "Instellingen opgeslagen.";
+        StatusText.Text = "Settings saved.";
     }
 }

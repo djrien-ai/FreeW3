@@ -20,8 +20,8 @@ public partial class MainWindow
             if (value != item.Read(_settings)) Toggle(button);
             return null;
         }
-        if (item.Path == "WindowsApps" && value == "true" && MessageBox.Show(this, OutsideRisk + "\n\nProgramma's en scripts blijven uitgesloten. Toch aanzetten?", "Risico", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return "Niet gewijzigd.";
+        if (item.Path == "WindowsApps" && value == "true" && MessageBox.Show(this, OutsideRisk + "\n\nPrograms and scripts remain excluded. Turn it on anyway?", "Risk", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return "Not changed.";
         if (item.Write(_settings, value) is { } problem) return problem;
         _settings.Save();
         Theme.Apply(_settings.Theme);

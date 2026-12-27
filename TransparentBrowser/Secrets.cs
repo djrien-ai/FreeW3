@@ -22,7 +22,7 @@ public static class Secrets
     public static byte[] Unprotect(byte[] data) => Vault.IsSealed(data) ? Open(data) : WindowsUnprotect(data);
     public static byte[] Uncover(byte[] data) => Vault.IsSealed(data) ? Open(data) : data;
 
-    private static byte[] Open(byte[] data) => (Vault ?? throw new CryptographicException("FreeW3 staat op slot.")).Unprotect(data);
+    private static byte[] Open(byte[] data) => (Vault ?? throw new CryptographicException("FreeW3 is locked.")).Unprotect(data);
 
     /// <summary>Eerst een nieuw bestand, dan pas het oude vervangen.</summary>
     public static void Write(string path, byte[] data)
@@ -121,7 +121,7 @@ public static class Secrets
             while (await tar.GetNextEntryAsync() is { } entry)
             {
                 var path = Path.GetFullPath(Path.Combine(root, entry.Name));
-                if (!Folders.Any(f => path.StartsWith(Path.GetFullPath(Path.Combine(root, f)), StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("Het profiel bevat een onverwachte plaats.");
+                if (!Folders.Any(f => path.StartsWith(Path.GetFullPath(Path.Combine(root, f)), StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("The profile contains an unexpected location.");
                 if (entry.EntryType == TarEntryType.Directory) Directory.CreateDirectory(path);
                 else if (entry.EntryType == TarEntryType.RegularFile) await entry.ExtractToFileAsync(path, overwrite: true);
             }

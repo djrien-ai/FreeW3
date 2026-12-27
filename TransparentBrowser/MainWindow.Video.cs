@@ -30,11 +30,11 @@ public partial class MainWindow
         else if (onVideo && target.HasSourceUri && found.FindIndex(v => v.Url == target.SourceUri) is > 0 and var at) { var chosen = found[at]; found.RemoveAt(at); found.Insert(0, chosen); }
         if (found.Count == 0 && !onVideo) return;
         var environment = core.Environment;
-        var menu = environment.CreateContextMenuItem("Video opslaan", null, CoreWebView2ContextMenuItemKind.Submenu);
+        var menu = environment.CreateContextMenuItem("Save video", null, CoreWebView2ContextMenuItemKind.Submenu);
         foreach (var video in found.Take(8))
         {
             var name = Path.GetFileName(new Uri(video.Url).AbsolutePath);
-            var text = $"{(video.Kind == VideoKind.Playlist ? "Stream" : "Bestand")}: {(name.Length > 45 ? name[..45] + "…" : name)}{(video.Size > 0 ? $" ({FileKinds.SizeText(video.Size)})" : "")}";
+            var text = $"{(video.Kind == VideoKind.Playlist ? "Stream" : "File")}: {(name.Length > 45 ? name[..45] + "…" : name)}{(video.Size > 0 ? $" ({FileKinds.SizeText(video.Size)})" : "")}";
             var item = environment.CreateContextMenuItem(text.Replace("&", "&&"), null, CoreWebView2ContextMenuItemKind.Command);
             var title = tab.Title;
             item.CustomItemSelected += (_, _) => Dispatcher.InvokeAsync(() => SaveVideoAsync(core, video, title));
@@ -42,7 +42,7 @@ public partial class MainWindow
         }
         if (found.Count == 0)
         {
-            var none = environment.CreateContextMenuItem("Niet mogelijk: beveiligd of niet herkend", null, CoreWebView2ContextMenuItemKind.Command);
+            var none = environment.CreateContextMenuItem("Not possible: protected or not recognized", null, CoreWebView2ContextMenuItemKind.Command);
             none.IsEnabled = false;
             menu.Children.Add(none);
         }
@@ -52,7 +52,7 @@ public partial class MainWindow
     /// <summary>Haalt op zoals de pagina het deed: zelfde weg, zelfde cookies.</summary>
     private async Task<HttpClient> VideoHttpAsync(CoreWebView2 core, string url)
     {
-        if (_settings.VpnEnabled && _route is null) throw new IOException("De VPN staat aan maar is niet verbonden. Er wordt niets opgehaald.");
+        if (_settings.VpnEnabled && _route is null) throw new IOException("The VPN is on but not connected. Nothing is fetched.");
         var page = new Uri(core.Source);
         var http = VpnRoute.CreateHttpClient(_route);
         http.Timeout = TimeSpan.FromHours(12);
@@ -77,21 +77,21 @@ public partial class MainWindow
             var from = new Uri(page).Host;
             using var http = await VideoHttpAsync(core, video.Url);
             var (cookieHost, cookies) = _cookiesFor;
-            HttpRequestMessage Ask(Uri uri) { if (!Allowed(uri)) throw new IOException($"Geweigerd: de video staat op {uri.Host}."); var r = new HttpRequestMessage(HttpMethod.Get, uri); if (cookies.Length > 0 && uri.Host == cookieHost) r.Headers.TryAddWithoutValidation("Cookie", cookies); return r; }
+            HttpRequestMessage Ask(Uri uri) { if (!Allowed(uri)) throw new IOException($"Denied: the video is on {uri.Host}."); var r = new HttpRequestMessage(HttpMethod.Get, uri); if (cookies.Length > 0 && uri.Host == cookieHost) r.Headers.TryAddWithoutValidation("Cookie", cookies); return r; }
             async Task<(string Text, Uri Home)> ReadAsync(string url)
             {
                 AddTraffic($"BROWSER  GET     {url}");
                 using var answer = await http.SendAsync(Ask(new Uri(url)), stop.Token);
                 answer.EnsureSuccessStatusCode();
                 var text = await answer.Content.ReadAsStringAsync(stop.Token);
-                return StreamList.IsList(text) ? (text, answer.RequestMessage?.RequestUri ?? new Uri(url)) : throw new InvalidDataException("Dit is geen stream die FreeW3 kent.");
+                return StreamList.IsList(text) ? (text, answer.RequestMessage?.RequestUri ?? new Uri(url)) : throw new InvalidDataException("This is not a stream FreeW3 knows.");
             }
             async Task KeepAsync(Stream data, string name)
             {
                 var stored = await Files.AddAsync(data, name, from, stop.Token);
                 ShowDownloaded(stored);
             }
-            void Begin(string name) { active = new ActiveDownload(name, stop.Cancel); _active.Add(active); ShowFileCount(); StatusText.Text = $"Video opslaan: {name}"; }
+            void Begin(string name) { active = new ActiveDownload(name, stop.Cancel); _active.Add(active); ShowFileCount(); StatusText.Text = $"Saving video: {name}"; }
 
             if (video.Kind == VideoKind.File)
             {
@@ -99,11 +99,11 @@ public partial class MainWindow
                 answer.EnsureSuccessStatusCode();
                 AddTraffic($"BROWSER  GET     {video.Url}");
                 var kind = answer.Content.Headers.ContentType?.MediaType ?? "";
-                if (kind.StartsWith("text/") || kind.Contains("json")) throw new InvalidDataException("De site gaf geen video terug.");
+                if (kind.StartsWith("text/") || kind.Contains("json")) throw new InvalidDataException("The site did not return a video.");
                 var end = Path.GetExtension(new Uri(video.Url).AbsolutePath).ToLowerInvariant();
                 Begin(StreamList.NameFor(title, FileKinds.Of("x" + end) == FileKind.Media ? end : kind == "video/webm" ? ".webm" : ".mp4"));
                 long total = answer.Content.Headers.ContentLength ?? 0;
-                await using var data = new CountingStream(await answer.Content.ReadAsStreamAsync(stop.Token), have => Dispatcher.InvokeAsync(() => active!.Text = total > 0 ? $"{100 * have / total}% van {FileKinds.SizeText(total)}" : FileKinds.SizeText(have)));
+                await using var data = new CountingStream(await answer.Content.ReadAsStreamAsync(stop.Token), have => Dispatcher.InvokeAsync(() => active!.Text = total > 0 ? $"{100 * have / total}% of {FileKinds.SizeText(total)}" : FileKinds.SizeText(have)));
                 await KeepAsync(data, active!.Name);
                 return;
             }
@@ -123,19 +123,19 @@ public partial class MainWindow
                 var (parts, mp4) = StreamList.Parts(list, at);
                 if (active is not null) { _active.Remove(active); active = null; }
                 Begin(StreamList.NameFor(title + extra, mp4 ? extra.Length > 0 ? ".m4a" : ".mp4" : extra.Length > 0 ? ".aac" : ".ts"));
-                await using var data = new PartsStream(http, parts, Allowed, (done, size) => Dispatcher.InvokeAsync(() => { if (active is not null) active.Text = $"stuk {done} van {parts.Count}, {FileKinds.SizeText(size)}"; }), stop.Token);
+                await using var data = new PartsStream(http, parts, Allowed, (done, size) => Dispatcher.InvokeAsync(() => { if (active is not null) active.Text = $"part {done} of {parts.Count}, {FileKinds.SizeText(size)}"; }), stop.Token);
                 await KeepAsync(data, active!.Name);
             }
             await StreamAsync(text, home, "");
             if (sound.Length == 0) return;
             var (audio, audioHome) = await ReadAsync(sound);
-            await StreamAsync(audio, audioHome, " (geluid)");
-            StatusText.Text = "Deze site bewaart beeld en geluid apart. Je vindt ze als twee bestanden bij Bestanden.";
+            await StreamAsync(audio, audioHome, " (sound)");
+            StatusText.Text = "This site keeps picture and sound apart. You find them as two files in Files.";
         }
-        catch (OperationCanceledException) { StatusText.Text = "Video opslaan gestopt."; }
+        catch (OperationCanceledException) { StatusText.Text = "Saving video stopped."; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or FormatException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException or System.Security.Cryptography.CryptographicException)
         {
-            StatusText.Text = $"Video opslaan lukte niet: {ex.Message}";
+            StatusText.Text = $"Could not save video: {ex.Message}";
         }
         finally
         {
@@ -148,14 +148,14 @@ public partial class MainWindow
     {
         StreamVariant? chosen = null;
         var list = new System.Windows.Controls.StackPanel { Margin = new Thickness(18) };
-        var window = new Window { Title = "Welke kwaliteit?", Owner = this, Icon = Icon, Width = 320, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = list };
+        var window = new Window { Title = "Which quality?", Owner = this, Icon = Icon, Width = 320, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = list };
         foreach (var variant in variants)
         {
             var button = new System.Windows.Controls.Button { Content = $"{variant}", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 6), IsDefault = variant == variants[0] };
             button.Click += (_, _) => { chosen = variant; window.Close(); };
             list.Children.Add(button);
         }
-        list.Children.Add(new System.Windows.Controls.Button { Content = "Annuleren", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch });
+        list.Children.Add(new System.Windows.Controls.Button { Content = "Cancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch });
         window.ShowDialog();
         return chosen;
     }

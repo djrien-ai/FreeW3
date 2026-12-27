@@ -64,7 +64,7 @@ public static partial class StreamList
     /// <summary>Alle stukken op volgorde, met vooraan het begin van een mp4-stream.</summary>
     public static (List<StreamPart> Parts, bool Mp4) Parts(string text, Uri home)
     {
-        if (!text.Contains("#EXT-X-ENDLIST")) throw new InvalidDataException("Dit is een live-uitzending. Die kan FreeW3 niet opslaan.");
+        if (!text.Contains("#EXT-X-ENDLIST")) throw new InvalidDataException("This is a live broadcast. FreeW3 cannot save it.");
         var parts = new List<StreamPart>();
         bool mp4 = false;
         long from = 0, length = 0, after = 0;
@@ -72,13 +72,13 @@ public static partial class StreamList
         void Range(string text) { var p = text.Split('@'); length = long.Parse(p[0], CultureInfo.InvariantCulture); from = p.Length > 1 ? long.Parse(p[1], CultureInfo.InvariantCulture) : after; }
         foreach (var line in Lines(text))
         {
-            if (line.StartsWith("#EXT-X-KEY:") && Attributes(line).GetValueOrDefault("METHOD") != "NONE") throw new InvalidDataException("Deze video is beveiligd. FreeW3 slaat alleen open video's op.");
+            if (line.StartsWith("#EXT-X-KEY:") && Attributes(line).GetValueOrDefault("METHOD") != "NONE") throw new InvalidDataException("This video is protected. FreeW3 only saves open videos.");
             else if (line.StartsWith("#EXT-X-BYTERANGE:")) Range(line[17..]);
             else if (line.StartsWith("#EXT-X-MAP:"))
             {
                 var a = Attributes(line);
                 if (map == line) continue;
-                if (map.Length > 0) throw new InvalidDataException("Deze stream bestaat uit losse delen die niet aan elkaar passen, bijvoorbeeld met reclame ertussen.");
+                if (map.Length > 0) throw new InvalidDataException("This stream consists of separate parts that do not fit together, for example with ads in between.");
                 (map, mp4) = (line, true);
                 (from, length) = (0, 0);
                 if (a.TryGetValue("BYTERANGE", out var range)) Range(range);
@@ -87,7 +87,7 @@ public static partial class StreamList
             }
             else if (line[0] != '#') { parts.Add(new(new Uri(home, line), from, length)); (after, from, length) = (from + length, 0, 0); }
         }
-        if (parts.Count == 0 || parts.Count > 100_000 || parts.Any(p => p.Url.Scheme is not ("http" or "https"))) throw new InvalidDataException("In deze stream zit geen bruikbare video.");
+        if (parts.Count == 0 || parts.Count > 100_000 || parts.Any(p => p.Url.Scheme is not ("http" or "https"))) throw new InvalidDataException("There is no usable video in this stream.");
         return (parts, mp4);
     }
 
@@ -110,7 +110,7 @@ public sealed class PartsStream(HttpClient http, IReadOnlyList<StreamPart> parts
     {
         if (_next >= parts.Count) return false;
         var part = parts[_next];
-        if (!allowed(part.Url)) throw new IOException($"Geweigerd: een stuk van de video staat op {part.Url.Host}.");
+        if (!allowed(part.Url)) throw new IOException($"Denied: a part of the video is on {part.Url.Host}.");
         for (int attempt = 1; ; attempt++)
         {
             try
@@ -118,7 +118,7 @@ public sealed class PartsStream(HttpClient http, IReadOnlyList<StreamPart> parts
                 using var request = new HttpRequestMessage(HttpMethod.Get, part.Url);
                 if (part.Length > 0) request.Headers.Range = new RangeHeaderValue(part.From, part.From + part.Length - 1);
                 using var answer = await http.SendAsync(request, stop).ConfigureAwait(false);
-                if (answer.RequestMessage?.RequestUri is { } end && !allowed(end)) throw new IOException($"Geweigerd: een stuk van de video staat op {end.Host}."); // Na een doorverwijzing.
+                if (answer.RequestMessage?.RequestUri is { } end && !allowed(end)) throw new IOException($"Denied: a part of the video is on {end.Host}."); // Na een doorverwijzing.
                 answer.EnsureSuccessStatusCode();
                 var data = await answer.Content.ReadAsByteArrayAsync(stop).ConfigureAwait(false);
                 // Een server die het bereik negeert, stuurt alles.

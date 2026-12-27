@@ -32,7 +32,7 @@ internal static class Frames
         var head = new byte[5];
         if (stream.ReadAtLeast(head, 5, false) < 5) return null;
         int length = BinaryPrimitives.ReadInt32LittleEndian(head.AsSpan(1));
-        if (length is < 0 or > 4 << 20) throw new InvalidDataException("Onverwacht pakket.");
+        if (length is < 0 or > 4 << 20) throw new InvalidDataException("Unexpected package.");
         var data = new byte[length];
         stream.ReadExactly(data);
         return ((char)head[0], data);

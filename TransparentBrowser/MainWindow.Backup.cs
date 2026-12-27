@@ -12,14 +12,14 @@ public partial class MainWindow
         if (window.ShowDialog() != true) return;
         _settings.LastBackup = DateTime.Now;
         _settings.Save();
-        StatusText.Text = $"Back-up gemaakt en nagelezen: {window.Target}";
+        StatusText.Text = $"Backup made and verified: {window.Target}";
     }
 
     private void RestoreBackup()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Back-up kiezen", Filter = $"Back-up van FreeW3|*{Backup.Extension}|Alle bestanden|*.*" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose backup", Filter = $"FreeW3 backup|*{Backup.Extension}|All files|*.*" };
         if (dialog.ShowDialog(this) != true || new BackupWindow(DataFolder, Files, dialog.FileName) { Owner = this }.ShowDialog() != true) return;
-        MessageBox.Show(this, "De back-up staat klaar. FreeW3 sluit nu en start meteen opnieuw." + (Secrets.Vault is null ? "\n\nEr staat geen slot op deze FreeW3. Wil je er een, zet het dan daarna bij Instellingen." : ""), "Back-up terugzetten", MessageBoxButton.OK, MessageBoxImage.Information);
+        MessageBox.Show(this, "The backup is ready. FreeW3 now closes and restarts right away." + (Secrets.Vault is null ? "\n\nThis FreeW3 has no lock. If you want one, set it afterwards in Settings." : ""), "Restore backup", MessageBoxButton.OK, MessageBoxImage.Information);
         App.StartAgain = true;
         Close();
         // Hield een venster met niet-bewaarde wijzigingen het sluiten tegen, dan gebeurt het bij de volgende start.

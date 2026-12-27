@@ -7,18 +7,18 @@
         <TextBlock x:Name="IntroText" TextWrapping="Wrap" Margin="0,10,0,0"/>
         <StackPanel x:Name="Options" Margin="0,10,0,0">
             <CheckBox x:Name="FilesBox" IsChecked="True"/>
-            <CheckBox x:Name="HistoryBox" Content="Geschiedenis" IsChecked="True"/>
+            <CheckBox x:Name="HistoryBox" Content="History" IsChecked="True"/>
         </StackPanel>
         <TextBlock x:Name="PasswordLabel" Margin="0,12,0,4"/>
-        <PasswordBox x:Name="PasswordBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Wachtwoord van de back-up"/>
-        <TextBlock x:Name="AgainLabel" Text="Nog eens" Margin="0,8,0,4"/>
-        <PasswordBox x:Name="AgainBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Wachtwoord nog eens"/>
+        <PasswordBox x:Name="PasswordBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Backup password"/>
+        <TextBlock x:Name="AgainLabel" Text="Again" Margin="0,8,0,4"/>
+        <PasswordBox x:Name="AgainBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Repeat password"/>
         <TextBlock x:Name="FoundText" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
         <ProgressBar x:Name="Bar" Height="6" Maximum="1" Margin="0,14,0,0" Visibility="Collapsed"/>
         <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
         <DockPanel LastChildFill="False" Margin="0,12,0,0">
             <Button x:Name="GoButton" DockPanel.Dock="Right" MinWidth="150" Style="{DynamicResource AccentButtonStyle}" Click="Go_Click" IsDefault="True"/>
-            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Annuleren" Width="110" Margin="0,0,8,0" Click="Cancel_Click" IsCancel="True"/>
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Width="110" Margin="0,0,8,0" Click="Cancel_Click" IsCancel="True"/>
         </DockPanel>
     </StackPanel>
 </Window>

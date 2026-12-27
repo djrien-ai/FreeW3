@@ -2,9 +2,9 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FreeW3"
            Manufacturer="FreeW3"
-           Version="0.21.0"
+           Version="0.21.1"
            UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
-    <SummaryInformation Description="FreeW3 for Windows" />
+    <SummaryInformation Description="FreeW3 Browser for Windows" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppIcon.ico" SourceFile="$(var.IconFile)" />
@@ -71,7 +71,7 @@
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]FreeW3.exe&quot;" />
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationName" Type="string" Value="FreeW3" />
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationIcon" Type="string" Value="[INSTALLFOLDER]FreeW3.exe,0" />
-        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationDescription" Type="string" Value="FreeW3, Basic to Pro Web Browser" />
+        <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities" Name="ApplicationDescription" Type="string" Value="FreeW3 Browser, Basic to Pro Web Browser" />
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\StartMenu" Name="StartMenuInternet" Type="string" Value="FreeW3" />
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\URLAssociations" Name="http" Type="string" Value="FreeW3HTML" />
         <RegistryValue Root="HKLM" Key="Software\Clients\StartMenuInternet\FreeW3\Capabilities\URLAssociations" Name="https" Type="string" Value="FreeW3HTML" />

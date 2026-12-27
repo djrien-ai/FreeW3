@@ -51,7 +51,7 @@ public partial class MainWindow
     {
         if (!_strictMode) return;
         int shown = TrafficList.Items.Count;
-        TrafficCount.Text = _trafficView.Filter is null ? $"{_traffic.Count} verzoeken" : $"{shown} van {_traffic.Count}";
+        TrafficCount.Text = _trafficView.Filter is null ? $"{_traffic.Count} requests" : $"{shown} of {_traffic.Count}";
     }
 
     private void ClearTraffic_Click(object sender, RoutedEventArgs e) => _traffic.Clear();
@@ -62,30 +62,30 @@ public partial class MainWindow
     {
         var chosen = TrafficList.SelectedItems.Count > 1 ? TrafficList.SelectedItems.Cast<TrafficEntry>() : TrafficList.Items.Cast<TrafficEntry>();
         var lines = chosen.OrderBy(t => t.Time).ToList();
-        if (lines.Count == 0) { StatusText.Text = "Er zijn geen regels om te exporteren."; return; }
-        var what = $"{lines.Count} {(TrafficList.SelectedItems.Count > 1 ? "geselecteerde " : "")}regels";
+        if (lines.Count == 0) { StatusText.Text = "There are no lines to export."; return; }
+        var what = $"{lines.Count} {(TrafficList.SelectedItems.Count > 1 ? "selected " : "")}lines";
         var menu = new ContextMenu { PlacementTarget = ExportButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         void Add(string text, string extension, string filter, Func<string> content, bool mark)
         {
-            var item = new MenuItem { Header = $"{what} naar {text}" };
-            item.Click += (_, _) => Export("verkeer", extension, filter, content(), mark);
+            var item = new MenuItem { Header = $"{what} to {text}" };
+            item.Click += (_, _) => Export("traffic", extension, filter, content(), mark);
             menu.Items.Add(item);
         }
-        Add("CSV (Excel)", "csv", "CSV-bestand|*.csv", () => TrafficFilter.Csv(lines), true);
-        Add("JSON", "json", "JSON-bestand|*.json", () => TrafficFilter.Json(lines), false);
+        Add("CSV (Excel)", "csv", "CSV file|*.csv", () => TrafficFilter.Csv(lines), true);
+        Add("JSON", "json", "JSON file|*.json", () => TrafficFilter.Json(lines), false);
         menu.IsOpen = true;
     }
 
     private void ExportHeaders_Click(object sender, RoutedEventArgs e)
     {
-        if (_tab?.Answer is not { } answer) { StatusText.Text = "Er zijn nog geen headers om te exporteren."; return; }
-        Export($"headers {HostOfUrl(answer.Url)}", "txt", "Tekstbestand|*.txt", $"{Redactor.Url(answer.Url)}\n{DateTime.Now:yyyy-MM-dd HH:mm}\n\n{HeaderAdvice.Summary(answer, _tab.Security)}\n", false);
+        if (_tab?.Answer is not { } answer) { StatusText.Text = "There are no headers to export yet."; return; }
+        Export($"headers {HostOfUrl(answer.Url)}", "txt", "Text file|*.txt", $"{Redactor.Url(answer.Url)}\n{DateTime.Now:yyyy-MM-dd HH:mm}\n\n{HeaderAdvice.Summary(answer, _tab.Security)}\n", false);
     }
 
     private void ExportDns_Click(object sender, RoutedEventArgs e)
     {
-        if (DnsText.Text.Length == 0) { StatusText.Text = "Er zijn nog geen DNS-gegevens om te exporteren."; return; }
-        Export($"dns {_dnsHost}", "txt", "Tekstbestand|*.txt", $"{DnsTitle.Text}\n{DateTime.Now:yyyy-MM-dd HH:mm}\n\n{DnsText.Text}\n", false);
+        if (DnsText.Text.Length == 0) { StatusText.Text = "There is no DNS data to export yet."; return; }
+        Export($"dns {_dnsHost}", "txt", "Text file|*.txt", $"{DnsTitle.Text}\n{DateTime.Now:yyyy-MM-dd HH:mm}\n\n{DnsText.Text}\n", false);
     }
 
     /// <param name="mark">Met BOM; zonder toont Excel é en ë verkeerd.</param>
@@ -96,8 +96,8 @@ public partial class MainWindow
         try
         {
             File.WriteAllText(dialog.FileName, content.ReplaceLineEndings("\r\n"), new UTF8Encoding(mark));
-            StatusText.Text = $"Bewaard: {dialog.FileName}";
+            StatusText.Text = $"Saved: {dialog.FileName}";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Bewaren lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not save: {ex.Message}"; }
     }
 }

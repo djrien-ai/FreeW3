@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -52,11 +52,11 @@ function Weg { Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -
 Weg
 
 function Sluit { [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 60; $i++) { if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep 1 }; Say "   gesloten na $i s" }
-function Main { Win 'FreeW3 beta*' }
-function Slot { DWin 'FreeW3 is op slot' 60 }
+function Main { Win 'FreeW3 Browser*' }
+function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 $web = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8501/'); $l.Start(); while ($true) { $q = $l.GetContext(); $r = $q.Response; $r.ContentType = 'text/html'; $r.AddHeader('Cache-Control','no-store')
@@ -78,7 +78,7 @@ Kies 'wireGuardConfig'; Say "   knoppen: $([bool](Id (Main) 'SetButton')) $([boo
 Zoek ''; MuisOp (Id (Main) 'ChangedBox'); sleep 1; Say "gewijzigd ($((Id (Main) 'CountText').Current.Name)):"; Lijst | % { Say "   $($_.Current.Name)" }
 Say '== motor'; Go 'http://localhost:8501/'; sleep 6; Say "zonder wijziging: $((Titels) -join ' | ')"
 Go 'about:config'; sleep 2; if ((Id (Main) 'ChangedBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'On') { MuisOp (Id (Main) 'ChangedBox'); sleep 1 }
-foreach ($n in 'motor.zonderWebGL','motor.zonderJit','motor.donkereSites') { Kies $n; Click (Id (Main) 'SwitchButton'); sleep 1; Gezegd }
+foreach ($n in 'engine.noWebGL','engine.noJit','engine.darkSites') { Kies $n; Click (Id (Main) 'SwitchButton'); sleep 1; Gezegd }
 Kies 'edge.passkeys'; Click (Id (Main) 'SwitchButton'); sleep 1; Gezegd
 Click (Id (Main) 'RestartButton'); sleep 12; Gezegd; Go 'http://localhost:8501/?na'; sleep 7; Say "na herstarten: $((Titels) -join ' | ')"; Shot 'cfg-motor'
 Say '== help'; Toets '{F1}'; sleep 5; Say ((Titels) -join ' | '); Shot 'help'
@@ -91,17 +91,17 @@ function Menu($naam) { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootEle
 function Vraag($titel, $knop) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; return }; $x = $d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }; Say "   [$titel] $(($x -join ' ') -replace '\s+',' ')"; MuisOp (El $d $A::AutomationIdProperty $knop); sleep 1 }
 function Kop { (Id (Main) 'TitleText').Current.Name }
 function Bewijs($n) { $f = "C:\Users\Public\$n.txt"; "$n $(Test-Path $f) $(if (Test-Path $f) { (Get-Content $f -Raw).Trim() })" }
-$p = Start-Process $exe -PassThru; sleep 25; Menu 'SSH-terminal*'; Shot 'ssh-form'
-Val (Main) 'HostBox' 'fw3ssh@127.0.0.1:22'; Val (Main) 'NameBox' 'Proefserver'; Val (Main) 'PasswordBox' 'fout'; Click (Id (Main) 'ConnectButton'); Vraag 'Nieuwe server' '6'; sleep 8; Say "fout wachtwoord: $((Id (Main) 'StateText').Current.Name)"
-Val (Main) 'PasswordBox' $pw; Click (Id (Main) 'SaveButton'); sleep 1; Say (Id (Main) 'StateText').Current.Name; Click (Id (Main) 'ConnectButton'); for ($i=0; $i -lt 90 -and (Kop) -like 'Verbinden met*'; $i++) { sleep 1 }; sleep 6; if (-not (Id (Main) 'TitleText')) { Say "FOUT verbinden: $((Id (Main) 'StateText').Current.Name)" }; Say "na $i s, kop: $(Kop)  tabs: $((Titels) -join ' | ')"
+$p = Start-Process $exe -PassThru; sleep 25; Menu 'SSH terminal*'; Shot 'ssh-form'
+Val (Main) 'HostBox' 'fw3ssh@127.0.0.1:22'; Val (Main) 'NameBox' 'Proefserver'; Val (Main) 'PasswordBox' 'fout'; Click (Id (Main) 'ConnectButton'); Vraag 'New server' '6'; sleep 8; Say "fout wachtwoord: $((Id (Main) 'StateText').Current.Name)"
+Val (Main) 'PasswordBox' $pw; Click (Id (Main) 'SaveButton'); sleep 1; Say (Id (Main) 'StateText').Current.Name; Click (Id (Main) 'ConnectButton'); for ($i=0; $i -lt 90 -and (Kop) -like 'Connecting to*'; $i++) { sleep 1 }; sleep 6; if (-not (Id (Main) 'TitleText')) { Say "FOUT verbinden: $((Id (Main) 'StateText').Current.Name)" }; Say "na $i s, kop: $(Kop)  tabs: $((Titels) -join ' | ')"
 Toets 'echo hallo > C:\Users\Public\typ.txt{ENTER}'; sleep 3; Say (Bewijs 'typ'); $n = Tabs; Toets '^w'; sleep 2; Say "Ctrl+W sluit het tabblad niet: $((Tabs) -eq $n)"; Shot 'ssh-vol'; Toets '{ESC}'
-[System.Windows.Forms.Clipboard]::SetText("whoami > C:\Users\Public\plak.txt`r`n"); $t1 = Nm (Main) 'Terminal'; $r = $t1.Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X+$r.Width/2), [int]($r.Y+$r.Height/2)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 2; Vraag 'Meteen uitvoeren?' '6'; sleep 3; Say (Bewijs 'plak')
-Toets 'cls{ENTER}'; Toets 'echo kopieer-mij{ENTER}'; sleep 2; [System.Windows.Forms.Clipboard]::SetText('leeg'); Drag ([int]$r.X+10) ([int]$r.Y+8) ([int]($r.X+400)) ([int]($r.Y+120)); sleep 1; Say "gekopieerd: $(([System.Windows.Forms.Clipboard]::GetText() -replace '\s+',' '))"; Shot 'ssh-kopie'
+[System.Windows.Forms.Clipboard]::SetText("whoami > C:\Users\Public\plak.txt`r`n"); $t1 = Nm (Main) 'Terminal'; $r = $t1.Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X+$r.Width/2), [int]($r.Y+$r.Height/2)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 2; Vraag 'Run immediately?' '6'; sleep 3; Say (Bewijs 'plak')
+Toets 'cls{ENTER}'; Toets 'echo kopieer-mij{ENTER}'; sleep 2; [System.Windows.Forms.Clipboard]::SetText('empty'); Drag ([int]$r.X+10) ([int]$r.Y+8) ([int]($r.X+400)) ([int]($r.Y+120)); sleep 1; Say "gekopieerd: $(([System.Windows.Forms.Clipboard]::GetText() -replace '\s+',' '))"; Shot 'ssh-kopie'
 Add-Type 'using System; using System.Runtime.InteropServices; public static class K { [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e); }'
 [K]::keybd_event(16,42,0,[UIntPtr]::Zero); Drag ([int]$r.X+10) ([int]$r.Y+8) ([int]($r.X+400)) ([int]($r.Y+120)); [K]::keybd_event(16,42,2,[UIntPtr]::Zero); sleep 1; Say "gekopieerd met Shift: $(([System.Windows.Forms.Clipboard]::GetText() -replace '\s+',' '))  terminal: $($r.X),$($r.Y),$($r.Width),$($r.Height)"; Shot 'ssh-terminal'
 Click (Id (Main) 'BiggerButton'); sleep 1; Click (Id (Main) 'BiggerButton'); sleep 2; Toets 'mode con > C:\Users\Public\maat.txt{ENTER}'; sleep 2; Say (Bewijs 'maat' ) ; Toets 'exit{ENTER}'; sleep 4; Say "na exit: $(Kop)"; Shot 'ssh-exit'
 Click (Id (Main) 'AgainButton'); sleep 1; Say "lijst: $((Id (Main) 'Servers').FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name })"
 $raw = [IO.File]::ReadAllText("$data\ssh.dat"); Say "leesbaar op schijf: adres $($raw.Contains('127.0.0.1')) wachtwoord $($raw.Contains($pw))"
-Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd; sleep 4; Val (Main) 'PasswordBox' $pw; Click (Id (Main) 'ConnectButton'); Vraag 'De server is veranderd' '7'; sleep 3; Say (Id (Main) 'StateText').Current.Name
+Stop-Service sshd; Remove-Item C:\ProgramData\ssh\ssh_host_*; Start-Service sshd; sleep 4; Val (Main) 'PasswordBox' $pw; Click (Id (Main) 'ConnectButton'); Vraag 'The server has changed' '7'; sleep 3; Say (Id (Main) 'StateText').Current.Name
 Sluit; Remove-LocalUser fw3ssh
 Stop-Job $web; Say "crash: $(@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -ErrorAction SilentlyContinue).Count)"

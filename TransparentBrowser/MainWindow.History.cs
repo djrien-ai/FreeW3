@@ -26,7 +26,7 @@ public partial class MainWindow
     private void SaveHistory()
     {
         try { _history.Save(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Geschiedenis niet bewaard: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"History not saved: {ex.Message}"; }
     }
 
     private void RecordPage(BrowserTab tab, CoreWebView2 core)
@@ -68,9 +68,9 @@ public partial class MainWindow
         int Count(string kind) => lines.Count(l => l.Kind == kind);
         _history.Add(new HistoryEntry
         {
-            Time = since, Kind = HistoryKind.Expert, Title = "Pro-sessie",
-            Detail = $"{lines.Count} verzoeken, {Count("Blocked")} geblokkeerd, {Count("Firewall")} door de firewall, {Count("Ad")} reclame, {Count("Edited")} aangepast, tot {DateTime.Now:HH:mm}",
-            Columns = ["Verzoek", "Antwoord", "Details"], Rows = lines.Select(l => new[] { l.Line, l.Below, l.Detail }).ToList(),
+            Time = since, Kind = HistoryKind.Expert, Title = "Pro session",
+            Detail = $"{lines.Count} requests, {Count("Blocked")} blocked, {Count("Firewall")} by the firewall, {Count("Ad")} ads, {Count("Edited")} edited, until {DateTime.Now:HH:mm}",
+            Columns = ["Request", "Response", "Details"], Rows = lines.Select(l => new[] { l.Line, l.Below, l.Detail }).ToList(),
             Private = _expertPrivate || _settings.PrivacyEnabled
         });
         RefreshHistory();
@@ -90,7 +90,7 @@ public partial class MainWindow
             RefreshHistory();
             return;
         }
-        await OpenInnerAsync(new HistoryPage(_history, _permissions, _settings, OpenFromHistory, HistoryRemoved), "Geschiedenis");
+        await OpenInnerAsync(new HistoryPage(_history, _permissions, _settings, OpenFromHistory, HistoryRemoved), "History");
     }
 
     private async void OpenFromHistory(HistoryEntry entry)

@@ -26,16 +26,16 @@ public partial class SlotWindow : Window
     {
         (_file, _vault) = (file, vault);
         InitializeComponent();
-        IntroText.Text = must ? "Je opende FreeW3 met de herstelcode. Kies nu een nieuwe sleutel. De oude sleutel, je oude USB-sticks en de oude herstelcode vervallen."
-            : vault is null ? "Kies hoe je FreeW3 opent. Geschiedenis, bestanden, favorieten, instellingen en logs worden dan versleuteld (AES-256). Cookies en aanmeldingen worden versleuteld zodra je FreeW3 sluit."
-            : "Kies een nieuwe sleutel. De oude, je USB-sticks en de oude herstelcode vervallen.";
+        IntroText.Text = must ? "You opened FreeW3 with the recovery code. Now choose a new key. The old key, your old USB sticks and the old recovery code expire."
+            : vault is null ? "Choose how you open FreeW3. History, files, favorites, settings and logs are then encrypted (AES-256). Cookies and sign-ins are encrypted when you close FreeW3."
+            : "Choose a new key. The old one, your USB sticks and the old recovery code expire.";
         CancelButton.Visibility = must ? Visibility.Collapsed : Visibility.Visible;
-        Closing += (_, e) => { if (must && !_finished) { e.Cancel = true; MessageText.Text = "Maak eerst een nieuwe sleutel. Tot dan blijft je oude herstelcode geldig."; } };
+        Closing += (_, e) => { if (must && !_finished) { e.Cancel = true; MessageText.Text = "Make a new key first. Until then your old recovery code stays valid."; } };
         Closed += (_, _) => { if (!_finished) DeviceKey.Forget(_device.Data); };
         Loaded += async (_, _) =>
         {
             NextButton.IsEnabled = false;
-            DeviceText.Text = "TPM-chip zoeken…";
+            DeviceText.Text = "Looking for TPM chip…";
             _device = await Task.Run(DeviceKey.Create);
             DeviceText.Text = DeviceKey.TextOf(_device.Kind);
             NextButton.IsEnabled = true;
@@ -54,13 +54,13 @@ public partial class SlotWindow : Window
         bool pin = Kind.HasFlag(LockKind.Pin), typed = pin || Kind.HasFlag(LockKind.Password), usb = Kind.HasFlag(LockKind.Usb);
         UsbPanel.Visibility = usb ? Visibility.Visible : Visibility.Collapsed;
         SecretPanel.Visibility = typed ? Visibility.Visible : Visibility.Collapsed;
-        SecretLabel.Text = pin ? "Pin, 4 tot 12 cijfers" : $"Wachtwoord, minstens {Strength.MinimumPassword} tekens";
+        SecretLabel.Text = pin ? "PIN, 4 to 12 digits" : $"Password, at least {Strength.MinimumPassword} characters";
         KindText.Text = Kind switch
         {
-            LockKind.Password => "Vier willekeurige woorden zijn sterk en goed te onthouden.",
-            LockKind.Usb => "Wie je stick vindt en aan deze pc kan, komt erin. FreeW3 zet één klein bestand op de stick; de rest blijft ongemoeid.",
-            LockKind.Pin => "Een pin is snel te raden. FreeW3 herinnert je er bij elke start aan om over te stappen.",
-            _ => "Een gevonden stick is op zich niet genoeg. FreeW3 zet één klein bestand op de stick; de rest blijft ongemoeid."
+            LockKind.Password => "Four random words are strong and easy to remember.",
+            LockKind.Usb => "Anyone who finds your stick and can reach this PC gets in. FreeW3 puts one small file on the stick; the rest is left alone.",
+            LockKind.Pin => "A PIN is quickly guessed. FreeW3 reminds you to switch at every start.",
+            _ => "A found stick is not enough by itself. FreeW3 puts one small file on the stick; the rest is left alone."
         };
         Secret_Changed(this, new RoutedEventArgs());
         MessageText.Text = "";
@@ -70,7 +70,7 @@ public partial class SlotWindow : Window
     {
         bool pin = Kind.HasFlag(LockKind.Pin);
         var (level, text) = Strength.Of(FirstBox.Password);
-        StrengthText.Text = FirstBox.Password.Length == 0 ? "" : pin ? "Sterkte: een pin is altijd zwak." : $"Sterkte: {text}";
+        StrengthText.Text = FirstBox.Password.Length == 0 ? "" : pin ? "Strength: a PIN is always weak." : $"Strength: {text}";
         StrengthText.Foreground = pin || level == 0 ? Brushes.IndianRed : level == 1 ? Brushes.Orange : Brushes.MediumSeaGreen;
     }
 
@@ -102,26 +102,26 @@ public partial class SlotWindow : Window
             _finished = true;
             DialogResult = true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageText.Text = $"Dat lukte niet: {ex.Message}. Je oude sleutel werkt nog."; NextButton.IsEnabled = CancelButton.IsEnabled = true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageText.Text = $"That did not work: {ex.Message}. Your old key still works."; NextButton.IsEnabled = CancelButton.IsEnabled = true; }
     }
 
     private void Prepare()
     {
         var kind = Kind;
         if (Strength.Problem(kind, FirstBox.Password) is { } problem) { MessageText.Text = problem; return; }
-        if ((kind & (LockKind.Password | LockKind.Pin)) != 0 && FirstBox.Password != SecondBox.Password) { MessageText.Text = "De twee velden zijn niet gelijk."; return; }
+        if ((kind & (LockKind.Password | LockKind.Pin)) != 0 && FirstBox.Password != SecondBox.Password) { MessageText.Text = "The two boxes are not the same."; return; }
         if (kind.HasFlag(LockKind.Usb))
         {
-            if (StickBox.SelectedItem is not UsbKeys.Stick stick) { MessageText.Text = "Steek een USB-stick in en klik op Vernieuwen."; return; }
+            if (StickBox.SelectedItem is not UsbKeys.Stick stick) { MessageText.Text = "Insert a USB stick and click Refresh."; return; }
             try { UsbKeys.Put(stick, _usbId, _usbKey); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = $"De stick is niet te beschrijven: {ex.Message}"; return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = $"Cannot write to the stick: {ex.Message}"; return; }
         }
         _slot = new VaultSlot { Lock = kind, Device = _device.Kind, DeviceData = _device.Data, UsbId = kind.HasFlag(LockKind.Usb) ? _usbId : "" };
         CodeText.Text = _code;
         ChoosePanel.Visibility = Visibility.Collapsed;
         CodePanel.Visibility = Visibility.Visible;
         StickButton.Visibility = kind.HasFlag(LockKind.Usb) ? Visibility.Visible : Visibility.Collapsed;
-        NextButton.Content = "Slot erop";
+        NextButton.Content = "Turn on lock";
         NextButton.IsEnabled = false;
     }
 
@@ -131,17 +131,17 @@ public partial class SlotWindow : Window
     {
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true) return;
-        var page = new FlowDocument(new Paragraph(new Run($"Herstelcode van FreeW3, {DateTime.Now:dd/MM/yyyy}\n\n{_code}\n\nBewaar dit blad op een veilige plaats. De code werkt één keer.")) { FontFamily = new FontFamily("Consolas"), FontSize = 18 })
+        var page = new FlowDocument(new Paragraph(new Run($"FreeW3 recovery code, {DateTime.Now:dd/MM/yyyy}\n\n{_code}\n\nKeep this sheet in a safe place. The code works once.")) { FontFamily = new FontFamily("Consolas"), FontSize = 18 })
             { PagePadding = new Thickness(70), PageWidth = dialog.PrintableAreaWidth, PageHeight = dialog.PrintableAreaHeight, ColumnWidth = double.PositiveInfinity };
         try { dialog.PrintDocument(((IDocumentPaginatorSource)page).DocumentPaginator, "FreeW3"); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { MessageText.Text = $"Afdrukken lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { MessageText.Text = $"Could not print: {ex.Message}"; }
     }
 
     private void Spare_Click(object sender, RoutedEventArgs e)
     {
         var free = UsbKeys.Sticks().Where(s => !File.Exists(Path.Combine(s.Root, $"FreeW3-sleutel-{_usbId}.key"))).ToList();
-        if (free.Count == 0) { MessageText.Text = "Steek een tweede USB-stick in en klik nog eens."; return; }
-        try { UsbKeys.Put(free[0], _usbId, _usbKey); MessageText.Text = $"De sleutel staat nu ook op {free[0]}."; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = $"De stick is niet te beschrijven: {ex.Message}"; }
+        if (free.Count == 0) { MessageText.Text = "Insert a second USB stick and click again."; return; }
+        try { UsbKeys.Put(free[0], _usbId, _usbKey); MessageText.Text = $"The key is now also on {free[0]}."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageText.Text = $"Cannot write to the stick: {ex.Message}"; }
     }
 }

@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -67,7 +67,7 @@ function Toon($id) { foreach ($r in Rijen $id) { Say "   $($r.Current.Name)" } }
 function Rij($id, $tekst) { $r = Rijen $id | ? { $_.Current.Name -like "$tekst*" } | select -First 1; if ($r) { $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1 } else { Say "FOUT rij $tekst ontbreekt" } }
 function Staat { (Id (Main) 'StateText').Current.Name }
 function Vink($id) { (Id (Main) $id).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep 1 }
-function Ja { for ($i=0; $i -lt 20; $i++) { $w = El $A::RootElement $A::NameProperty 'Cookies wissen'; if ($w -and ($y = Id $w '6')) { Say "vraag: $((Id $w '65535').Current.Name)"; MuisOp $y; sleep 4; return }; sleep -m 300 }; Say 'FOUT geen vraag' }
+function Ja { for ($i=0; $i -lt 20; $i++) { $w = El $A::RootElement $A::NameProperty 'Erase cookies'; if ($w -and ($y = Id $w '6')) { Say "vraag: $((Id $w '65535').Current.Name)"; MuisOp $y; sleep 4; return }; sleep -m 300 }; Say 'FOUT geen vraag' }
 function Log($wat) { Say "${wat}: $((Get-Content $log -ErrorAction SilentlyContinue) -join '  ')"; Remove-Item $log -ErrorAction SilentlyContinue }
 [IO.File]::WriteAllText("$data\settings.json", '{"HomePage":"http://beschermd.test:8301/zet","SettingsVersion":12,"ProMode":true,"AutoUpdateEngine":false,"FirewallRules":[{"Site":"*","Target":"127.0.0.1","Allow":true}]}', $enc)
 $p = Start-Process $exe -PassThru; sleep 25; Go 'http://gewoon.test:8301/zet'; sleep 5; Go 'http://gewoon.test:8301/'; sleep 5; Log 'begin'
@@ -75,12 +75,12 @@ Say '== lijst'; Click (Id (Main) 'CookieButton'); sleep 4; Say (Tabs); Toon 'Sit
 Vink 'ValuesBox'; $r = Rijen 'Items' | select -First 1; Say "waarden: $(($r.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' | ')"; Vink 'ValuesBox'
 Say '== een cookie'; Rij 'Items' '_ga'; Click (Id (Main) 'RemoveOneButton'); sleep 3; Say (Staat); Toon 'Items'
 Say '== beschermen'; Rij 'Sites' 'beschermd.test'; Click (Id (Main) 'ProtectButton'); sleep 1; Say "$(Staat) knop=$((Id (Main) 'ProtectButton').Current.Name)"; Toon 'Sites'
-Click (Id (Main) 'RemoveButton'); sleep 1; $w = El $A::RootElement $A::NameProperty 'Cookies wissen'; Say "beschermde wissen vraagt: $((Id $w '65535').Current.Name)"; MuisOp (Id $w '7'); sleep 1
+Click (Id (Main) 'RemoveButton'); sleep 1; $w = El $A::RootElement $A::NameProperty 'Erase cookies'; Say "beschermde wissen vraagt: $((Id $w '65535').Current.Name)"; MuisOp (Id $w '7'); sleep 1
 Say '== alles wissen'; Click (Id (Main) 'ClearButton'); sleep 1; Shot 'ck-menu'; $m = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -match '\(\d+\)$' }; Say (($m | % { $_.Current.Name }) -join ' | '); $m[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Ja; Say (Staat); Toon 'Sites'
 Remove-Item $log -ErrorAction SilentlyContinue; Go 'http://gewoon.test:8301/'; sleep 5; Go 'http://beschermd.test:8301/'; sleep 5; Log 'na wissen'
 Say '== reset'; Go 'http://beschermd.test:8301/zet'; sleep 5; Go 'http://gewoon.test:8301/reset'; sleep 5; Log 'eerste bezoek'; Go 'http://gewoon.test:8301/reset?2'; sleep 5; Log 'tweede bezoek (uit cache, ja-ja)'
 Click (Id (Main) 'SiteResetButton'); sleep 7; Say (Status); Shot 'ck-reset'; Log 'na reset (geen cookie, undefined, vast.js opnieuw)'
-Go 'http://beschermd.test:8301/'; sleep 5; Log 'andere site ongemoeid'; Click (Id (Main) 'SiteResetButton'); sleep 2; $w = El $A::RootElement $A::NameProperty 'Site resetten'; Say "beschermd vraagt: $((Id $w '65535').Current.Name)"; MuisOp (Id $w '7'); sleep 1; Go 'http://beschermd.test:8301/'; sleep 5; Log 'nee: blijft'
+Go 'http://beschermd.test:8301/'; sleep 5; Log 'andere site ongemoeid'; Click (Id (Main) 'SiteResetButton'); sleep 2; $w = El $A::RootElement $A::NameProperty 'Reset site'; Say "beschermd vraagt: $((Id $w '65535').Current.Name)"; MuisOp (Id $w '7'); sleep 1; Go 'http://beschermd.test:8301/'; sleep 5; Log 'nee: blijft'
 Say '== uitzondering voor derden'; Go 'http://gewoon.test:8301/'; sleep 4; Click (Id (Main) 'CookieButton'); sleep 3; Rij 'Sites' 'gewoon.test'; Click (Id (Main) 'ThirdButton'); sleep 18; Say (Staat); Toon 'Sites'; Remove-Item $log -ErrorAction SilentlyContinue
 foreach ($u in 'gewoon','gewoon','beschermd') { Go "http://$u.test:8301/"; sleep 5 }; Log 'toegelaten op gewoon'
 Click (Id (Main) 'CookieButton'); sleep 3; Toon 'Sites'; Rij 'Sites' 'gewoon.test'; Click (Id (Main) 'ThirdButton'); sleep 18; Say (Staat); Remove-Item $log -ErrorAction SilentlyContinue; Go 'http://gewoon.test:8301/'; sleep 5; Log 'weer geblokkeerd'
@@ -88,7 +88,7 @@ Say '== wissen bij het sluiten'; Go 'http://gewoon.test:8301/zet'; sleep 5; Clic
 (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 40 -and -not $p.HasExited; $i++) { sleep -m 500 }; Say "gesloten: $($p.HasExited) na $([int]((Get-Date) - $n).TotalSeconds) s"; Weg; Remove-Item $log -ErrorAction SilentlyContinue
 $s = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $s.HomePage = 'http://gewoon.test:8301/'; [IO.File]::WriteAllText("$data\settings.json", ($s | ConvertTo-Json -Depth 9), $enc)
 $p = Start-Process $exe -PassThru; sleep 18; Go 'http://beschermd.test:8301/'; sleep 5; Log 'na herstart'
-Say '== alleen het tabblad cookies open'; Click (Id (Main) 'CookieButton'); sleep 3; [System.Windows.Forms.SendKeys]::SendWait('^1'); sleep 2; [System.Windows.Forms.SendKeys]::SendWait('^w'); sleep 3; Say (Tabs); Click (Nm (Main) 'Vernieuwen'); sleep 6; Say (Staat); Toon 'Sites'
+Say '== alleen het tabblad cookies open'; Click (Id (Main) 'CookieButton'); sleep 3; [System.Windows.Forms.SendKeys]::SendWait('^1'); sleep 2; [System.Windows.Forms.SendKeys]::SendWait('^w'); sleep 3; Say (Tabs); Click (Nm (Main) 'Refresh'); sleep 6; Say (Staat); Toon 'Sites'
 Rij 'Sites' 'beschermd.test'; Click (Id (Main) 'RemoveButton'); Ja; sleep 3; Say (Staat)
 (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 40 -and -not $p.HasExited; $i++) { sleep -m 500 }; Say "gesloten: $($p.HasExited)"; Weg
 Say '== echte sites en privacy'; Remove-Item $data -Recurse -Force; New-Item -ItemType Directory -Force $data | Out-Null; $p = Start-Process $exe -PassThru; sleep 25; Shot 'ck-start'

@@ -64,7 +64,7 @@ public partial class MainWindow : Window
             _torrents?.Dispose();
             foreach (var watcher in _officeFiles.Values) watcher.Dispose();
             EmptyWorkFolder();
-            Log.Info(Log.Stopped, "FreeW3 gesloten.");
+            Log.Info(Log.Stopped, "FreeW3 closed.");
         };
     }
 
@@ -95,8 +95,8 @@ public partial class MainWindow : Window
         FollowPlaces();
         SendStartState();
         StatusText.Text = on
-            ? "Pro Mode aan: je leest alles mee, verzoeken gaan door. Klik op 'Stap voor stap' om elk verzoek zelf te beslissen."
-            : "Basic: verzoeken gaan vanzelf door. Reclame en onthouden blokkeringen blijven geblokkeerd.";
+            ? "Pro Mode on: you read everything along, requests go through. Click 'Step by step' to decide on every request yourself."
+            : "Basic: requests go through automatically. Ads and remembered blocks stay blocked.";
     }
 
     private void Step_Click(object sender, RoutedEventArgs e) => SetStepping(!_stepping);
@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         if (!on) _consent?.Allow(); // Wat nu nog wacht, gaat door.
         ShowButtons();
         SendStartState();
-        StatusText.Text = on ? "Stap voor stap: elk verzoek wacht tot je het toestaat, aanpast of blokkeert." : "Stap voor stap uit: verzoeken gaan door en je leest ze mee.";
+        StatusText.Text = on ? "Step by step: every request waits until you allow, edit or block it." : "Step by step off: requests go through and you read them along.";
     }
 
     private void AddressBox_KeyDown(object sender, KeyEventArgs e)
@@ -143,7 +143,7 @@ public partial class MainWindow : Window
             return;
         }
         if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return; // Bestanden van een extensie e.d.: geen netwerkverkeer.
-        var detail = $"soort: {context}, pagina: {(Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? page.Host : "onbekend")}";
+        var detail = $"type: {context}, page: {(Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? page.Host : "unknown")}";
         if (_settings.PrivacyEnabled)
         {
             e.Request.Headers.SetHeader("DNT", "1");
@@ -197,9 +197,9 @@ public partial class MainWindow : Window
                 Url = shownUrl,
                 Context = context,
                 Headers = ReadHeaders(e.Request),
-                Body = text is null ? $"[geen gewone tekst of te groot om te tonen: {bytes.Length:N0} bytes]"
-                    : text.Length == 0 ? "(geen request body)" : Redactor.Body(text),
-                BodyNote = text is null ? "Let op: je ziet niet wat er in dit verzoek zit, bijvoorbeeld een bestand." : ""
+                Body = text is null ? $"[not plain text or too large to show: {bytes.Length:N0} bytes]"
+                    : text.Length == 0 ? "(no request body)" : Redactor.Body(text),
+                BodyNote = text is null ? "Note: you do not see what is in this request, for example a file." : ""
             }, original, AskClaude) { Owner = this };
             // Niet modaal: tabbladen en knoppen blijven bruikbaar terwijl dit ene verzoek wacht.
             (_consent, _consentTab) = (dialog, tab);
@@ -232,7 +232,7 @@ public partial class MainWindow : Window
                 try { _permissions.Set(ruleKey, allowed); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    StatusText.Text = $"Keuze niet opgeslagen: {ex.Message}";
+                    StatusText.Text = $"Choice not saved: {ex.Message}";
                 }
             }
         }
@@ -304,12 +304,12 @@ public partial class MainWindow : Window
         var lines = new List<string>();
         foreach (var header in request.Headers)
             lines.Add($"{header.Key}: {Redactor.Header(header.Key, header.Value)}");
-        return lines.Count == 0 ? "(geen zichtbare headers)" : string.Join(Environment.NewLine, lines);
+        return lines.Count == 0 ? "(no visible headers)" : string.Join(Environment.NewLine, lines);
     }
 
     private void AddTraffic(string line, string detail = "", string headers = "")
     {
-        if (line.StartsWith("LIJSTFOUT ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[10..]);
+        if (line.StartsWith("LIST ERROR ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[10..]);
         Dispatcher.Invoke(() =>
         {
             var entry = new TrafficEntry(DateTime.Now, line, detail, headers);

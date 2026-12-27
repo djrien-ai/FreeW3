@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -52,33 +52,33 @@ function Weg { Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -
 Weg
 
 function Sluit { [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 60; $i++) { if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep 1 }; Say "   gesloten na $i s" }
-function Main { Win 'FreeW3 beta*' }
-function Slot { DWin 'FreeW3 is op slot' 60 }
+function Main { Win 'FreeW3 Browser*' }
+function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 
 
 function Kader($titel, $n = 40) { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $titel)), (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, '#32770'))); for ($i=0; $i -lt $n; $i++) { $d = $A::RootElement.FindFirst($T::Descendants, $c); if ($d) { return $d }; sleep -m 500 } }
-function Vraag($titel, $knop) { $d = Kader $titel; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'geen'; return }; sleep 1; MuisOp (El $d $A::AutomationIdProperty $knop); sleep 1 }
-function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'geen'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 2 }
+function Vraag($titel, $knop) { $d = Kader $titel; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; MuisOp (El $d $A::AutomationIdProperty $knop); sleep 1 }
+function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 2 }
 function Wacht($w, $id, $patroon, $n = 120) { for ($i=0; $i -lt $n; $i++) { if (-not $w) { sleep 1; $w = Main; continue }; $x = Id $w $id; if ($x -and $x.Current.Name -match $patroon) { break }; sleep 1 }; "$($x.Current.Name)" }
-function Bestanden { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -like 'Bestanden in FreeW3*' } | select -First 1; MuisOp $m; sleep 3 }
+function Bestanden { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -like 'Files in FreeW3*' } | select -First 1; MuisOp $m; sleep 3 }
 New-Item -ItemType Directory -Force C:\stick | Out-Null; [IO.File]::WriteAllText('C:\stick\nota.txt', 'KROKODIL-4242')
 Say '== back-up maken'; Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[],"ShowFavoritesBar":true,"Favorites":[{"Title":"Voorbeeld","Url":"https://example.com/","Folder":"Werk"}]}'
-$p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6; Bestanden; Click (Id (Main) 'ImportButton'); Dialoog 'Importeren in FreeW3' 'C:\stick\nota.txt'; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
-Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Back-up maken'; sleep 1; Shot 'back-maken'
-Val $b 'PasswordBox' 'kort'; Val $b 'AgainBox' 'kort'; Click (Id $b 'GoButton'); sleep 1; Say "kort: $((Id $b 'MessageText').Current.Name)"
+$p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6; Bestanden; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' 'C:\stick\nota.txt'; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
+Val $b 'PasswordBox' 'short'; Val $b 'AgainBox' 'short'; Click (Id $b 'GoButton'); sleep 1; Say "kort: $((Id $b 'MessageText').Current.Name)"
 Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Val $b 'AgainBox' 'Paard-batterij-Nietje8'; Click (Id $b 'GoButton'); sleep 1; Say "ongelijk: $((Id $b 'MessageText').Current.Name)"
-Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Waar komt de back-up?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Back-up gemaakt')"
+Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Where should the backup go?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Back-up gemaakt')"
 $raw = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes('C:\stick\proef.fw3back')); Say "leesbaar: $($raw.Contains('KROKODIL')) $($raw.Contains('Voorbeeld')) $($raw.Contains('example.com')); grootte $($raw.Length)"
 Sluit; Remove-Item $data -Recurse -Force
 Say '== terugzetten op een lege FreeW3'; Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[]}'; $p = Start-Process $exe -PassThru; sleep 25
-Inst 'RestoreButton'; Dialoog 'Back-up kiezen' 'C:\stick\proef.fw3back'; $b = DWin 'Back-up terugzetten'; Val $b 'PasswordBox' 'verkeerd'; Click (Id $b 'GoButton'); Say "fout: $(Wacht $b 'MessageText' 'klopt niet' 40)"
-Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Say "gevonden: $((Wacht $b 'FoundText' 'Gemaakt' 40) -replace '\s+',' ')"; Shot 'back-terug'; Click (Id $b 'GoButton'); Vraag 'Back-up terugzetten' '2'; sleep 30
+Inst 'RestoreButton'; Dialoog 'Choose backup' 'C:\stick\proef.fw3back'; $b = DWin 'Restore backup'; Val $b 'PasswordBox' 'verkeerd'; Click (Id $b 'GoButton'); Say "fout: $(Wacht $b 'MessageText' 'klopt niet' 40)"
+Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Say "gevonden: $((Wacht $b 'FoundText' 'Gemaakt' 40) -replace '\s+',' ')"; Shot 'back-terug'; Click (Id $b 'GoButton'); Vraag 'Restore backup' '2'; sleep 30
 $n = @(Get-Process FreeW3 -ErrorAction SilentlyContinue); Say "opnieuw gestart: $($n.Count -eq 1 -and $n[0].Id -ne $p.Id)"; Say "favoriet: $([bool](Nm (Main) 'Werk'))"; Bestanden; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Shot 'back-klaar'
-Lijst | select -First 1 | % { $_.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Click (Id (Main) 'ExportButton'); $d = Dlg 'Exporteren naar pc' 5; if (-not $d) { Shot 'export' }; Toets '^a'; Toets 'C:\stick\terug.txt{ENTER}'; sleep 4; Say "inhoud: $(Get-Content C:\stick\terug.txt -ErrorAction SilentlyContinue)"
+Lijst | select -First 1 | % { $_.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Click (Id (Main) 'ExportButton'); $d = Dlg 'Export to PC' 5; if (-not $d) { Shot 'export' }; Toets '^a'; Toets 'C:\stick\terug.txt{ENTER}'; sleep 4; Say "inhoud: $(Get-Content C:\stick\terug.txt -ErrorAction SilentlyContinue)"
 Say "resten: $(Test-Path "$data\herstel")"; Sluit
 
 Say '== zelf bijwerken'
@@ -87,10 +87,10 @@ if (Test-Path .\update-proef\server\l) {
   Remove-Item "$env:ProgramFiles\FreeW3" -Recurse -Force; $i = Start-Process msiexec -ArgumentList "/i `"$((Resolve-Path .\update-proef\oud.msi).Path)`" /qn" -Wait -PassThru; Say "oude versie: $($i.ExitCode) $((Get-Item $exe).VersionInfo.FileVersion)"
   Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"IctBasics":false,"FilterLists":[],"ShowFavoritesBar":true,"Favorites":[{"Title":"Blijft","Url":"https://example.com/","Folder":""}]}'
   # Eerst een geknoeide beschrijving: die mag niets doen.
-  $j = '.\update-proef\server\l\FreeW3-update.json'; $goed = [IO.File]::ReadAllBytes((Resolve-Path $j)); [IO.File]::WriteAllText((Resolve-Path $j), [Text.Encoding]::UTF8.GetString($goed).Replace('0.98.0','0.99.0')); $p = Start-Process $exe -PassThru; $g = Wacht (Main) 'StatusText' 'nieuwe FreeW3|is er' 150; Say "geknoeid na: $g $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
+  $j = '.\update-proef\server\l\FreeW3-update.json'; $goed = [IO.File]::ReadAllBytes((Resolve-Path $j)); [IO.File]::WriteAllText((Resolve-Path $j), [Text.Encoding]::UTF8.GetString($goed).Replace('0.98.0','0.99.0')); $p = Start-Process $exe -PassThru; $g = Wacht (Main) 'StatusText' 'new FreeW3|is here' 150; Say "geknoeid na: $g $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Sluit
   [IO.File]::WriteAllBytes((Resolve-Path $j), $goed); $k = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $k.LastAppCheckUtc = '2020-01-01T00:00:00Z'; [IO.File]::WriteAllText("$data\settings.json", ($k | ConvertTo-Json -Depth 9), $enc)
   $p = Start-Process $exe -PassThru; sleep 20; for ($i=0; $i -lt 150 -and (Id (Main) 'EngineButton').Current.Name -notlike '*0.98*'; $i++) { sleep 1 }; Say "gevonden na $i s: $(Status) | knop: $((Id (Main) 'EngineButton').Current.Name)"; Shot 'upd-knop'
-  Click (Id (Main) 'EngineButton'); $d = Kader 'Nieuwe versie' 20; sleep 2; Say "vraagt: $((($d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }) -join ' ') -replace '\s+',' ')"; Shot 'upd-vraag'; Vraag 'Nieuwe versie' '6'
+  Click (Id (Main) 'EngineButton'); $d = Kader 'New version' 20; sleep 2; Say "vraagt: $((($d.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name }) -join ' ') -replace '\s+',' ')"; Shot 'upd-vraag'; Vraag 'New version' '6'
   for ($i=0; $i -lt 150; $i++) { sleep 1; $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion; $n = @(Get-Process FreeW3 -ErrorAction SilentlyContinue); if ($v -like '0.98*' -and $n.Count -ge 1 -and $n[0].Id -ne $p.Id) { break } }; sleep 20
   Say "na $i s: versie $((Get-Item $exe).VersionInfo.FileVersion), draait: $(@(Get-Process FreeW3 -ErrorAction SilentlyContinue).Count), favoriet: $([bool](Nm (Main) 'Blijft')), resten: $(Test-Path "$env:ProgramFiles\FreeW3 update")"; Shot 'upd-klaar'; Get-CimInstance Win32_Process -Filter "Name='FreeW3.exe' or Name='msiexec.exe' or Name='cmd.exe'" | % { Say "proces: $($_.ProcessId) $($_.CommandLine)" }; Say "vragen: $((Get-Content C:\stick\vraag.txt | sort -Unique) -join ' ')"
   Weg; Stop-Job $s

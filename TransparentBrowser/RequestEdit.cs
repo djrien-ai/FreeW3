@@ -18,11 +18,11 @@ public sealed record EditableRequest(string Url, string Method, IReadOnlyList<Ke
     {
         url = url.Trim();
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-            throw new FormatException("Het adres klopt niet. Het moet met http:// of https:// beginnen.");
+            throw new FormatException("The address is not valid. It must start with http:// or https://.");
         method = method.Trim().ToUpperInvariant();
-        if (!Methods.Contains(method)) throw new FormatException($"Onbekende methode. Kies uit {string.Join(", ", Methods)}.");
+        if (!Methods.Contains(method)) throw new FormatException($"Unknown method. Choose from {string.Join(", ", Methods)}.");
         if (method is "GET" or "HEAD" && (Body is null || body.Length > 0))
-            throw new FormatException($"Een {method}-verzoek kan geen inhoud hebben. Kies een andere methode of maak de inhoud leeg.");
+            throw new FormatException($"A {method} request cannot have content. Choose another method or clear the content.");
         return new EditableRequest(url == Url ? Url : uri.AbsoluteUri, method, ParseHeaders(headerText), Body is null ? null : body);
     }
 
@@ -37,10 +37,10 @@ public sealed record EditableRequest(string Url, string Method, IReadOnlyList<Ke
             var name = colon > 0 ? line[..colon].Trim() : "";
             var value = colon > 0 ? line[(colon + 1)..].Trim() : "";
             if (name.Length == 0 || !name.All(c => char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c)))
-                throw new FormatException($"Deze headerregel klopt niet: \"{line}\". Gebruik Naam: waarde.");
-            if (value.Any(c => c is < ' ' or > '~')) throw new FormatException($"De waarde van {name} bevat tekens die niet in een header mogen.");
+                throw new FormatException($"This header line is not valid: \"{line}\". Use Name: value.");
+            if (value.Any(c => c is < ' ' or > '~')) throw new FormatException($"The value of {name} contains characters that are not allowed in a header.");
             if (Automatic.Contains(name) && !Headers.Any(h => Same(h.Key, name) && h.Value == value))
-                throw new FormatException($"{name} wordt automatisch bepaald en kan niet aangepast worden.");
+                throw new FormatException($"{name} is set automatically and cannot be edited.");
             int existing = result.FindIndex(h => Same(h.Key, name));
             if (existing >= 0) result[existing] = new(result[existing].Key, $"{result[existing].Value}, {value}");
             else result.Add(new(name, value));

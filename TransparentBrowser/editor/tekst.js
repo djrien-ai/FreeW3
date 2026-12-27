@@ -6,7 +6,7 @@ const load = names => new Promise((ok, no) => { window.require.config({ paths: {
 try {
   const { name, size } = await info();
   document.title = $('naam').textContent = $('naam').title = name;
-  if (size > Max) throw new Error('Dit bestand is te groot om hier te bewerken (meer dan 30 MB). Exporteer het om het elders te openen.');
+  if (size > Max) throw new Error('This file is too large to edit here (more than 30 MB). Export it to open it elsewhere.');
   const bytes = new Uint8Array(await (await fetch(source)).arrayBuffer());
 
   // Dezelfde codering en regeleinden teruggeven als het bestand had.
@@ -52,7 +52,7 @@ try {
   $('zoek').onclick = () => { active().focus(); active().trigger('', 'actions.find'); };
   $('vervang').onclick = () => { active().focus(); active().trigger('', 'editor.action.startFindReplaceAction'); };
   $('terugloop').onclick = e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); active().updateOptions({ wordWrap: on ? 'on' : 'off' }); };
-  const show = () => { const p = active().getPosition(); $('plaats').textContent = `Regel ${p.lineNumber}, kolom ${p.column} · ${used}`; };
+  const show = () => { const p = active().getPosition(); $('plaats').textContent = `Line ${p.lineNumber}, column ${p.column} · ${used}`; };
   editor.onDidChangeCursorPosition(show); show();
 
   $('vergelijk').onclick = e => {
@@ -72,7 +72,7 @@ try {
     $('bekijk').hidden = false;
     $('bekijk').onclick = e => {
       const on = !frame; e.target.setAttribute('aria-pressed', on);
-      if (on) { frame = document.createElement('iframe'); frame.sandbox = ''; frame.title = 'Voorbeeld zonder scripts en zonder internet'; frame.src = `/bekijk/${id}`; frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:6'; $('editor').append(frame); }
+      if (on) { frame = document.createElement('iframe'); frame.sandbox = ''; frame.title = 'Preview without scripts and without internet'; frame.src = `/bekijk/${id}`; frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:6'; $('editor').append(frame); }
       else { frame.remove(); frame = null; }
     };
     if (new URLSearchParams(location.search).has('bekijk')) $('bekijk').click();

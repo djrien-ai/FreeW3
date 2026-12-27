@@ -30,14 +30,14 @@ public partial class FilesPage : UserControl
 
     private void Fill()
     {
-        NoteText.Text = (_settings.Container ? "Downloads komen hier terecht, elk apart versleuteld. Op je pc staan ze pas na Exporteren." : "De container staat uit: downloads gaan gewoon naar je map Downloads. Hier staat wat je zelf importeerde of vroeger downloadde.")
-            + (Secrets.Vault is null ? " Zonder slot kan iedereen die met jouw Windows-account werkt, FreeW3 openen." : "");
+        NoteText.Text = (_settings.Container ? "Downloads arrive here, each encrypted separately. They only reach your PC after Export." : "The container is off: downloads go straight to your Downloads folder. Here you find what you imported yourself or downloaded earlier.")
+            + (Secrets.Vault is null ? " Without a lock, anyone using your Windows account can open FreeW3." : "");
         var kept = Chosen.Select(f => f.Id).ToHashSet();
         var words = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var shown = _store.Files.Where(f => words.All(w => f.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || f.From.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(f => f.Added).ToList();
         List.ItemsSource = shown;
         foreach (var file in shown.Where(f => kept.Contains(f.Id))) List.SelectedItems.Add(file);
-        StateText.Text = $"{shown.Count} van {_store.Files.Count} bestanden, samen {FileKinds.SizeText(_store.Files.Sum(f => f.Size))}.";
+        StateText.Text = $"{shown.Count} of {_store.Files.Count} files, {FileKinds.SizeText(_store.Files.Sum(f => f.Size))} in total.";
         ShowButtons();
     }
 
@@ -92,7 +92,7 @@ public partial class FilesPage : UserControl
     {
         var files = Chosen;
         if (files.Count == 0) return;
-        if (MessageBox.Show(Window.GetWindow(this)!, $"{(files.Count == 1 ? files[0].Name : $"{files.Count} bestanden")} verwijderen? Dit kan niet ongedaan gemaakt worden.", "Verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (MessageBox.Show(Window.GetWindow(this)!, $"Delete {(files.Count == 1 ? files[0].Name : $"{files.Count} files")}? This cannot be undone.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             _store.Remove(files);
     }
 

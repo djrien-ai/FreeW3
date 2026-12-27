@@ -23,13 +23,13 @@ public partial class MainWindow
             _offer = await Updater.CheckAsync(http, UpdateSource.Built);
             _settings.LastAppCheckUtc = DateTime.UtcNow;
             _settings.Save();
-            if (_offer is not null) StatusText.Text = $"FreeW3 {_offer.Version} is er. Klik op 'Update' om te installeren.";
-            else if (asked) StatusText.Text += $" FreeW3 {Updater.Current} is de nieuwste versie.";
+            if (_offer is not null) StatusText.Text = $"FreeW3 {_offer.Version} is here. Click 'Update' to install it.";
+            else if (asked) StatusText.Text += $" FreeW3 {Updater.Current} is the latest version.";
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
         {
-            Log.Warn(Log.Problem, $"Zoeken naar een nieuwe FreeW3 lukte niet: {ex.Message}");
-            if (asked || ex is InvalidDataException) StatusText.Text = $"Zoeken naar een nieuwe FreeW3 lukte niet: {ex.Message}";
+            Log.Warn(Log.Problem, $"Could not look for a new FreeW3: {ex.Message}");
+            if (asked || ex is InvalidDataException) StatusText.Text = $"Could not look for a new FreeW3: {ex.Message}";
         }
         ShowButtons();
     }
@@ -37,26 +37,26 @@ public partial class MainWindow
     private async Task InstallAppAsync()
     {
         if (_offer is not { } offer || _updating) return;
-        if (!Updater.Installed) { StatusText.Text = $"FreeW3 {offer.Version} is er. Deze FreeW3 is niet met de MSI geïnstalleerd en kan zichzelf niet bijwerken."; return; }
+        if (!Updater.Installed) { StatusText.Text = $"FreeW3 {offer.Version} is here. This FreeW3 was not installed with the MSI and cannot update itself."; return; }
         var notes = offer.Notes.Length > 900 ? offer.Notes[..900] + "…" : offer.Notes;
-        if (MessageBox.Show(this, $"FreeW3 {offer.Version} installeren? Je hebt nu {Updater.Current}.\n\n{notes}\n\nWindows vraagt je toestemming. Daarna sluit FreeW3 en start het opnieuw. Je gegevens blijven staan.", "Nieuwe versie", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, $"Install FreeW3 {offer.Version}? You now have {Updater.Current}.\n\n{notes}\n\nWindows asks for your permission. FreeW3 then closes and starts again. Your data stays.", "New version", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.Yes) != MessageBoxResult.Yes) return;
         _updating = true;
         EngineButton.IsEnabled = false;
         try
         {
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(30);
-            var progress = new Progress<double>(v => { if (_updating) StatusText.Text = $"FreeW3 {offer.Version} downloaden: {v:0%}"; });
+            var progress = new Progress<double>(v => { if (_updating) StatusText.Text = $"Downloading FreeW3 {offer.Version}: {v:0%}"; });
             var folder = await Updater.DownloadAsync(http, UpdateSource.Built, offer, Path.Combine(DataFolder, "updates"), progress, default);
-            StatusText.Text = $"FreeW3 {offer.Version} is nagekeken.";
-            if (!Updater.Start(folder)) { StatusText.Text = "Niet geïnstalleerd: je gaf Windows geen toestemming."; return; }
-            Log.Info(Log.EngineUpdated, $"FreeW3 wordt bijgewerkt van {Updater.Current} naar {offer.Version}.");
+            StatusText.Text = $"FreeW3 {offer.Version} has been verified.";
+            if (!Updater.Start(folder)) { StatusText.Text = "Not installed: you did not give Windows permission."; return; }
+            Log.Info(Log.EngineUpdated, $"Updating FreeW3 from {Updater.Current} to {offer.Version}.");
             Close(); // De installatie wacht tot wij weg zijn.
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException or CryptographicException)
         {
-            Log.Warn(Log.Problem, $"FreeW3 bijwerken lukte niet: {ex.Message}");
-            StatusText.Text = $"Bijwerken lukte niet: {ex.Message}";
+            Log.Warn(Log.Problem, $"Could not update FreeW3: {ex.Message}");
+            StatusText.Text = $"Could not update: {ex.Message}";
         }
         finally
         {

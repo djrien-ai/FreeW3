@@ -5,8 +5,8 @@ export const $ = key => document.getElementById(key);
 export const source = `/document/${id}`;
 export async function info() {
   const answer = await fetch(source, { method: 'HEAD' });
-  if (!answer.ok) throw new Error('Dit bestand is niet meer beschikbaar.');
-  return { name: decodeURIComponent(answer.headers.get('X-Naam') ?? 'bestand'), size: Number(answer.headers.get('X-Grootte') ?? 0) };
+  if (!answer.ok) throw new Error('This file is no longer available.');
+  return { name: decodeURIComponent(answer.headers.get('X-Naam') ?? 'file'), size: Number(answer.headers.get('X-Grootte') ?? 0) };
 }
 export async function save(bytes, name, own) {
   const answer = await fetch(`/bewaar/${id}?naam=${encodeURIComponent(name)}&eigen=${own ? 1 : 0}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes.slice().buffer });

@@ -29,7 +29,7 @@ public static class Backup
     private static byte[] KeyOf(string password, byte[] head)
     {
         int cost = BinaryPrimitives.ReadInt32BigEndian(head.AsSpan(5));
-        if (cost < 1 << 10 || cost > MostCost || !int.IsPow2(cost)) throw new InvalidDataException("Dit is geen geldige back-up.");
+        if (cost < 1 << 10 || cost > MostCost || !int.IsPow2(cost)) throw new InvalidDataException("This is not a valid backup.");
         var root = Scrypt.Derive(Encoding.UTF8.GetBytes(password.Normalize(NormalizationForm.FormKC)), head[(HeadSize - SaltSize)..], cost, 8, 1, 32);
         try { return HKDF.DeriveKey(HashAlgorithmName.SHA256, root, 32, head, "FreeW3 back-up"u8.ToArray()); }
         finally { CryptographicOperations.ZeroMemory(root); }
@@ -106,15 +106,15 @@ public static class Backup
     {
         var head = new byte[HeadSize];
         using (var file = File.OpenRead(path))
-            if (file.ReadAtLeast(head, HeadSize, throwOnEndOfStream: false) < HeadSize || !head.AsSpan(0, 4).SequenceEqual(Magic)) throw new InvalidDataException("Dit is geen back-up van FreeW3.");
-        if (head[4] != 1) throw new InvalidDataException("Deze back-up komt van een nieuwere FreeW3. Werk FreeW3 eerst bij.");
+            if (file.ReadAtLeast(head, HeadSize, throwOnEndOfStream: false) < HeadSize || !head.AsSpan(0, 4).SequenceEqual(Magic)) throw new InvalidDataException("This is not a FreeW3 backup.");
+        if (head[4] != 1) throw new InvalidDataException("This backup comes from a newer FreeW3. Update FreeW3 first.");
         var key = KeyOf(password, head);
         using var data = SealedFile.OpenRead(path, key, HeadSize);
         try { data.ReadExactly(new byte[1]); data.Position = 0; } // Alleen het eerste stuk: klopt dat niet, dan is het bijna altijd het wachtwoord.
         catch (InvalidDataException) { return null; }
         using var tar = new TarReader(data);
-        if (tar.GetNextEntry() is not { Name: "info.json", DataStream: { } first }) throw new InvalidDataException("De back-up is onvolledig.");
-        return (key, JsonSerializer.Deserialize<BackupInfo>(first) ?? throw new InvalidDataException("De back-up is onvolledig."));
+        if (tar.GetNextEntry() is not { Name: "info.json", DataStream: { } first }) throw new InvalidDataException("The backup is incomplete.");
+        return (key, JsonSerializer.Deserialize<BackupInfo>(first) ?? throw new InvalidDataException("The backup is incomplete."));
     }
 
     // ---- Terugzetten ----
@@ -140,21 +140,21 @@ public static class Backup
             while (await tar.GetNextEntryAsync(copyData: false, stop) is { } entry)
             {
                 progress?.Report(.5 + .5 * data.Position / Math.Max(1, data.Length));
-                if (entry.EntryType != TarEntryType.RegularFile) throw new InvalidDataException("De back-up bevat iets onverwachts.");
+                if (entry.EntryType != TarEntryType.RegularFile) throw new InvalidDataException("The backup contains something unexpected.");
                 var content = entry.DataStream ?? Stream.Null;
                 if (entry.Name == "info.json") continue;
                 if (entry.Name == "bestanden.json") { kept = await JsonSerializer.DeserializeAsync<List<Kept>>(content, cancellationToken: stop) ?? []; continue; }
                 if (entry.Name.StartsWith("bestanden/"))
                 {
-                    if (!int.TryParse(entry.Name[10..], out int number) || number < 0 || number >= kept.Count) throw new InvalidDataException("De back-up bevat iets onverwachts.");
+                    if (!int.TryParse(entry.Name[10..], out int number) || number < 0 || number >= kept.Count) throw new InvalidDataException("The backup contains something unexpected.");
                     var file = kept[number];
                     if (!before.Contains((file.Added, file.Size))) added.Add(await store.AddAsync(content, file.Name, file.From, stop, file.Added));
                     continue;
                 }
                 var loose = Loose.FirstOrDefault(l => l.Name == entry.Name);
-                if (loose.Name is null && !Plain.Contains(entry.Name) && !entry.Name.StartsWith("Extensions/")) throw new InvalidDataException("De back-up bevat iets onverwachts.");
+                if (loose.Name is null && !Plain.Contains(entry.Name) && !entry.Name.StartsWith("Extensions/")) throw new InvalidDataException("The backup contains something unexpected.");
                 var target = Path.GetFullPath(Path.Combine(folder, entry.Name));
-                if (!target.StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("De back-up bevat iets onverwachts.");
+                if (!target.StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The backup contains something unexpected.");
                 using var memory = new MemoryStream();
                 await content.CopyToAsync(memory, stop);
                 var bytes = memory.ToArray();

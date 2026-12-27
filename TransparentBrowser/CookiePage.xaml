@@ -15,12 +15,12 @@
             <TextBlock Text="Cookies" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
             <TextBlock x:Name="ModeText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             <WrapPanel Margin="0,10,0,0">
-                <TextBox x:Name="SearchBox" Width="190" Margin="0,0,8,8" TextChanged="Search_Changed" AutomationProperties.Name="Zoeken" ToolTip="Zoekt op site en op naam van de cookie"/>
-                <Button x:Name="RemoveButton" Content="Wissen" Margin="0,0,8,8" Click="Remove_Click" ToolTip="Wist de cookies en andere opgeslagen gegevens van de gekozen sites (Delete). Je wordt daar afgemeld."/>
-                <Button x:Name="ProtectButton" Content="Beschermen" Margin="0,0,8,8" Click="Protect_Click" ToolTip="Een beschermde site blijft staan bij 'Alles wissen' en bij het wissen na het sluiten. Zo blijf je er aangemeld."/>
-                <Button x:Name="ThirdButton" Content="Derden toestaan" Margin="0,0,8,8" Click="Third_Click" ToolTip="Laat cookies van andere sites toe, alleen op deze site. Handig als een aanmelding of ingebed onderdeel niet werkt. Je tabbladen laden opnieuw."/>
-                <Button x:Name="ClearButton" Content="Alles wissen ▾" Margin="0,0,8,8" Click="Clear_Click"/>
-                <Button Content="Vernieuwen" Margin="0,0,8,8" Click="Refresh_Click"/>
+                <TextBox x:Name="SearchBox" Width="190" Margin="0,0,8,8" TextChanged="Search_Changed" AutomationProperties.Name="Search" ToolTip="Searches by site and by cookie name"/>
+                <Button x:Name="RemoveButton" Content="Erase" Margin="0,0,8,8" Click="Remove_Click" ToolTip="Erases the cookies and other stored data of the selected sites (Delete). You are signed out there."/>
+                <Button x:Name="ProtectButton" Content="Protect" Margin="0,0,8,8" Click="Protect_Click" ToolTip="A protected site survives 'Erase all' and erasing on exit. That way you stay signed in."/>
+                <Button x:Name="ThirdButton" Content="Allow third-party" Margin="0,0,8,8" Click="Third_Click" ToolTip="Allows cookies from other sites, on this site only. Useful when a sign-in or embedded part does not work. Your tabs reload."/>
+                <Button x:Name="ClearButton" Content="Erase all ▾" Margin="0,0,8,8" Click="Clear_Click"/>
+                <Button Content="Refresh" Margin="0,0,8,8" Click="Refresh_Click"/>
             </WrapPanel>
         </StackPanel>
         <ListView x:Name="Sites" Grid.Row="1" Margin="0,4,0,0" SelectionMode="Extended" SelectionChanged="Sites_SelectionChanged" KeyDown="Sites_KeyDown" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Sites">
@@ -28,34 +28,34 @@
                 <GridView>
                     <GridViewColumn Header="Site" Width="210" DisplayMemberBinding="{Binding Site}"/>
                     <GridViewColumn Header="Cookies" Width="70" DisplayMemberBinding="{Binding Count}"/>
-                    <GridViewColumn Header="Waarvoor" Width="280" DisplayMemberBinding="{Binding What}"/>
-                    <GridViewColumn Header="Blijft tot" Width="120" DisplayMemberBinding="{Binding Until}"/>
-                    <GridViewColumn Header="Regels" Width="220" DisplayMemberBinding="{Binding Rules}"/>
+                    <GridViewColumn Header="Purpose" Width="280" DisplayMemberBinding="{Binding What}"/>
+                    <GridViewColumn Header="Kept until" Width="120" DisplayMemberBinding="{Binding Until}"/>
+                    <GridViewColumn Header="Rules" Width="220" DisplayMemberBinding="{Binding Rules}"/>
                 </GridView>
             </ListView.View>
         </ListView>
         <DockPanel x:Name="DetailPanel" Grid.Row="2" Height="210" Margin="0,10,0,0" Visibility="Collapsed">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                <Button x:Name="RemoveOneButton" DockPanel.Dock="Right" Content="Cookie wissen" Click="RemoveOne_Click"/>
-                <CheckBox x:Name="ValuesBox" DockPanel.Dock="Right" Content="Waarden tonen" Margin="0,0,12,0" Checked="Values_Click" Unchecked="Values_Click" ToolTip="Wie de waarde van een aanmeldcookie kent, kan soms je account gebruiken. Toon ze niet aan anderen."/>
+                <Button x:Name="RemoveOneButton" DockPanel.Dock="Right" Content="Erase cookie" Click="RemoveOne_Click"/>
+                <CheckBox x:Name="ValuesBox" DockPanel.Dock="Right" Content="Show values" Margin="0,0,12,0" Checked="Values_Click" Unchecked="Values_Click" ToolTip="Anyone who knows the value of a sign-in cookie can sometimes use your account. Do not show them to others."/>
                 <TextBlock x:Name="DetailTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <ListView x:Name="Items" SelectionMode="Extended" SelectionChanged="Items_SelectionChanged" KeyDown="Items_KeyDown" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Cookies van de site">
+            <ListView x:Name="Items" SelectionMode="Extended" SelectionChanged="Items_SelectionChanged" KeyDown="Items_KeyDown" ItemContainerStyle="{StaticResource Row}" AutomationProperties.Name="Cookies of the site">
                 <ListView.View>
                     <GridView>
-                        <GridViewColumn Header="Naam" Width="170" DisplayMemberBinding="{Binding Name}"/>
-                        <GridViewColumn Header="Waarvoor" Width="290" DisplayMemberBinding="{Binding What}"/>
-                        <GridViewColumn Header="Blijft tot" Width="110" DisplayMemberBinding="{Binding Until}"/>
-                        <GridViewColumn Header="Kenmerken" Width="330" DisplayMemberBinding="{Binding Traits}"/>
-                        <GridViewColumn Header="Waarde" Width="300" DisplayMemberBinding="{Binding Value}"/>
+                        <GridViewColumn Header="Name" Width="170" DisplayMemberBinding="{Binding Name}"/>
+                        <GridViewColumn Header="Purpose" Width="290" DisplayMemberBinding="{Binding What}"/>
+                        <GridViewColumn Header="Kept until" Width="110" DisplayMemberBinding="{Binding Until}"/>
+                        <GridViewColumn Header="Properties" Width="330" DisplayMemberBinding="{Binding Traits}"/>
+                        <GridViewColumn Header="Value" Width="300" DisplayMemberBinding="{Binding Value}"/>
                     </GridView>
                 </ListView.View>
             </ListView>
         </DockPanel>
         <Border Grid.Row="3" Margin="0,10,0,0" Padding="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <WrapPanel>
-                <CheckBox x:Name="BlockBox" Content="Cookies van derden blokkeren" Margin="0,0,16,0" Checked="Block_Click" Unchecked="Block_Click" ToolTip="Je tabbladen laden opnieuw."/>
-                <CheckBox x:Name="ExitBox" Content="Bij het sluiten alles wissen, behalve beschermde sites" Margin="0,0,16,0" Checked="Exit_Click" Unchecked="Exit_Click"/>
+                <CheckBox x:Name="BlockBox" Content="Block third-party cookies" Margin="0,0,16,0" Checked="Block_Click" Unchecked="Block_Click" ToolTip="Your tabs reload."/>
+                <CheckBox x:Name="ExitBox" Content="Erase everything on exit, except protected sites" Margin="0,0,16,0" Checked="Exit_Click" Unchecked="Exit_Click"/>
                 <TextBlock x:Name="StateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </WrapPanel>
         </Border>

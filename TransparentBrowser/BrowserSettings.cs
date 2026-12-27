@@ -68,7 +68,7 @@ public sealed class BrowserSettings
     public List<Favorite> QuickLinks { get; set; } =
     [
         new("YouTube", "https://www.youtube.com/"), new("Outlook", "https://outlook.live.com/mail/"),
-        new("Wikipedia", "https://nl.wikipedia.org/"), new("Amazon", "https://www.amazon.com.be/")
+        new("Wikipedia", "https://en.wikipedia.org/"), new("Amazon", "https://www.amazon.com.be/")
     ];
     public List<Favorite> Favorites { get; set; } = new();
     public bool ShowFavoritesBar { get; set; }
@@ -161,6 +161,8 @@ public sealed class BrowserSettings
         if (settings.SettingsVersion < 10) (settings.PrivacyEnabled, settings.SettingsVersion) = (false, 10);
         // 0.11 zette een donkere achtergrond; sinds 0.12 is de foto van Transparent Browser weer de standaard.
         if (settings.SettingsVersion < 12) (settings.Start.Background, settings.SettingsVersion) = (settings.Start.Background == "freew3" ? "foto" : settings.Start.Background, 12);
+        // Tot 0.21.0 hadden de schakelaars van de motor Nederlandse namen.
+        settings.EngineFlags = settings.EngineFlags.Select(TransparentBrowser.EngineFlags.Rename).Distinct().ToList();
         if (settings.HomePage == "https://duckduckgo.com/") settings.HomePage = StartPage.Url; // De startpagina van 0.4 en 0.5.
         return settings;
     }

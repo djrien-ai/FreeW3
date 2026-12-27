@@ -24,27 +24,27 @@ public sealed record NetworkChange
     /// <returns>Een foutmelding, of null als alles klopt.</returns>
     public string? Validate()
     {
-        if (!Guid.TryParse(AdapterId, out _)) return "Kies een netwerkadapter.";
+        if (!Guid.TryParse(AdapterId, out _)) return "Choose a network adapter.";
         if (!Dhcp)
         {
-            if (ParseIPv4(Address) is not { } address || address >> 24 is 0 or 127 or >= 224) return "Het IP-adres klopt niet.";
+            if (ParseIPv4(Address) is not { } address || address >> 24 is 0 or 127 or >= 224) return "The IP address is not valid.";
             if (ParseIPv4(Mask) is not { } mask || mask is 0 or uint.MaxValue || (~mask & (~mask + 1)) != 0)
-                return "Het subnetmasker klopt niet. Meestal is het 255.255.255.0.";
+                return "The subnet mask is not valid. It is usually 255.255.255.0.";
             if (Gateway.Length > 0)
             {
-                if (ParseIPv4(Gateway) is not { } gateway) return "De gateway klopt niet.";
-                if ((gateway & mask) != (address & mask)) return "De gateway ligt niet in hetzelfde netwerk als het IP-adres.";
-                if (gateway == address) return "De gateway mag niet hetzelfde zijn als het IP-adres.";
+                if (ParseIPv4(Gateway) is not { } gateway) return "The gateway is not valid.";
+                if ((gateway & mask) != (address & mask)) return "The gateway is not in the same network as the IP address.";
+                if (gateway == address) return "The gateway cannot be the same as the IP address.";
             }
-            if (AutoDns) return "Met een vast IP-adres moet je ook een DNS-server invullen.";
+            if (AutoDns) return "With a fixed IP address you also need to enter a DNS server.";
         }
         if (!AutoDns)
         {
-            if (ParseIPv4(Dns1) is null) return "De eerste DNS-server klopt niet.";
-            if (Dns2.Length > 0 && ParseIPv4(Dns2) is null) return "De tweede DNS-server klopt niet.";
+            if (ParseIPv4(Dns1) is null) return "The first DNS server is not valid.";
+            if (Dns2.Length > 0 && ParseIPv4(Dns2) is null) return "The second DNS server is not valid.";
         }
         if (Mac == MacMode.Fixed && NormalizeMac(MacAddress) is null)
-            return "Het MAC-adres klopt niet. Gebruik 12 hexadecimale tekens met als tweede teken 2, 6, A of E, bijvoorbeeld 02-1A-2B-3C-4D-5E.";
+            return "The MAC address is not valid. Use 12 hexadecimal characters with 2, 6, A or E as the second one, for example 02-1A-2B-3C-4D-5E.";
         return null;
     }
 

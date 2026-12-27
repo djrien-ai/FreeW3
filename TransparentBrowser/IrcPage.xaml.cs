@@ -48,17 +48,17 @@ public partial class IrcPage : UserControl
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         string server = ServerBox.Text.Trim(), nick = NickBox.Text.Trim();
-        if (Uri.CheckHostName(server) == UriHostNameType.Unknown) { StateText.Text = "Dit serveradres klopt niet. Gebruik bijvoorbeeld irc.libera.chat."; return; }
-        if (!int.TryParse(PortBox.Text, out int port) || port is < 1 or > 65535) { StateText.Text = "De poort klopt niet; versleuteld is dat meestal 6697."; return; }
-        if (!IrcClient.IsNick(nick)) { StateText.Text = "Kies een bijnaam zonder spaties die met een letter begint."; return; }
+        if (Uri.CheckHostName(server) == UriHostNameType.Unknown) { StateText.Text = "This server address is not valid. Use for example irc.libera.chat."; return; }
+        if (!int.TryParse(PortBox.Text, out int port) || port is < 1 or > 65535) { StateText.Text = "The port is not valid; encrypted it is usually 6697."; return; }
+        if (!IrcClient.IsNick(nick)) { StateText.Text = "Choose a nickname without spaces that starts with a letter."; return; }
         bool secure = SecureBox.IsChecked == true;
-        if (!secure && PasswordBox.Password.Length > 0) { StateText.Text = "Zonder versleutelde verbinding kan iedereen onderweg je wachtwoord lezen. Zet TLS aan."; return; }
+        if (!secure && PasswordBox.Password.Length > 0) { StateText.Text = "Without an encrypted connection anyone along the way can read your password. Turn on TLS."; return; }
         var (allowed, route) = _route();
-        if (!allowed) { StateText.Text = "De VPN staat aan maar is niet verbonden. Er wordt niets verstuurd."; return; }
+        if (!allowed) { StateText.Text = "The VPN is on but not connected. Nothing is sent."; return; }
         (_settings.IrcServer, _settings.IrcPort, _settings.IrcNick, _settings.IrcChannels, _settings.IrcSecure) = (server, port, nick, ChannelsBox.Text.Trim(), secure);
         _settings.Save();
         ConnectButton.IsEnabled = false;
-        StateText.Text = "Verbinden…";
+        StateText.Text = "Connecting…";
         var client = new IrcClient();
         client.Received += message => { if (client == _client) Handle(message); };
         client.Closed += why => { if (client == _client) Stop(why); };
@@ -72,14 +72,14 @@ public partial class IrcPage : UserControl
             _rooms.Add(new Room(""));
             Rooms.SelectedIndex = 0;
             (LoginPanel.Visibility, ChatPanel.Visibility) = (Visibility.Collapsed, Visibility.Visible);
-            StateText.Text = $"Verbonden met {server}{(secure ? ", versleuteld" : ", NIET versleuteld")}{(route is null ? "" : ", door de VPN")}.";
+            StateText.Text = $"Connected to {server}{(secure ? ", encrypted" : ", NOT encrypted")}{(route is null ? "" : ", through the VPN")}.";
             InputBox.Focus();
         }
         catch (Exception ex) when (ex is IOException or SocketException or AuthenticationException or OperationCanceledException or ObjectDisposedException)
         {
             client.Dispose();
             _client = null;
-            StateText.Text = ex is OperationCanceledException ? "De server antwoordt niet." : ex is AuthenticationException ? "Het certificaat van de server klopt niet. Er is niets verstuurd." : $"Verbinden lukte niet: {ex.Message}";
+            StateText.Text = ex is OperationCanceledException ? "The server does not respond." : ex is AuthenticationException ? "The server's certificate is not valid. Nothing was sent." : $"Could not connect: {ex.Message}";
         }
         finally { ConnectButton.IsEnabled = true; }
     }
@@ -88,7 +88,7 @@ public partial class IrcPage : UserControl
     private void Leave(string why)
     {
         (LoginPanel.Visibility, ChatPanel.Visibility) = (Visibility.Visible, Visibility.Collapsed);
-        StateText.Text = why.Length > 0 ? $"Verbinding gesloten: {why}" : "Niet verbonden.";
+        StateText.Text = why.Length > 0 ? $"Connection closed: {why}" : "Not connected.";
     }
 
     private Room Find(string name)
@@ -124,18 +124,18 @@ public partial class IrcPage : UserControl
             case "JOIN" when a.Length > 0:
                 var joined = Find(a[0]);
                 joined.Users.Add(m.Nick);
-                Add(joined, $"→ {m.Nick} komt binnen");
+                Add(joined, $"→ {m.Nick} joins");
                 if (me) Rooms.SelectedItem = joined;
                 ShowUsers(joined);
                 break;
             case "PART" when a.Length > 0:
                 if (me) { if (_rooms.FirstOrDefault(r => r.Name.Equals(a[0], StringComparison.OrdinalIgnoreCase)) is { } left) { _rooms.Remove(left); Rooms.SelectedIndex = 0; } }
-                else Gone(Find(a[0]), m.Nick, "gaat weg");
+                else Gone(Find(a[0]), m.Nick, "leaves");
                 break;
-            case "KICK" when a.Length > 1: Gone(Find(a[0]), a[1], $"is buitengezet door {m.Nick}: {m.Last}"); break;
-            case "QUIT": foreach (var room in _rooms.Where(r => r.Users.Any(u => Bare(u).Equals(m.Nick, StringComparison.OrdinalIgnoreCase))).ToList()) Gone(room, m.Nick, "is weg"); break;
+            case "KICK" when a.Length > 1: Gone(Find(a[0]), a[1], $"was kicked by {m.Nick}: {m.Last}"); break;
+            case "QUIT": foreach (var room in _rooms.Where(r => r.Users.Any(u => Bare(u).Equals(m.Nick, StringComparison.OrdinalIgnoreCase))).ToList()) Gone(room, m.Nick, "is gone"); break;
             case "NICK":
-                foreach (var room in _rooms.Where(r => r.Users.RemoveWhere(u => Bare(u).Equals(m.Nick, StringComparison.OrdinalIgnoreCase)) > 0).ToList()) { room.Users.Add(m.Last); Add(room, $"{m.Nick} heet nu {m.Last}"); ShowUsers(room); }
+                foreach (var room in _rooms.Where(r => r.Users.RemoveWhere(u => Bare(u).Equals(m.Nick, StringComparison.OrdinalIgnoreCase)) > 0).ToList()) { room.Users.Add(m.Last); Add(room, $"{m.Nick} is now called {m.Last}"); ShowUsers(room); }
                 break;
             case "332" when a.Length > 2: SetTopic(Find(a[1]), m.Last); break;
             case "TOPIC" when a.Length > 1: SetTopic(Find(a[0]), m.Last); break;
@@ -188,15 +188,15 @@ public partial class IrcPage : UserControl
                 case "me" when rest.Length > 0 && room.Name.Length > 0: await client.SendAsync($"PRIVMSG {room.Name} :\x01" + $"ACTION {rest}\x01"); Add(room, $"* {client.Nick} {rest}"); break;
                 case "nick" when IrcClient.IsNick(rest): await client.SendAsync($"NICK {rest}"); break;
                 case "quit": Stop(); break;
-                default: StateText.Text = "Ken ik niet. Gebruik /join #kanaal, /msg naam tekst, /me doet iets, /nick naam, /part of /quit."; break;
+                default: StateText.Text = "Unknown command. Use /join #channel, /msg name text, /me does something, /nick name, /part or /quit."; break;
             }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { StateText.Text = "Versturen lukte niet."; }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { StateText.Text = "Could not send."; }
     }
 
     private async Task SayAsync(IrcClient client, string to, string text)
     {
-        if (to.Length == 0 || to.Contains(' ')) { StateText.Text = "Kies eerst een kanaal of gesprek."; return; }
+        if (to.Length == 0 || to.Contains(' ')) { StateText.Text = "Choose a channel or conversation first."; return; }
         foreach (var piece in IrcClient.Pieces(text))
         {
             await client.SendAsync($"PRIVMSG {to} :{piece}");

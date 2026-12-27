@@ -24,14 +24,14 @@ public static class Log
     public static Action<string, LogLevel, int>? WindowsEvent { get; set; }
 
     public static void Info(int id, string text) => Write("INFO", id, text, LogLevel.Info);
-    public static void Warn(int id, string text) => Write("LET OP", id, text, LogLevel.Warning);
-    public static void Error(int id, string text) => Write("FOUT", id, text, LogLevel.Error);
+    public static void Warn(int id, string text) => Write("WARNING", id, text, LogLevel.Warning);
+    public static void Error(int id, string text) => Write("ERROR", id, text, LogLevel.Error);
 
     /// <summary>Alleen in het bestand; hier mag de naam van een site in staan, nooit het volledige adres.</summary>
-    public static void FileOnly(string text) => Write("FOUT", 0, text, null);
+    public static void FileOnly(string text) => Write("ERROR", 0, text, null);
 
     /// <summary>Foutmeldingen kunnen een adres bevatten. Dat hoort niet in een logboek.</summary>
-    public static string Clean(string text) => Addresses.Replace(text, "[adres]");
+    public static string Clean(string text) => Addresses.Replace(text, "[address]");
 
     public static string FileName(DateTime day) => $"freew3-{day:yyyy-MM-dd}.log";
 
@@ -62,7 +62,7 @@ public static class Log
     /// <summary>Alle logbestanden als één leesbare tekst.</summary>
     public static string ReadAll(Func<string, string> open)
     {
-        if (!Directory.Exists(Folder)) return "Er zijn nog geen logbestanden.";
+        if (!Directory.Exists(Folder)) return "There are no log files yet.";
         lock (Gate)
             return string.Join("\n\n", Directory.GetFiles(Folder, "freew3-*.log").Where(f => DayOf(f) is not null).OrderDescending().Select(f => $"=== {DayOf(f):dd/MM/yyyy} ===\n" + string.Join("\n", File.ReadLines(f).Select(open))));
     }

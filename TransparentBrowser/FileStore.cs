@@ -165,7 +165,7 @@ public static class FileKinds
 
     public static string TextOf(FileKind kind) => kind switch
     {
-        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Beeld", FileKind.Media => "Video of muziek", FileKind.Text => "Tekst", FileKind.Page => "Webpagina", FileKind.Zip => "Archief", FileKind.Torrent => "Torrent", FileKind.Program => "Programma", _ => "Onbekend"
+        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Image", FileKind.Media => "Video or music", FileKind.Text => "Text", FileKind.Page => "Web page", FileKind.Zip => "Archive", FileKind.Torrent => "Torrent", FileKind.Program => "Program", _ => "Unknown"
     };
 
     public static string SizeText(long size) => size < 1000 ? $"{size} B" : size < 1_000_000 ? $"{size / 1000.0:0.#} kB" : size < 1_000_000_000 ? $"{size / 1e6:0.#} MB" : $"{size / 1e9:0.##} GB";
@@ -180,7 +180,7 @@ public static class FileKinds
         // Ook onzichtbare tekens weg: die laten "factuur[omgekeerd]fdp.exe" eruitzien als een pdf.
         name = string.Concat(name.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)).Trim().TrimEnd('.');
         if (name.Length > 150) name = name[..(150 - Math.Min(20, Path.GetExtension(name).Length))] + (Path.GetExtension(name) is { Length: <= 20 } end ? end : "");
-        if (name.Length == 0 || Reserved.Contains(Path.GetFileNameWithoutExtension(name))) name = "bestand" + (name.Length == 0 ? "" : "-" + name);
+        if (name.Length == 0 || Reserved.Contains(Path.GetFileNameWithoutExtension(name))) name = "file" + (name.Length == 0 ? "" : "-" + name);
         return name;
     }
 }

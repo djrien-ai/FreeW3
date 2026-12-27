@@ -22,13 +22,13 @@ public partial class MainWindow
             menu.Items.Add(item);
             return item;
         }
-        var ssh = Add("SSH-terminal openen", () => _ = ShowSshAsync($"{ip}"));
-        var desktop = Add("Extern bureaublad (Windows)", () => OpenRemoteDesktop(ip));
-        var web = Add("Webpagina openen", () => _ = OpenTabAsync($"http://{ip}/"));
+        var ssh = Add("Open SSH terminal", () => _ = ShowSshAsync($"{ip}"));
+        var desktop = Add("Remote desktop (Windows)", () => OpenRemoteDesktop(ip));
+        var web = Add("Open web page", () => _ = OpenTabAsync($"http://{ip}/"));
         menu.Items.Add(new Separator());
-        Add("Poorten testen", () => OpenTool(NetTools.All.First(t => t.Id == "ports"), new() { ["host"] = $"{ip}" }));
-        Add("Aanzetten met Wake-on-LAN", () => OpenTool(NetTools.All.First(t => t.Id == "wol"), new() { ["mac"] = row[2] }), row[2].Length > 0);
-        Add("IP-adres kopiëren", () => { try { Clipboard.SetText($"{ip}"); } catch (System.Runtime.InteropServices.COMException) { } });
+        Add("Test ports", () => OpenTool(NetTools.All.First(t => t.Id == "ports"), new() { ["host"] = $"{ip}" }));
+        Add("Wake with Wake-on-LAN", () => OpenTool(NetTools.All.First(t => t.Id == "wol"), new() { ["mac"] = row[2] }), row[2].Length > 0);
+        Add("Copy IP address", () => { try { Clipboard.SetText($"{ip}"); } catch (System.Runtime.InteropServices.COMException) { } });
         _ = MarkAsync(ssh, ip, 22);
         _ = MarkAsync(desktop, ip, 3389);
         _ = MarkAsync(web, ip, 80);
@@ -40,8 +40,8 @@ public partial class MainWindow
     {
         using var stop = new CancellationTokenSource(1200);
         using var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
-        try { await socket.ConnectAsync(ip, port, stop.Token); item.InputGestureText = "beschikbaar"; }
-        catch (Exception ex) when (ex is SocketException or OperationCanceledException) { item.InputGestureText = "geen antwoord"; }
+        try { await socket.ConnectAsync(ip, port, stop.Token); item.InputGestureText = "available"; }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException) { item.InputGestureText = "no answer"; }
     }
 
     private void OpenRemoteDesktop(IPAddress ip)
@@ -49,8 +49,8 @@ public partial class MainWindow
         try
         {
             Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "mstsc.exe"), $"/v:{ip}") { UseShellExecute = false })?.Dispose();
-            StatusText.Text = $"Extern bureaublad naar {ip}. Dit is het programma van Windows zelf en gaat buiten de VPN van FreeW3 om.";
+            StatusText.Text = $"Remote desktop to {ip}. This is Windows' own program and bypasses FreeW3's VPN.";
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = $"Extern bureaublad starten lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = $"Could not start remote desktop: {ex.Message}"; }
     }
 }

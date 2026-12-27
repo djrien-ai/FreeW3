@@ -18,7 +18,7 @@ public static class NativeNet
     [DllImport("iphlpapi.dll")] private static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool sort, int family, int kind, uint reserved);
     [DllImport("iphlpapi.dll")] private static extern uint GetExtendedUdpTable(IntPtr table, ref int size, bool sort, int family, int kind, uint reserved);
 
-    private static readonly string[] States = ["", "gesloten", "luistert", "verbinden", "verbinden", "verbonden", "sluit", "sluit", "sluit", "sluit", "sluit", "sluit", "gesloten"];
+    private static readonly string[] States = ["", "closed", "listening", "connecting", "connecting", "connected", "closing", "closing", "closing", "closing", "closing", "closing", "closed"];
 
     public static List<Connection> Connections()
     {
@@ -28,7 +28,7 @@ public static class NativeNet
             if (names.TryGetValue(pid, out var known)) return known;
             string name;
             try { name = pid is 0 or 4 ? "Windows" : Process.GetProcessById(pid).ProcessName; }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { name = "(gestopt)"; }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { name = "(stopped)"; }
             return names[pid] = name;
         }
         var list = new List<Connection>();
@@ -98,14 +98,14 @@ public static class NativeNet
         IntPtr handle;
         try { code = WlanOpenHandle(2, IntPtr.Zero, out _, out handle); }
         catch (DllNotFoundException) { code = 1; handle = IntPtr.Zero; }
-        if (code != 0) throw new IOException("Deze pc heeft geen wifi, of de wifi-dienst van Windows draait niet.");
+        if (code != 0) throw new IOException("This PC has no Wi-Fi, or the Windows Wi-Fi service is not running.");
         try
         {
             Check(WlanEnumInterfaces(handle, IntPtr.Zero, out var adapters));
             var ids = new List<Guid>();
             for (int i = 0, n = Marshal.ReadInt32(adapters); i < n; i++) ids.Add(Marshal.PtrToStructure<Guid>(adapters + 8 + i * 532));
             WlanFreeMemory(adapters);
-            if (ids.Count == 0) throw new IOException("Deze pc heeft geen wifi-adapter.");
+            if (ids.Count == 0) throw new IOException("This PC has no Wi-Fi adapter.");
             foreach (var id in ids) { var adapter = id; WlanScan(handle, ref adapter, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); }
             await Task.Delay(4000, stop); // Zo lang mag een scan volgens Windows duren.
             var found = new List<WifiNetwork>();
@@ -124,8 +124,8 @@ public static class NativeNet
 
         static void Check(int code)
         {
-            if (code == 5) throw new IOException("Windows geeft de wifi-lijst pas vrij als Locatie aan staat: Instellingen → Privacy en beveiliging → Locatie, ook voor bureaublad-apps.");
-            if (code != 0) throw new IOException($"Windows geeft de wifi-lijst niet (fout {code}).");
+            if (code == 5) throw new IOException("Windows only provides the Wi-Fi list when Location is on: Settings → Privacy & security → Location, also for desktop apps.");
+            if (code != 0) throw new IOException($"Windows does not provide the Wi-Fi list (error {code}).");
         }
     }
 
@@ -162,19 +162,19 @@ public static class NativeNet
                     var kinds = new HashSet<int>();
                     for (int i = 0, n = BitConverter.ToUInt16(body[at..]); i < n && at + 6 + i * 4 <= body.Length; i++) kinds.Add(body[at + 5 + i * 4]);
                     bool wpa3 = kinds.Overlaps([8, 9, 24, 25]), wpa2 = kinds.Overlaps([1, 2, 3, 4, 5, 6]);
-                    return kinds.Contains(18) ? "open, wel versleuteld (OWE)" : wpa3 && wpa2 ? "WPA2/WPA3" : wpa3 ? "WPA3" : "WPA2";
+                    return kinds.Contains(18) ? "open, but encrypted (OWE)" : wpa3 && wpa2 ? "WPA2/WPA3" : wpa3 ? "WPA3" : "WPA2";
                 }
             }
             if (elements[0] == 221 && body.Length >= 4 && body[..4].SequenceEqual((byte[])[0, 0x50, 0xF2, 1])) wpa1 = true;
             elements = elements[(2 + elements[1])..];
         }
-        return wpa1 ? "WPA (verouderd)" : secret ? "WEP (onveilig)" : "open";
+        return wpa1 ? "WPA (outdated)" : secret ? "WEP (insecure)" : "open";
     }
 
     public static string Channel(int mhz) => mhz switch
     {
-        2484 => "14 (2,4 GHz)",
-        >= 2412 and <= 2472 => $"{(mhz - 2407) / 5} (2,4 GHz)",
+        2484 => "14 (2.4 GHz)",
+        >= 2412 and <= 2472 => $"{(mhz - 2407) / 5} (2.4 GHz)",
         >= 5955 => $"{(mhz - 5950) / 5} (6 GHz)",
         >= 5000 => $"{(mhz - 5000) / 5} (5 GHz)",
         _ => $"{mhz} MHz"

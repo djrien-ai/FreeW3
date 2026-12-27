@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -49,6 +49,6 @@ $pg = (Id (Main) 'BrowserHost'); $m = (Main).Current.BoundingRectangle; $st = (I
 Muis ($rechts - 80) ($onder - 35); sleep 1; Shot 'aanpassen-start'; Muis ($rechts - 267) ($onder - 393); sleep 2; Say "na Donker: $((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Start.Background)"; Shot 'donker-start'
 Muis ($rechts - 179) ($onder - 281); sleep 3; [System.Windows.Forms.SendKeys]::SendWait("$env:TEMP\eigen.png".Replace('~','{~}') + '{ENTER}'); sleep 4; Shot 'eigen-start'
 $f2 = "$data\startpagina\achtergrond.jpg"; if (Test-Path $f2) { $i2 = [Drawing.Image]::FromFile($f2); Say "eigen achtergrond: $($i2.Width)x$($i2.Height)"; $i2.Dispose() } else { Say 'eigen achtergrond ontbreekt' }; Say "bewaard: $(((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).Start | ConvertTo-Json -Compress))"
-(Nm (Main) 'Instellingen').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $w = DWin 'Instellingen'; sleep 1; Val $w 'HomeBox' 'geen adres'; Click (Nm $w 'Opslaan'); sleep 1; Say "fout adres: $((Id $w 'MessageText').Current.Name)"; Val $w 'HomeBox' 'example.com'; Click (Nm $w 'Opslaan'); sleep 3; Click (Id (Main) 'HomeButton'); sleep 5; Say "andere startpagina: $(Address)"
+(Nm (Main) 'Settings').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $w = DWin 'Settings'; sleep 1; Val $w 'HomeBox' 'geen adres'; Click (Nm $w 'Save'); sleep 1; Say "fout adres: $((Id $w 'MessageText').Current.Name)"; Val $w 'HomeBox' 'example.com'; Click (Nm $w 'Save'); sleep 3; Click (Id (Main) 'HomeButton'); sleep 5; Say "andere startpagina: $(Address)"
 $p.Kill()
 exit 0

@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -52,14 +52,14 @@ function Weg { Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -
 Weg
 
 function Sluit { [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); for ($i=0; $i -lt 60; $i++) { if (-not (Get-Process FreeW3 -ErrorAction SilentlyContinue)) { break }; sleep 1 }; Say "   gesloten na $i s" }
-function Main { Win 'FreeW3 beta*' }
-function Slot { DWin 'FreeW3 is op slot' 60 }
+function Main { Win 'FreeW3 Browser*' }
+function Slot { DWin 'FreeW3 is locked' 60 }
 function Open1($w, $id, $tekst) { Val $w $id $tekst; Click (Id $w 'OpenButton'); sleep 5 }
 function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
-function Inst($id) { Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1; Click (Id $w $id); sleep 2 }
+function Inst($id) { Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w $id); sleep 2 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
 function Kies($naam) { $r = Lijst | ? { $_.Current.Name -eq $naam }; if (-not $r) { Say "FOUT $naam niet in de lijst"; return }; $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1 }
-function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'geen'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 3 }
+function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 3 }
 
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Zet '{"AutoUpdateEngine":false,"SettingsVersion":12,"FilterLists":[],"IctBasics":false}'
 $avi = (Resolve-Path .\test\proef.avi).Path
@@ -69,19 +69,19 @@ function Menu($naam) { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootEle
 $p = Start-Process $exe -PassThru; sleep 20; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized'); sleep 2
 Click (Id (Main) 'AppsButton'); sleep 1; Shot 'ex-menu'; Toets '{ESC}'
 Say '== VLC'
-Menu 'Bestanden in FreeW3'; Click (Id (Main) 'ImportButton'); Dialoog 'Importeren in FreeW3' $avi; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
+Menu 'Files in FreeW3'; Click (Id (Main) 'ImportButton'); Dialoog 'Import into FreeW3' $avi; sleep 2; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"
 Kies 'proef.avi'; Click (Id (Main) 'OpenButton'); sleep 4; Say "zonder VLC: $(Status)"
-Click (Id (Main) 'VLCAdd'); for ($i=0; $i -lt 90; $i++) { sleep 2; $s = (Id (Main) 'VLCState').Current.Name; if ($s -match 'Toegevoegd|lukte|Gestopt') { break } }; Say "resultaat: $s"
+Click (Id (Main) 'VLCAdd'); for ($i=0; $i -lt 90; $i++) { sleep 2; $s = (Id (Main) 'VLCState').Current.Name; if ($s -match 'Added|Could not|Stopped') { break } }; Say "resultaat: $s"
 Say "op schijf: $([int]((Get-ChildItem "$data\onderdelen\VLC" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)) MB"
-Menu 'Bestanden in FreeW3'; Kies 'proef.avi'; Click (Id (Main) 'OpenButton'); sleep 9; Shot 'ex-vlc'; $t1 = (Id (Main) 'TimeText').Current.Name; Say "tijd: $t1; processen: $(@(Get-Process FreeW3).Count); leesbare kopie: $(@(Get-ChildItem "$data\werk" -Recurse -File -ErrorAction SilentlyContinue).Count)"
+Menu 'Files in FreeW3'; Kies 'proef.avi'; Click (Id (Main) 'OpenButton'); sleep 9; Shot 'ex-vlc'; $t1 = (Id (Main) 'TimeText').Current.Name; Say "tijd: $t1; processen: $(@(Get-Process FreeW3).Count); leesbare kopie: $(@(Get-ChildItem "$data\werk" -Recurse -File -ErrorAction SilentlyContinue).Count)"
 Click (Id (Main) 'PlayButton'); sleep 2; $a1 = (Id (Main) 'TimeText').Current.Name; sleep 2; Say "pauze houdt: $($a1 -eq (Id (Main) 'TimeText').Current.Name) $a1"; (Id (Main) 'TimeSlider').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(15000); sleep 2; Say "gesprongen: $((Id (Main) 'TimeText').Current.Name)"; Click (Id (Main) 'PlayButton'); sleep 8; Say "einde: $((Id (Main) 'TimeText').Current.Name)"; Click (Id (Main) 'PlayButton'); sleep 3; Say "opnieuw: $((Id (Main) 'TimeText').Current.Name)"; Shot 'ex-vlc2'
 (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; sleep 4; Say "na sluiten processen: $(@(Get-Process FreeW3).Count)"
 Say '== torrents'
 Menu 'Torrents'; Say "status: $((Id (Main) 'StateText').Current.Name)"; Val (Main) 'MagnetBox' 'onzin'; Click (Id (Main) 'AddButton'); sleep 1; Say "onzin: $((Id (Main) 'StateText').Current.Name)"
 Val (Main) 'MagnetBox' 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Proeftorrent'; Click (Id (Main) 'AddButton'); sleep 3; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ') | $((Id (Main) 'StateText').Current.Name)"; Shot 'ex-torrent'
 Say "netwerk zonder VPN: $(@(Get-NetUDPEndpoint -OwningProcess $p.Id -ErrorAction SilentlyContinue).Count) udp, $(@(Get-NetTCPConnection -OwningProcess $p.Id -State Listen -ErrorAction SilentlyContinue).Count) luisterend"
-MuisOp (Id (Main) 'VpnBox'); $v = DWin 'Zonder VPN' 10; Say "waarschuwt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'Yes') }; sleep 6; Say "status: $((Id (Main) 'StateText').Current.Name)"; Shot 'ex-torrent2'
-$r = Lijst | select -First 1; $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; if (-not (Id (Main) 'RemoveButton').Current.IsEnabled) { (Lijst | select -First 1).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep -m 200 }; Click (Id (Main) 'RemoveButton'); MuisOp (Nm (DWin 'Torrent verwijderen' 10) 'Yes'); sleep 5; Say "over: $(@(Lijst).Count)"
+MuisOp (Id (Main) 'VpnBox'); $v = DWin 'Without VPN' 10; Say "waarschuwt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'Yes') }; sleep 6; Say "status: $((Id (Main) 'StateText').Current.Name)"; Shot 'ex-torrent2'
+$r = Lijst | select -First 1; $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; if (-not (Id (Main) 'RemoveButton').Current.IsEnabled) { (Lijst | select -First 1).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep -m 200 }; Click (Id (Main) 'RemoveButton'); MuisOp (Nm (DWin 'Remove torrent' 10) 'Yes'); sleep 5; Say "over: $(@(Lijst).Count)"
 Say '== IRC'
 Menu 'IRC'; Val (Main) 'ServerBox' 'localhost'; Val (Main) 'NickBox' 'Robin'; Val (Main) 'ChannelsBox' 'proef'; (Id (Main) 'SecureBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Val (Main) 'PortBox' '6667'; Shot 'ex-irc0'; Click (Id (Main) 'ConnectButton'); sleep 5; Say "status: $((Id (Main) 'StateText').Current.Name)"
 Say "tekst: $((Val (Main) 'TextBox') -replace '\s+',' ') | onderwerp: $((Id (Main) 'TopicText').Current.Name)"; Muis 500 630; (Id (Main) 'InputBox').SetFocus(); Toets 'hallo allemaal{ENTER}'; Toets '/me zwaait{ENTER}'; sleep 1; Shot 'ex-irc'; Say "server kreeg: $((Get-Content C:\irc-log.txt) -join ' ; ')"

@@ -47,7 +47,7 @@ public partial class MainWindow
         using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\EventLog\{Log.Source}\{Log.Source}"))
             if (key is not null) Log.WindowsEvent = WriteWindowsEvent;
         Log.Clear(DateTime.Today.AddDays(-Log.KeepDays));
-        Log.Info(Log.Started, $"FreeW3 {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} gestart op {Environment.OSVersion.VersionString}.");
+        Log.Info(Log.Started, $"FreeW3 {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} started on {Environment.OSVersion.VersionString}.");
     }
 
     private static void WriteWindowsEvent(string text, LogLevel level, int id)
@@ -56,13 +56,13 @@ public partial class MainWindow
         catch (Exception ex) when (ex is System.Security.SecurityException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         {
             Log.WindowsEvent = null; // Eén keer melden volstaat; het bestand gaat gewoon door.
-            Log.FileOnly($"De Logboeken van Windows zijn niet bereikbaar: {ex.GetType().Name}, {ex.Message}");
+            Log.FileOnly($"The Windows event logs are not available: {ex.GetType().Name}, {ex.Message}");
         }
     }
 
     private void LogEngine() => _environment!.BrowserProcessExited += (_, args) =>
     {
-        if (args.BrowserProcessExitKind != Microsoft.Web.WebView2.Core.CoreWebView2BrowserProcessExitKind.Normal) Log.Error(Log.EngineCrashed, "De browsermotor is onverwacht gestopt.");
+        if (args.BrowserProcessExitKind != Microsoft.Web.WebView2.Core.CoreWebView2BrowserProcessExitKind.Normal) Log.Error(Log.EngineCrashed, "The browser engine stopped unexpectedly.");
     };
 
     private async Task ShowLogAsync()
@@ -71,9 +71,9 @@ public partial class MainWindow
         {
             try { return Convert.FromBase64String(line) is { } data && Vault.IsSealed(data) ? System.Text.Encoding.UTF8.GetString(Secrets.Unprotect(data)) : line; }
             catch (FormatException) { return line; }
-            catch (System.Security.Cryptography.CryptographicException) { return "(versleuteld met een vorige sleutel)"; }
+            catch (System.Security.Cryptography.CryptographicException) { return "(encrypted with a previous key)"; }
         });
-        await OpenTabAsync(DocPage.Add(new OpenDocument("logboek.log", System.Text.Encoding.UTF8.GetBytes(text))));
+        await OpenTabAsync(DocPage.Add(new OpenDocument("log.log", System.Text.Encoding.UTF8.GetBytes(text))));
     }
 
     public static void OpenLogFolder()

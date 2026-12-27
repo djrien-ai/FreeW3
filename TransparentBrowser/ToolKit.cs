@@ -57,11 +57,11 @@ public sealed class ToolRun(IReadOnlyDictionary<string, string> inputs, VpnRoute
     public string this[string key] => inputs.TryGetValue(key, out var value) ? value.Trim() : "";
     public string Raw(string key) => inputs.GetValueOrDefault(key, "");
     public bool Is(string key) => this[key] == "True";
-    public string Need(string key, string what) => this[key] is { Length: > 0 } value ? value : throw new FormatException($"Vul eerst {what} in.");
+    public string Need(string key, string what) => this[key] is { Length: > 0 } value ? value : throw new FormatException($"Enter {what} first.");
 
     public int Number(string key, int min, int max) =>
         int.TryParse(this[key], NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n >= min && n <= max ? n
-            : throw new FormatException($"Gebruik een getal van {min} tot {max}.");
+            : throw new FormatException($"Use a number from {min} to {max}.");
 
     public ToolRow Add(params string[] cells)
     {
@@ -96,19 +96,19 @@ public sealed class ToolRun(IReadOnlyDictionary<string, string> inputs, VpnRoute
         if (IPAddress.TryParse(text.Trim('[', ']'), out var ip)) return ip.ToString();
         text = text.Split('/')[0].TrimEnd('.');
         return Uri.CheckHostName(text) is UriHostNameType.Dns ? new IdnMapping().GetAscii(text).ToLowerInvariant()
-            : throw new FormatException($"'{text}' is geen geldige naam of geldig IP-adres.");
+            : throw new FormatException($"'{text}' is not a valid name or IP address.");
     }
 
     /// <summary>Zoekt een naam op via Windows. Met de VPN aan gebeurt dat niet: die vraag zou erbuiten gaan.</summary>
     public async Task<IPAddress> ResolveAsync(string host, bool alwaysDirect = false)
     {
         if (IPAddress.TryParse(host, out var ip)) return ip;
-        if (route is not null && !alwaysDirect) throw new FormatException("Met de VPN aan heb je hier een IP-adres nodig: de naam opzoeken zou buiten de VPN om gaan.");
+        if (route is not null && !alwaysDirect) throw new FormatException("With the VPN on you need an IP address here: looking up the name would bypass the VPN.");
         try
         {
             var found = await Dns.GetHostAddressesAsync(host, stop);
             return found.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? found.First();
         }
-        catch (SocketException) { throw new IOException($"{host} is niet gevonden in DNS."); }
+        catch (SocketException) { throw new IOException($"{host} was not found in DNS."); }
     }
 }

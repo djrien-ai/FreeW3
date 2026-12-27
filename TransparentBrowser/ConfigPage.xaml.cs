@@ -6,7 +6,7 @@ namespace TransparentBrowser;
 
 public sealed record ConfigRow(string Name, string Value, string Default, string Text, bool Changed, ConfigItem Item)
 {
-    public override string ToString() => $"{Name}  {Value}{(Changed ? "  gewijzigd" : "")}";
+    public override string ToString() => $"{Name}  {Value}{(Changed ? "  changed" : "")}";
 }
 
 /// <summary>about:config: elke instelling op naam zoeken, wijzigen en terugzetten.</summary>
@@ -36,7 +36,7 @@ public partial class ConfigPage : UserControl
             .Where(r => (ChangedBox.IsChecked != true || r.Changed) && words.All(w => $"{r.Name} {r.Text}".Contains(w, StringComparison.OrdinalIgnoreCase))).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
         List.ItemsSource = rows;
         List.SelectedItem = rows.FirstOrDefault(r => r.Item == chosen);
-        CountText.Text = $"{rows.Count} van {ConfigBook.Items.Length} instellingen";
+        CountText.Text = $"{rows.Count} of {ConfigBook.Items.Length} settings";
         ShowItem();
     }
 
@@ -44,7 +44,7 @@ public partial class ConfigPage : UserControl
     {
         var item = Chosen;
         bool open = item is { Elsewhere: "" }, isSwitch = open && item!.IsSwitch(_settings);
-        ItemText.Text = item is null ? "Kies een instelling. Dubbelklik zet true en false om." : $"{item.Name}: {item.Text}{(item.Elsewhere.Length > 0 ? $" Wijzigen doe je bij {item.Elsewhere}." : "")}{(item.Choices.Length > 0 ? $" Mogelijk: {string.Join(", ", item.Choices.Select(c => c.Length == 0 ? "(leeg)" : c))}." : "")}{(item.Restart == ConfigRestart.Engine ? " Werkt na het herstarten van de motor." : "")}";
+        ItemText.Text = item is null ? "Choose a setting. Double-click switches between true and false." : $"{item.Name}: {item.Text}{(item.Elsewhere.Length > 0 ? $" You change it in {item.Elsewhere}." : "")}{(item.Choices.Length > 0 ? $" Possible: {string.Join(", ", item.Choices.Select(c => c.Length == 0 ? "(empty)" : c))}." : "")}{(item.Restart == ConfigRestart.Engine ? " Takes effect after restarting the engine." : "")}";
         ValueBox.Text = open ? item!.Read(_settings) : "";
         ValueBox.Visibility = SetButton.Visibility = open && !isSwitch ? Visibility.Visible : Visibility.Collapsed;
         SwitchButton.Visibility = isSwitch ? Visibility.Visible : Visibility.Collapsed;
@@ -55,7 +55,7 @@ public partial class ConfigPage : UserControl
     {
         if (Chosen is not { } item) return;
         var problem = _write(item, value);
-        StateText.Text = problem ?? (item.IsSwitch(_settings) && item.Read(_settings) != value ? $"{item.Name} wordt omgeschakeld…" : null) ?? $"{item.Name} is nu {(item.Read(_settings) is { Length: > 0 } now ? now : "leeg")}.";
+        StateText.Text = problem ?? (item.IsSwitch(_settings) && item.Read(_settings) != value ? $"Switching {item.Name}…" : null) ?? $"{item.Name} is now {(item.Read(_settings) is { Length: > 0 } now ? now : "empty")}.";
         if (problem is null && item.Restart == ConfigRestart.Engine) RestartButton.Visibility = Visibility.Visible;
         if (problem is null) ShowList();
     }
@@ -86,8 +86,8 @@ public partial class ConfigPage : UserControl
     private async void Restart_Click(object sender, RoutedEventArgs e)
     {
         RestartButton.Visibility = Visibility.Collapsed;
-        StateText.Text = "De motor herstart…";
+        StateText.Text = "Restarting the engine…";
         await _restart();
-        StateText.Text = "De motor is herstart.";
+        StateText.Text = "The engine has restarted.";
     }
 }

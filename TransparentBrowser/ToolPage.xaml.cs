@@ -126,18 +126,18 @@ public partial class ToolPage : UserControl
     public void Fill(Dictionary<string, string> inputs)
     {
         foreach (var (key, value) in inputs) _fill[key](value);
-        StateText.Text = _stop is null ? "Ingevuld. Kijk het na en klik op Starten." : "Ingevuld. Dit hulpmiddel loopt nog: stop het eerst en start opnieuw.";
+        StateText.Text = _stop is null ? "Filled in. Check it and click Start." : "Filled in. This tool is still running: stop it first and start again.";
     }
 
     private void Ask_Click(object sender, RoutedEventArgs e)
     {
-        if (_rows.Count == 0) { StateText.Text = "Er is nog geen resultaat. Klik eerst op Starten."; return; }
+        if (_rows.Count == 0) { StateText.Text = "There is no result yet. Click Start first."; return; }
         _ask(_tool, _used, _rows.ToList(), StateText.Text, MaskBox.IsChecked == true);
     }
 
     private void ShowStart(bool running)
     {
-        _start.Content = running ? "Stoppen" : "Starten";
+        _start.Content = running ? "Stop" : "Start";
         _start.SetResourceReference(StyleProperty, running ? "DefaultButtonStyle" : "AccentButtonStyle");
     }
 
@@ -150,19 +150,19 @@ public partial class ToolPage : UserControl
         _points.Clear();
         DrawChart();
         ShowStart(true);
-        StateText.Text = "Bezig…";
+        StateText.Text = "Working…";
         bool stopped = false;
         try
         {
             var inputs = _values.ToDictionary(v => v.Key, v => v.Value());
             _used = _password is null ? inputs : new();
             await _tool.Run(_prepare(inputs, stop.Token, this));
-            if (StateText.Text == "Bezig…") StateText.Text = "Klaar.";
+            if (StateText.Text == "Working…") StateText.Text = "Done.";
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { stopped = true; }
-        catch (OperationCanceledException) { StateText.Text = "Geen antwoord binnen de tijd."; }
-        catch (Exception ex) { StateText.Text = ex is HttpRequestException ? $"Geen verbinding: {ex.Message}" : ex.Message; }
-        if (stopped) StateText.Text = "Gestopt.";
+        catch (OperationCanceledException) { StateText.Text = "No answer in time."; }
+        catch (Exception ex) { StateText.Text = ex is HttpRequestException ? $"No connection: {ex.Message}" : ex.Message; }
+        if (stopped) StateText.Text = "Stopped.";
         _record(this, _used, _rows.ToList());
         _password?.Clear(); // Niet langer bewaren dan nodig.
         _stop = null;
@@ -261,6 +261,6 @@ public partial class ToolPage : UserControl
         var lines = rows.Select(r => r.ToTabs()).ToList();
         if (lines.Count == 0) return;
         try { Clipboard.SetText(string.Join(Environment.NewLine, lines.Prepend(string.Join('\t', _tool.Columns)))); }
-        catch (System.Runtime.InteropServices.COMException) { StateText.Text = "Het klembord is even bezet. Probeer het opnieuw."; }
+        catch (System.Runtime.InteropServices.COMException) { StateText.Text = "The clipboard is briefly busy. Try again."; }
     }
 }

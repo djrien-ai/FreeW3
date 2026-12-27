@@ -9,7 +9,7 @@ namespace TransparentBrowser;
 /// <summary>Eén tabblad. De WebView wordt pas gemaakt als het tabblad voor het eerst getoond wordt.</summary>
 public sealed class BrowserTab(string? url) : INotifyPropertyChanged
 {
-    private string _title = "Nieuw tabblad";
+    private string _title = "New tab";
     private ImageSource? _icon;
 
     public string? StartUrl { get; } = url;

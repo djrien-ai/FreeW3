@@ -53,14 +53,14 @@ public partial class MainWindow
         var active = new ActiveDownload(name, download.Cancel);
         _active.Add(active);
         ShowFileCount();
-        StatusText.Text = $"Downloaden: {name}";
+        StatusText.Text = $"Downloading: {name}";
         var shown = Stopwatch.StartNew();
         download.BytesReceivedChanged += (_, _) =>
         {
             if (shown.ElapsedMilliseconds < 300) return;
             shown.Restart();
             long total = (long)(download.TotalBytesToReceive ?? 0), have = download.BytesReceived;
-            active.Text = total > 0 ? $"{100 * have / total}% van {FileKinds.SizeText(total)}" : FileKinds.SizeText(have);
+            active.Text = total > 0 ? $"{100 * have / total}% of {FileKinds.SizeText(total)}" : FileKinds.SizeText(have);
         };
         download.StateChanged += async (_, _) =>
         {
@@ -69,16 +69,16 @@ public partial class MainWindow
             {
                 if (download.State == CoreWebView2DownloadState.Completed)
                 {
-                    active.Text = "versleutelen…";
+                    active.Text = "encrypting…";
                     StoredFile stored;
                     await using (var data = File.OpenRead(file)) stored = await Files.AddAsync(data, name, from);
                     ShowDownloaded(stored);
                     // De motor houdt zelf ook een lijst van downloads bij, met de namen leesbaar op schijf.
                     if (AnyCore is { } core) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DownloadHistory);
                 }
-                else StatusText.Text = download.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled ? $"Download gestopt: {name}" : $"Downloaden lukte niet: {name} ({Explain(download.InterruptReason)})";
+                else StatusText.Text = download.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled ? $"Download stopped: {name}" : $"Could not download: {name} ({Explain(download.InterruptReason)})";
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Bewaren lukte niet: {name}. {ex.Message}"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Could not save: {name}. {ex.Message}"; }
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { } // De motor stopte net.
             finally
             {
@@ -91,16 +91,16 @@ public partial class MainWindow
 
     private static string Explain(CoreWebView2DownloadInterruptReason reason) => reason switch
     {
-        CoreWebView2DownloadInterruptReason.FileMalicious => "tegengehouden: het bestand is gevaarlijk",
-        CoreWebView2DownloadInterruptReason.FileSecurityCheckFailed or CoreWebView2DownloadInterruptReason.FileBlockedByPolicy => "tegengehouden door de beveiliging",
-        CoreWebView2DownloadInterruptReason.FileNoSpace => "de schijf is vol",
+        CoreWebView2DownloadInterruptReason.FileMalicious => "stopped: the file is dangerous",
+        CoreWebView2DownloadInterruptReason.FileSecurityCheckFailed or CoreWebView2DownloadInterruptReason.FileBlockedByPolicy => "stopped by security",
+        CoreWebView2DownloadInterruptReason.FileNoSpace => "the disk is full",
         _ => reason.ToString()
     };
 
     private void ShowDownloaded(StoredFile file)
     {
-        StatusText.Text = $"Gedownload in FreeW3: {file.Name}";
-        DownloadText.Text = $"{file.Name} staat versleuteld in FreeW3.";
+        StatusText.Text = $"Downloaded into FreeW3: {file.Name}";
+        DownloadText.Text = $"{file.Name} is stored encrypted in FreeW3.";
         DownloadOpenButton.Tag = file;
         DownloadBar.Visibility = Visibility.Visible;
         _downloadBarTimer.Stop();
@@ -120,8 +120,8 @@ public partial class MainWindow
         if (AllTabs.FirstOrDefault(t => t.Inner is FilesPage) is { } open) { await ShowTabAsync(open); return; }
         FilesPage page;
         try { page = new FilesPage(Files, _active, _settings, new FileActions(OpenStoredAsync, ExportAsync, ImportAsync, OpenOutsideAsync)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"De bestanden zijn niet te lezen: {ex.Message}"; return; }
-        await OpenInnerAsync(page, "Bestanden");
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"The files cannot be read: {ex.Message}"; return; }
+        await OpenInnerAsync(page, "Files");
     }
 
     // ---- Openen ----
@@ -134,14 +134,14 @@ public partial class MainWindow
             var kind = Recognise(file.Name, () => Files.Open(file));
             if (kind is FileKind.Program or FileKind.Unknown)
             {
-                StatusText.Text = kind == FileKind.Program ? $"{file.Name} is een programma. FreeW3 start nooit programma's; je kunt het alleen exporteren."
-                    : _settings.WindowsApps ? $"{file.Name} kan FreeW3 niet tonen. Bij Bestanden kun je het openen met een app van Windows, of exporteren." : $"{file.Name} kan FreeW3 niet tonen. Je kunt het exporteren bij Bestanden.";
+                StatusText.Text = kind == FileKind.Program ? $"{file.Name} is a program. FreeW3 never starts programs; you can only export it."
+                    : _settings.WindowsApps ? $"FreeW3 cannot show {file.Name}. In Files you can open it with a Windows app, or export it." : $"FreeW3 cannot show {file.Name}. You can export it in Files.";
                 await ShowFilesAsync();
                 return;
             }
             if (kind == FileKind.Office)
             {
-                if (Office.Program is null) { StatusText.Text = $"Voor {file.Name} heeft FreeW3 LibreOffice nodig. Klik op Toevoegen."; await OpenComponentsAsync(); return; }
+                if (Office.Program is null) { StatusText.Text = $"FreeW3 needs LibreOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
                 if (await OpenTabAsync(null) is { } tab) await OpenOfficeAsync(tab, null, file);
                 return;
             }
@@ -150,13 +150,13 @@ public partial class MainWindow
             if (kind == FileKind.Media && NeedsVlc(file.Name)) { await PlayAsync(document); return; }
             await OpenTabAsync(DocPage.Add(document));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { StatusText.Text = $"Openen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { StatusText.Text = $"Could not open: {ex.Message}"; }
     }
 
     private async Task OpenFromZipAsync(OpenDocument archive, int number)
     {
         try { await OpenStoredAsync(await ZipFiles.TakeAsync(archive, number, Files)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { StatusText.Text = $"Openen uit het archief lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException) { StatusText.Text = $"Could not open from the archive: {ex.Message}"; }
     }
 
     /// <summary>Het vorige of volgende beeld: in de container, of in dezelfde map op de pc.</summary>
@@ -181,7 +181,7 @@ public partial class MainWindow
             else return;
             DocPage.Remove(now);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Openen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not open: {ex.Message}"; }
     }
 
     // ---- Eruit en erin ----
@@ -190,19 +190,19 @@ public partial class MainWindow
     {
         if (files.Count == 0) return;
         var risky = files.Where(f => FileKinds.CanRun(f.Name)).Select(f => f.Name).ToList();
-        if (risky.Count > 0 && MessageBox.Show(this, $"Dit kan op je pc iets uitvoeren:\n\n{string.Join("\n", risky.Take(8))}\n\nExporteer het alleen als je de bron vertrouwt. Buiten FreeW3 is er geen container meer die je pc beschermt.\n\nToch exporteren?",
-                "Exporteren", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (risky.Count > 0 && MessageBox.Show(this, $"This can run something on your PC:\n\n{string.Join("\n", risky.Take(8))}\n\nOnly export it if you trust the source. Outside FreeW3 there is no container to protect your PC.\n\nExport anyway?",
+                "Export", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             if (files.Count == 1)
             {
-                var dialog = new SaveFileDialog { Title = "Exporteren naar je pc", FileName = files[0].Name, Filter = "Alle bestanden|*.*", OverwritePrompt = true };
+                var dialog = new SaveFileDialog { Title = "Export to your PC", FileName = files[0].Name, Filter = "All files|*.*", OverwritePrompt = true };
                 if (dialog.ShowDialog(this) != true) return;
                 await Files.ExportAsync(files[0], dialog.FileName);
-                StatusText.Text = $"Geëxporteerd: {dialog.FileName}. De kopie op je pc is niet versleuteld.";
+                StatusText.Text = $"Exported: {dialog.FileName}. The copy on your PC is not encrypted.";
                 return;
             }
-            var folder = new OpenFolderDialog { Title = "Exporteren naar deze map" };
+            var folder = new OpenFolderDialog { Title = "Export to this folder" };
             if (folder.ShowDialog(this) != true) return;
             foreach (var file in files)
             {
@@ -210,16 +210,16 @@ public partial class MainWindow
                 for (int i = 2; File.Exists(path); i++) path = Path.Combine(folder.FolderName, $"{Path.GetFileNameWithoutExtension(file.Name)} ({i}){Path.GetExtension(file.Name)}");
                 await Files.ExportAsync(file, path);
             }
-            StatusText.Text = $"{files.Count} bestanden geëxporteerd naar {folder.FolderName}. De kopieën op je pc zijn niet versleuteld.";
+            StatusText.Text = $"{files.Count} files exported to {folder.FolderName}. The copies on your PC are not encrypted.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { StatusText.Text = $"Exporteren lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { StatusText.Text = $"Could not export: {ex.Message}"; }
     }
 
     private async Task ImportAsync(IReadOnlyList<string>? paths)
     {
         if (paths is null)
         {
-            var dialog = new OpenFileDialog { Title = "Importeren in FreeW3", Filter = "Alle bestanden|*.*", Multiselect = true };
+            var dialog = new OpenFileDialog { Title = "Import into FreeW3", Filter = "All files|*.*", Multiselect = true };
             if (dialog.ShowDialog(this) != true) return;
             paths = dialog.FileNames;
         }
@@ -227,13 +227,13 @@ public partial class MainWindow
         foreach (var path in paths.Where(File.Exists))
             try
             {
-                StatusText.Text = $"Importeren: {Path.GetFileName(path)}";
+                StatusText.Text = $"Importing: {Path.GetFileName(path)}";
                 await using var data = File.OpenRead(path);
-                await Files.AddAsync(data, Path.GetFileName(path), "deze pc");
+                await Files.AddAsync(data, Path.GetFileName(path), "this PC");
                 count++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Importeren lukte niet: {ex.Message}"; return; }
-        StatusText.Text = $"{count} bestanden geïmporteerd. Het origineel staat ook nog op je pc.";
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not import: {ex.Message}"; return; }
+        StatusText.Text = $"{count} files imported. The original is still on your PC too.";
     }
 
     /// <summary>Een leesbare kopie voor een ander programma, in een eigen map.</summary>
@@ -252,20 +252,20 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Bij het sluiten nog eens.
     }
 
-    public const string OutsideRisk = "Dit maakt een gat in de container. Het bestand wordt onversleuteld op je pc gezet en door een ander programma geopend, buiten de bescherming van FreeW3. Een besmet bestand kan dan je pc aantasten. "
-        + "Dat programma kan ook sporen bewaren, zoals recente bestanden en tijdelijke kopieën, die Erase ME! niet kan vinden.";
+    public const string OutsideRisk = "This makes a hole in the container. The file is put on your PC unencrypted and opened by another program, outside FreeW3's protection. An infected file can then harm your PC. "
+        + "That program can also leave traces, such as recent files and temporary copies, that Erase ME! cannot find.";
 
     private async Task OpenOutsideAsync(StoredFile file)
     {
         if (!_settings.WindowsApps) return;
-        if (FileKinds.CanRun(file.Name)) { StatusText.Text = $"{file.Name} kan iets uitvoeren. FreeW3 start het nooit; je kunt het alleen exporteren."; return; }
+        if (FileKinds.CanRun(file.Name)) { StatusText.Text = $"{file.Name} can run something. FreeW3 never starts it; you can only export it."; return; }
         try
         {
             var path = await TakeOutAsync(file);
             using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
             Follow(path, file);
-            StatusText.Text = $"{file.Name} staat nu open buiten FreeW3. De leesbare kopie gaat weg als FreeW3 sluit.";
+            StatusText.Text = $"{file.Name} is now open outside FreeW3. The readable copy is removed when FreeW3 closes.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception) { StatusText.Text = $"Openen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception) { StatusText.Text = $"Could not open: {ex.Message}"; }
     }
 }

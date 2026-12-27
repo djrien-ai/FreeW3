@@ -89,15 +89,15 @@ public partial class MainWindow
         if (main)
             e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Firewall.BlockPage(e.Request.Uri, reason, tab.FirewallCode))), 403, "Blocked by FreeW3 firewall", Firewall.BlockHeaders(tab.FirewallCode));
         else Block(core, e, "Blocked by FreeW3 firewall");
-        AddTraffic($"FIREWALL {method,-7} {shownUrl}", $"{detail}, geweigerd: {Firewall.Explain(reason)}", _strictMode ? ReadHeaders(e.Request) : "");
-        CountRefused(tab, main || !Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? "" : Firewall.TargetOf(page.IdnHost), Firewall.TargetOf(uri.IdnHost), reason, main ? "pagina" : KindName(TypeOf(e)));
+        AddTraffic($"FIREWALL {method,-7} {shownUrl}", $"{detail}, denied: {Firewall.Explain(reason)}", _strictMode ? ReadHeaders(e.Request) : "");
+        CountRefused(tab, main || !Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? "" : Firewall.TargetOf(page.IdnHost), Firewall.TargetOf(uri.IdnHost), reason, main ? "page" : KindName(TypeOf(e)));
         return true;
     }
 
     private static string KindName(RequestType type) => type switch
     {
-        RequestType.Script => "script", RequestType.Subdocument => "ingebed kader", RequestType.Xhr => "gegevens", RequestType.WebSocket => "open verbinding", RequestType.Ping => "ping",
-        RequestType.Image => "beeld", RequestType.Stylesheet => "opmaak", RequestType.Font => "lettertype", RequestType.Media => "video of geluid", _ => "ander"
+        RequestType.Script => "script", RequestType.Subdocument => "embedded frame", RequestType.Xhr => "data", RequestType.WebSocket => "open connection", RequestType.Ping => "ping",
+        RequestType.Image => "image", RequestType.Stylesheet => "styles", RequestType.Font => "font", RequestType.Media => "video or sound", _ => "other"
     };
 
     private void CountRefused(BrowserTab tab, string site, string target, FirewallReason reason, string kind)
@@ -136,7 +136,7 @@ public partial class MainWindow
             const bewaakt = new Proxy(echt, { construct(doel, args, nieuw) {
                 let naar = '';
                 try { naar = new URL(args[0], document.baseURI).hostname; } catch { }
-                if (naar && thuis(naar)) throw new DOMException('FreeW3: de firewall weigert een verbinding met je thuisnetwerk.', 'SecurityError');
+                if (naar && thuis(naar)) throw new DOMException('FreeW3: the firewall denies a connection to your home network.', 'SecurityError');
                 return Reflect.construct(doel, args, nieuw === bewaakt ? doel : nieuw);
             } });
             echt.prototype.constructor = bewaakt;
@@ -150,7 +150,7 @@ public partial class MainWindow
             const kast = window.CredentialsContainer && CredentialsContainer.prototype;
             for (const wat of ['get', 'create']) if (kast && kast[wat]) {
                 const echt = kast[wat];
-                kast[wat] = function (vraag) { return vraag && vraag.publicKey ? Promise.reject(new DOMException('FreeW3: wachtwoordsleutels staan uit.', 'NotAllowedError')) : echt.apply(this, arguments); };
+                kast[wat] = function (vraag) { return vraag && vraag.publicKey ? Promise.reject(new DOMException('FreeW3: passkeys are turned off.', 'NotAllowedError')) : echt.apply(this, arguments); };
             }
             delete window.PublicKeyCredential;
         })();
@@ -203,7 +203,7 @@ public partial class MainWindow
         if (one && TrafficList.SelectedItem is TrafficEntry entry)
         {
             string target = Firewall.TargetOf(entry.Host), site = Firewall.TargetOf(entry.Page);
-            (DenyHereItem.Header, DenyAllItem.Header, AllowHereItem.Header) = ($"{target} weigeren op {site}", $"{target} overal weigeren", $"{target} toestaan op {site}");
+            (DenyHereItem.Header, DenyAllItem.Header, AllowHereItem.Header) = ($"Deny {target} on {site}", $"Deny {target} everywhere", $"Allow {target} on {site}");
         }
     }
 
@@ -212,6 +212,6 @@ public partial class MainWindow
         if (TrafficList.SelectedItem is not TrafficEntry entry) return;
         _settings.SetFirewallRule(sender == DenyAllItem ? Firewall.Everywhere : Firewall.TargetOf(entry.Page), Firewall.TargetOf(entry.Host), sender == AllowHereItem);
         FirewallChanged();
-        StatusText.Text = $"Firewallregel toegevoegd. {_settings.FirewallRules[^1]}.";
+        StatusText.Text = $"Firewall rule added. {_settings.FirewallRules[^1]}.";
     }
 }

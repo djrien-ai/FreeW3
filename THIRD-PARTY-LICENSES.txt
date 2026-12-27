@@ -1,10 +1,10 @@
-FreeW3 gebruikt werk van anderen. Hieronder staan hun licenties.
+FreeW3 uses the work of others. Their licenses are below.
 
-Voor deze onderdelen staat de licentie bij de bestanden zelf:
-- pdf.js en pdf-lib: map pdfjs
-- Monaco Editor: map editor/monaco
+For these components the license is with the files themselves:
+- pdf.js and pdf-lib: folder pdfjs
+- Monaco Editor: folder editor/monaco
 - wireproxy: wireproxy-LICENSE.txt
-- .NET, WPF en Microsoft Edge WebView2 SDK: map licenties
+- .NET, WPF and Microsoft Edge WebView2 SDK: folder licenses
 
 
 ==============================================================================

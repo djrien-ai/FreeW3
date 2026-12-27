@@ -4,7 +4,7 @@
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top">
             <DockPanel>
-                <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="Uitleg" Click="Help_Click" ToolTip="Stap voor stap: hoe gebruik je dit, en hoe lees je het resultaat?"/>
+                <Button x:Name="HelpButton" DockPanel.Dock="Right" Content="Description" Click="Help_Click" ToolTip="Step by step: how do you use this, and how do you read the result?"/>
                 <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
             </DockPanel>
             <TextBlock x:Name="InfoText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -12,16 +12,16 @@
             <WrapPanel x:Name="Inputs" Margin="0,8,0,0"/>
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Alles kopiëren" Margin="12,0,0,0" Click="Copy_Click"/>
-            <Button x:Name="AskButton" DockPanel.Dock="Right" Content="Vraag Claude" Margin="12,0,0,0" Click="Ask_Click" ToolTip="Zet dit resultaat klaar in een chat op claude.ai. Versturen doe je zelf."/>
-            <CheckBox x:Name="MaskBox" DockPanel.Dock="Right" Content="Maskeren" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
-                      ToolTip="Verbergt lokale IP-adressen, MAC-adressen en namen van je eigen toestellen en wifi voor Claude"/>
+            <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Copy all" Margin="12,0,0,0" Click="Copy_Click"/>
+            <Button x:Name="AskButton" DockPanel.Dock="Right" Content="Ask Claude" Margin="12,0,0,0" Click="Ask_Click" ToolTip="Prepares this result in a chat on claude.ai. You send it yourself."/>
+            <CheckBox x:Name="MaskBox" DockPanel.Dock="Right" Content="Mask" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
+                      ToolTip="Hides local IP addresses, MAC addresses and names of your own devices and Wi-Fi from Claude"/>
             <TextBlock x:Name="StateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
         </DockPanel>
         <Border x:Name="ChartBox" DockPanel.Dock="Top" Height="130" Margin="0,10,0,0" CornerRadius="6" Visibility="Collapsed" SizeChanged="Chart_SizeChanged"
                 Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1">
             <Grid Margin="8">
-                <Canvas x:Name="Chart" ClipToBounds="True" AutomationProperties.Name="Grafiek"/>
+                <Canvas x:Name="Chart" ClipToBounds="True" AutomationProperties.Name="Chart"/>
                 <TextBlock x:Name="ChartMax" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </Grid>
         </Border>

@@ -22,13 +22,13 @@ public partial class PlayerPage : UserControl
         InitializeComponent();
         File = file;
         Screen.Child = _host;
-        MessageText.Text = "Laden…";
+        MessageText.Text = "Loading…";
         _host.Ready += window =>
         {
             if (_player is not null) return;
             _player = new VlcPlayer(folder, window, media);
             _player.Changed += state => Dispatcher.InvokeAsync(() => Show(state));
-            _player.Exited += () => Dispatcher.InvokeAsync(() => { (_state, MessageText.Text) = ("fout", "VLC is gestopt. Sluit dit tabblad en open het bestand opnieuw."); _host.Visibility = Visibility.Collapsed; });
+            _player.Exited += () => Dispatcher.InvokeAsync(() => { (_state, MessageText.Text) = ("fout", "VLC stopped. Close this tab and open the file again."); _host.Visibility = Visibility.Collapsed; });
             _player.Send("volume 80");
         };
     }
@@ -41,7 +41,7 @@ public partial class PlayerPage : UserControl
         {
             _state = state.State;
             PlayButton.Content = _state is "speelt" or "laden" ? "\uE769" : "\uE768";
-            MessageText.Text = _state switch { "laden" => "Laden…", "fout" => "VLC kan dit bestand niet afspelen.", _ => "" };
+            MessageText.Text = _state switch { "laden" => "Loading…", "fout" => "VLC cannot play this file.", _ => "" };
             if (_state == "fout") _host.Visibility = Visibility.Collapsed;
         }
         _filling = true;

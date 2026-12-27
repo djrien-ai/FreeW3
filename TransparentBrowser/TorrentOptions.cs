@@ -134,7 +134,7 @@ public sealed partial class IpFilter
         Copy(data, copy);
         var bytes = copy.ToArray();
         if (bytes is [0x1F, 0x8B, ..]) { using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress); return Parse(gzip); }
-        if (bytes is [0x50, 0x4B, 3, 4, ..]) { using var zip = new ZipArchive(new MemoryStream(bytes)); using var inside = (zip.Entries.FirstOrDefault(e => e.Length > 0) ?? throw new InvalidDataException("Dit zip-bestand is leeg.")).Open(); return Parse(inside); }
+        if (bytes is [0x50, 0x4B, 3, 4, ..]) { using var zip = new ZipArchive(new MemoryStream(bytes)); using var inside = (zip.Entries.FirstOrDefault(e => e.Length > 0) ?? throw new InvalidDataException("This zip file is empty.")).Open(); return Parse(inside); }
         var ranges = new List<(uint From, uint To)>();
         using var reader = new StreamReader(new MemoryStream(bytes), System.Text.Encoding.Latin1);
         while (reader.ReadLine() is { } line)
@@ -157,13 +157,13 @@ public sealed partial class IpFilter
         var joined = new List<(uint From, uint To)>();
         foreach (var range in ranges)
             if (joined.Count > 0 && range.From <= joined[^1].To) joined[^1] = (joined[^1].From, Math.Max(joined[^1].To, range.To)); else joined.Add(range);
-        return joined.Count == 0 ? throw new InvalidDataException("Hier staan geen IP-adressen in.") : new([.. joined.Select(j => j.From)], [.. joined.Select(j => j.To)]);
+        return joined.Count == 0 ? throw new InvalidDataException("There are no IP addresses in this.") : new([.. joined.Select(j => j.From)], [.. joined.Select(j => j.To)]);
     }
 
     private static void Copy(Stream from, MemoryStream to)
     {
         var buffer = new byte[81920];
-        for (int n; (n = from.Read(buffer)) > 0;) { to.Write(buffer, 0, n); if (to.Length > 200_000_000) throw new InvalidDataException("Deze lijst is te groot."); }
+        for (int n; (n = from.Read(buffer)) > 0;) { to.Write(buffer, 0, n); if (to.Length > 200_000_000) throw new InvalidDataException("This list is too large."); }
     }
 
     public bool Blocks(string host)

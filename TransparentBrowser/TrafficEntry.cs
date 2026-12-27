@@ -28,7 +28,7 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
     public string Method { get; } = text.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: > 2 } parts ? parts[1] : "";
 
     /// <summary>De site die het verzoek deed.</summary>
-    public string Page { get; } = detail.IndexOf("pagina: ", StringComparison.Ordinal) is >= 0 and var start ? detail[(start + 8)..].Split(',')[0] : "";
+    public string Page { get; } = detail.IndexOf("page: ", StringComparison.Ordinal) is >= 0 and var start ? detail[(start + 6)..].Split(',')[0] : "";
 
     public string Host { get; } = text.IndexOf("://", StringComparison.Ordinal) is > 0 and var at
         && Uri.TryCreate(text[(text.LastIndexOf(' ', at) + 1)..].Split(' ')[0], UriKind.Absolute, out var uri) ? uri.Host : "";
@@ -37,7 +37,7 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
     {
         "ADBLOCK" => "Ad",
         "FIREWALL" => "Firewall",
-        "BLOCK" or "BLOCK*" or "INSPECT-ERROR" or "LIJSTFOUT" => "Blocked",
+        "BLOCK" or "BLOCK*" or "INSPECT-ERROR" or "LIST ERROR" => "Blocked",
         "EDITED" => "Edited",
         "BROWSER" => "Own",
         _ => ""

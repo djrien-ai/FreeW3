@@ -31,17 +31,17 @@ public partial class ComponentsPage : UserControl
             AutomationProperties.SetAutomationId(button, component.Name + id);
             return button;
         }
-        var add = Make("Add", "Toevoegen");
-        var stop = Make("Stop", "Stoppen");
-        var remove = Make("Remove", "Verwijderen");
+        var add = Make("Add", "Add");
+        var stop = Make("Stop", "Stop");
+        var remove = Make("Remove", "Remove");
         CancellationTokenSource? busy = null;
 
         void Show(string? text = null)
         {
             var version = component.Version;
-            state.Text = text ?? (version is not null ? $"Toegevoegd: versie {version}." : component.Program is not null ? $"{component.Name} staat al op deze pc; FreeW3 gebruikt die. Toevoegen hoeft niet."
-                : $"Nog niet toegevoegd ({component.Size}).");
-            add.Content = version is null ? "Toevoegen" : "Bijwerken";
+            state.Text = text ?? (version is not null ? $"Added: version {version}." : component.Program is not null ? $"{component.Name} is already on this PC; FreeW3 uses that one. No need to add it."
+                : $"Not added yet ({component.Size}).");
+            add.Content = version is null ? "Add" : "Update";
             add.Visibility = busy is null ? Visibility.Visible : Visibility.Collapsed;
             remove.Visibility = busy is null && version is not null ? Visibility.Visible : Visibility.Collapsed;
             stop.Visibility = bar.Visibility = busy is null ? Visibility.Collapsed : Visibility.Visible;
@@ -50,34 +50,34 @@ public partial class ComponentsPage : UserControl
         add.Click += async (_, _) =>
         {
             using var http = _http();
-            if (http is null) { Show("De VPN staat aan maar is niet verbonden. Er wordt niets gedownload."); return; }
+            if (http is null) { Show("The VPN is on but not connected. Nothing is downloaded."); return; }
             http.Timeout = Timeout.InfiniteTimeSpan;
             using var source = busy = new CancellationTokenSource();
             string? result = null;
-            Show("Bezig…");
+            Show("Working…");
             try
             {
-                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Versie {now} is de nieuwste."; return; }
+                if (component.Version is { } now && now == await component.NewestAsync(http, source.Token)) { result = $"Version {now} is the latest."; return; }
                 await component.InstallAsync(http, new Progress<(string Text, double Part)>(p =>
                 {
                     if (busy is null) return;
                     (state.Text, bar.Value, bar.IsIndeterminate) = (p.Text, p.Part, p.Part is 0 or 1);
                 }), source.Token);
-                Log.Info(Log.Component, $"Onderdeel {component.Name} {component.Version} toegevoegd.");
+                Log.Info(Log.Component, $"Component {component.Name} {component.Version} added.");
             }
-            catch (OperationCanceledException) { result = "Gestopt. Er is niets toegevoegd."; }
+            catch (OperationCanceledException) { result = "Stopped. Nothing was added."; }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or TimeoutException or Win32Exception)
             {
-                result = $"Toevoegen lukte niet: {ex.Message}";
-                Log.Warn(Log.Problem, $"Onderdeel {component.Name}: {ex.Message}");
+                result = $"Could not add it: {ex.Message}";
+                Log.Warn(Log.Problem, $"Component {component.Name}: {ex.Message}");
             }
             finally { busy = null; Show(result); _changed(); }
         };
         stop.Click += (_, _) => busy?.Cancel();
         remove.Click += (_, _) =>
         {
-            try { component.Remove(); Show($"{component.Name} is verwijderd."); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Show($"Verwijderen lukte niet; sluit eerst alle vensters van {component.Name}."); }
+            try { component.Remove(); Show($"{component.Name} has been removed."); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Show($"Could not remove it; first close all {component.Name} windows."); }
             _changed();
         };
         var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12) };
@@ -87,7 +87,7 @@ public partial class ComponentsPage : UserControl
         {
             Children =
             {
-                new TextBlock { Text = component.Name, FontSize = 16, FontWeight = FontWeights.SemiBold }, new TextBlock { Text = $"{component.Text} Van {component.Publisher}.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) },
+                new TextBlock { Text = component.Name, FontSize = 16, FontWeight = FontWeights.SemiBold }, new TextBlock { Text = $"{component.Text} By {component.Publisher}.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) },
                 state, bar, new WrapPanel { Children = { add, stop, remove } }
             }
         };

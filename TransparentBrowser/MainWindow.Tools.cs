@@ -26,7 +26,7 @@ public partial class MainWindow
         // Alleen als je net een regel van Claude kopieerde, staat er een knop bij.
         _advice = LineOnClipboard();
         AdviceButton.Visibility = _advice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AdviceButton.Content = new TextBlock { Text = $"Gekopieerd voorstel openen: {_advice.Trim('`', ' ')}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 470 };
+        AdviceButton.Content = new TextBlock { Text = $"Open copied suggestion: {_advice.Trim('`', ' ')}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 470 };
         ToolsPopup.IsOpen = true;
     }
 
@@ -81,7 +81,7 @@ public partial class MainWindow
         button.Click += (_, _) => { ToolsPopup.IsOpen = false; OpenTool(tool); };
 
         bool pinned = _settings.ToolShortcuts.Contains(tool.Id);
-        var pin = new MenuItem { Header = pinned ? "Van de balk halen" : "Op de balk zetten" };
+        var pin = new MenuItem { Header = pinned ? "Remove from bar" : "Put on bar" };
         pin.Click += (_, _) => PlaceShortcut(tool.Id, pinned ? null : _settings.ToolShortcuts.Count);
         button.ContextMenu = new ContextMenu { Items = { pin } };
 
@@ -184,7 +184,7 @@ public partial class MainWindow
             return;
         }
         var page = new ToolPage(tool, () => _settings.VpnEnabled && tool.Reach == Reach.Direct
-            ? "De VPN staat aan, maar geldt alleen voor surfen. Dit hulpmiddel gaat er buitenom en toont je echte IP-adres aan de andere kant." : null,
+            ? "The VPN is on, but only applies to browsing. This tool bypasses it and shows your real IP address to the other side." : null,
             SuggestInput, PrepareTool, AskAboutTool, RecordTool, inputs) { HelpAsked = () => _ = OpenTabAsync($"{StartPage.Help}#tool-{tool.Id}"), RowMenu = tool.Id == "lan" ? DeviceMenu : null };
         await OpenInnerAsync(page, tool.Name);
         page.StartIfReady(inputs is not null);
@@ -202,7 +202,7 @@ public partial class MainWindow
     private ToolRun PrepareTool(Dictionary<string, string> inputs, CancellationToken stop, ToolPage page)
     {
         if (_settings.VpnEnabled && _route is null && page.Tool.Reach == Reach.Web)
-            throw new IOException("De VPN staat aan maar is niet verbonden. Er wordt niets verstuurd.");
+            throw new IOException("The VPN is on but not connected. Nothing is sent.");
         page.StartedPrivate = _settings.PrivacyEnabled;
         if (inputs.TryGetValue("mac", out var mac) && mac.Trim() != _settings.WakeAddress) { _settings.WakeAddress = mac.Trim(); _settings.Save(); }
         if (inputs.TryGetValue("panel", out var panel) && panel != $"{_settings.ShowPlaces}")
@@ -223,7 +223,7 @@ public partial class MainWindow
     /// <summary>Een onzichtbare pagina in dezelfde motor, met dezelfde VPN en privémodus als je tabbladen.</summary>
     private async Task<T> InBrowserAsync<T>(string url, Func<CoreWebView2, Task<T>> read, CancellationToken stop)
     {
-        if (_environment is null) throw new IOException("De browsermotor draait nu niet.");
+        if (_environment is null) throw new IOException("The browser engine is not running now.");
         var tab = new BrowserTab(null) { ForTool = true };
         try
         {
@@ -233,7 +233,7 @@ public partial class MainWindow
             var loaded = new TaskCompletionSource<bool>();
             core.NavigationCompleted += (_, args) => loaded.TrySetResult(args.IsSuccess);
             core.Navigate(url);
-            if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15), stop)) throw new IOException("De pagina laadde niet.");
+            if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15), stop)) throw new IOException("The page did not load.");
             return await read(core);
         }
         finally
@@ -297,10 +297,10 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException && IpPlaces.HasFiles(PlacesFolder))
             {
-                AddTraffic($"LIJSTFOUT IP-gegevens: {ex.Message}"); // Verder met de oude lijst.
+                AddTraffic($"LIST ERROR IP data: {ex.Message}"); // Verder met de oude lijst.
             }
         }
-        if (!IpPlaces.HasFiles(PlacesFolder)) throw new IOException("De lijst met landen en providers is er nog niet en kan nu niet opgehaald worden.");
+        if (!IpPlaces.HasFiles(PlacesFolder)) throw new IOException("The list of countries and providers is not here yet and cannot be fetched now.");
         return await Task.Run(() => IpPlaces.Load(PlacesFolder));
     }
 
@@ -314,7 +314,7 @@ public partial class MainWindow
             foreach (var core in Cores.ToList()) await FollowPlacesAsync(core);
             if (ShowsPlaces) await PlacesAsync();
         }
-        catch (Exception ex) { AddTraffic($"LIJSTFOUT IP-gegevens: {ex.Message}"); }
+        catch (Exception ex) { AddTraffic($"LIST ERROR IP data: {ex.Message}"); }
     }
 
     private async Task FollowPlacesAsync(CoreWebView2 core)
@@ -336,12 +336,12 @@ public partial class MainWindow
         // Grootte is op dit moment nog niet volledig; de server meldt ze meestal zelf.
         var size = response.TryGetProperty("headers", out var headers) && headers.EnumerateObject().FirstOrDefault(h => h.Name.Equals("content-length", StringComparison.OrdinalIgnoreCase)) is { Value.ValueKind: JsonValueKind.String } h
             && long.TryParse(h.Value.GetString(), out long bytes) ? bytes < 1024 ? $"{bytes} B" : bytes < 1048576 ? $"{bytes / 1024.0:0.#} kB" : $"{bytes / 1048576.0:0.#} MB" : "";
-        var answer = string.Join(" · ", new[] { $"{Text("status")} {Text("statusText")}".Trim(), Text("mimeType"), size, Text("protocol"), cached ? "uit de cache" : "" }.Where(x => x.Length > 0));
+        var answer = string.Join(" · ", new[] { $"{Text("status")} {Text("statusText")}".Trim(), Text("mimeType"), size, Text("protocol"), cached ? "from the cache" : "" }.Where(x => x.Length > 0));
         var shown = Redactor.Url(url);
         if (_traffic.FirstOrDefault(t => t.Answer.Length == 0 && t.Address == shown) is { } line) line.Answer = answer;
 
         if (!ShowsPlaces || cached || !response.TryGetProperty("remoteIPAddress", out var address)) return;
-        var place = _route is not null ? "via de VPN"
+        var place = _route is not null ? "via the VPN"
             : IPAddress.TryParse(address.GetString()?.Trim('[', ']'), out var ip) ? $"{ip}  {_loadedPlaces?.Describe(ip)}".TrimEnd() : "";
         if (place.Length == 0 || _placeOfHost.GetValueOrDefault(uri.Host) == place) return;
         if (_placeOfHost.Count > 3000) _placeOfHost.Clear();

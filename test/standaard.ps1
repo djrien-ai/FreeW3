@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -86,12 +86,12 @@ Say '== fouten in het logboek'
 Go 'http://bestaat-niet.test/geheim?token=abc'; sleep 6; Say "status: $(Status)"
 $k = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ? { $_.CommandLine -like '*--type=renderer*' }; $k | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; sleep 4
 Say '== instellingen'
-Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1
 $b = Id $w 'LogFolderButton'; $b.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern) 2>$null
 Shot 'instellingen'
 Click (Id $w 'EventsButton'); sleep 30; Shot 'logboeken'; Get-Process mmc -ErrorAction SilentlyContinue | Stop-Process -Force
 Click (Id $w 'DefaultButton'); sleep 8; Shot 'standaard'; Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
-Click (Nm $w 'Annuleren'); sleep 1
+Click (Nm $w 'Cancel'); sleep 1
 
 Say '== sluiten en meteen opnieuw'
 [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); $p = Via 'http://localhost:8501/vier'; sleep 15; Say "adres: $(Address); tabbladen: $(Tabs); processen: $(@(Get-Process FreeW3).Count)"

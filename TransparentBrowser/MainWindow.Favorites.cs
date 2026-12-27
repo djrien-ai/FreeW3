@@ -14,7 +14,7 @@ public partial class MainWindow
         bool removed = _settings.Favorites.RemoveAll(f => f.Url == core.Source) > 0;
         if (!removed) _settings.Favorites.Add(new Favorite(core.DocumentTitle is { Length: > 0 } title ? title : core.Source, core.Source));
         FavoritesChanged();
-        StatusText.Text = removed ? "Uit je favorieten gehaald." : "Toegevoegd aan je favorieten. Naam of map wijzigen kan bij Favorieten beheren.";
+        StatusText.Text = removed ? "Removed from your favorites." : "Added to your favorites. Change the name or folder in Manage favorites.";
     }
 
     private void FavoritesChanged()
@@ -63,14 +63,14 @@ public partial class MainWindow
     private void Favorites_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = FavoritesButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, MaxHeight = Math.Max(300, ActualHeight - 140), FontFamily = SystemFonts.MessageFontFamily, FontSize = 14 };
-        var manage = new MenuItem { Header = "Favorieten beheren", InputGestureText = "Ctrl+Shift+O" };
+        var manage = new MenuItem { Header = "Manage favorites", InputGestureText = "Ctrl+Shift+O" };
         manage.Click += (_, _) => ManageFavorites();
-        var bar = new MenuItem { Header = "Favorietenbalk tonen", InputGestureText = "Ctrl+Shift+B", IsChecked = _settings.ShowFavoritesBar };
+        var bar = new MenuItem { Header = "Show favorites bar", InputGestureText = "Ctrl+Shift+B", IsChecked = _settings.ShowFavoritesBar };
         bar.Click += (_, _) => ToggleFavoritesBar();
         menu.Items.Add(manage);
         menu.Items.Add(bar);
         menu.Items.Add(new Separator());
-        if (_settings.Favorites.Count == 0) menu.Items.Add(new MenuItem { Header = "Nog geen favorieten. Klik op de ster om deze pagina te bewaren.", IsEnabled = false });
+        if (_settings.Favorites.Count == 0) menu.Items.Add(new MenuItem { Header = "No favorites yet. Click the star to save this page.", IsEnabled = false });
         else FillFavorites(menu, "");
         menu.IsOpen = true;
     }
@@ -80,7 +80,7 @@ public partial class MainWindow
         var open = AllTabs.FirstOrDefault(t => t.Inner is FavoritesPage);
         var page = open?.Inner as FavoritesPage ?? new FavoritesPage(_settings, async url => await OpenTabAsync(url), FavoritesChanged);
         if (open is not null) await ShowTabAsync(open);
-        else await OpenInnerAsync(page, "Favorieten");
+        else await OpenInnerAsync(page, "Favorites");
         if (edit is not null) page.Edit(edit);
     }
 
@@ -114,12 +114,12 @@ public partial class MainWindow
             button.PreviewMouseUp += (_, a) => { if (a.ChangedButton == MouseButton.Middle) { a.Handled = true; OpenFavorite(favorite, newTab: true); } };
             var menu = new ContextMenu();
             void Add(string text, Action action) { var item = new MenuItem { Header = text }; item.Click += (_, _) => action(); menu.Items.Add(item); }
-            Add("Openen in nieuw tabblad", () => OpenFavorite(favorite, newTab: true));
-            Add("Wijzigen", () => ManageFavorites(favorite));
-            Add("Verwijderen", () => { _settings.Favorites.Remove(favorite); FavoritesChanged(); StatusText.Text = $"'{favorite.Title}' is uit je favorieten gehaald."; });
+            Add("Open in new tab", () => OpenFavorite(favorite, newTab: true));
+            Add("Change", () => ManageFavorites(favorite));
+            Add("Remove", () => { _settings.Favorites.Remove(favorite); FavoritesChanged(); StatusText.Text = $"'{favorite.Title}' was removed from your favorites."; });
             menu.Items.Add(new Separator());
-            Add("Favorieten beheren", () => ManageFavorites());
-            Add("Balk verbergen", ToggleFavoritesBar);
+            Add("Manage favorites", () => ManageFavorites());
+            Add("Hide bar", ToggleFavoritesBar);
             button.ContextMenu = menu;
         }
         FavoritesEmpty.Visibility = FavoritesBar.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -62,7 +62,7 @@ function Menu { ($A::RootElement.FindAll($T::Descendants, (New-Object System.Win
 function Item($naam) { El $A::RootElement $A::NameProperty $naam }
 function St { (Id (Main) 'StateText').Current.Name }
 $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6; Click (Id (Main) 'FavoriteButton'); sleep 1; Say "ster: $(Status)"
-Say '== menu en balk'; Click (Id (Main) 'FavoritesButton'); sleep 1; Say (Menu); Shot 'fv-menu'; MuisOp (Item 'Favorietenbalk tonen'); sleep 2; Say "balk: $(Balk)"; Shot 'fv-balk'
+Say '== menu en balk'; Click (Id (Main) 'FavoritesButton'); sleep 1; Say (Menu); Shot 'fv-menu'; MuisOp (Item 'Show favorites bar'); sleep 2; Say "balk: $(Balk)"; Shot 'fv-balk'
 Say '== beheren'; (Main).SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('^+o'); sleep 3; Say (Tabs); Toon 'List'; Rij 'List' 'Debian_wiki*'; Zet 'TitleBox' 'Debian wiki'; $c = Id (Main) 'FolderBox'; $c.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Werk / Linux'); Click (Id (Main) 'SaveButton'); sleep 1; Say (St); Toon 'List'; Say "balk: $(Balk)"; Shot 'fv-beheer'
 Rij 'List' 'Router*'; Click (Id (Main) 'UpButton'); sleep 1; Say "$(St)"; Say "balk: $(Balk)"; Click (Id (Main) 'RemoveButton'); sleep 1; Say (St); Say "balk: $(Balk)"; Click (Id (Main) 'UndoButton'); sleep 1; Say (St); Say "balk: $(Balk)"
 Click (Id (Main) 'NewButton'); sleep 1; Zet 'TitleBox' ''; Zet 'UrlBox' 'geen adres'; Click (Id (Main) 'SaveButton'); sleep 1; Say "fout adres: $(St)"; Zet 'UrlBox' 'www.voorbeeld.be'; Click (Id (Main) 'SaveButton'); sleep 1; Say (St); Click (Id (Main) 'SortButton'); sleep 1; Say "$(St) balk: $(Balk)"

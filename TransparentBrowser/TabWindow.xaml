@@ -5,12 +5,12 @@
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="10,6">
             <DockPanel>
-                <Button x:Name="DockButton" DockPanel.Dock="Right" Content="Terug als tabblad" Height="34" Margin="8,0,0,0" Click="Dock_Click" ToolTip="Zet dit venster terug bij de andere tabbladen. Je kunt het ook aan de titelbalk op de tabbladen slepen."/>
+                <Button x:Name="DockButton" DockPanel.Dock="Right" Content="Back as tab" Height="34" Margin="8,0,0,0" Click="Dock_Click" ToolTip="Puts this window back with the other tabs. You can also drag it by its title bar onto the tabs."/>
                 <DockPanel x:Name="Navigation">
-                    <Button x:Name="BackButton" Content="&#xE72B;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,4,0" Click="Back_Click" ToolTip="Vorige" AutomationProperties.Name="Vorige"/>
-                    <Button x:Name="ForwardButton" Content="&#xE72A;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,4,0" Click="Forward_Click" ToolTip="Volgende" AutomationProperties.Name="Volgende"/>
-                    <Button Content="&#xE72C;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,8,0" Click="Reload_Click" ToolTip="Vernieuwen" AutomationProperties.Name="Vernieuwen"/>
-                    <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" KeyDown="Address_KeyDown" AutomationProperties.Name="Adres"/>
+                    <Button x:Name="BackButton" Content="&#xE72B;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,4,0" Click="Back_Click" ToolTip="Back" AutomationProperties.Name="Back"/>
+                    <Button x:Name="ForwardButton" Content="&#xE72A;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,4,0" Click="Forward_Click" ToolTip="Forward" AutomationProperties.Name="Forward"/>
+                    <Button Content="&#xE72C;" FontFamily="{StaticResource IconFont}" Width="38" Height="34" Padding="0" Margin="0,0,8,0" Click="Reload_Click" ToolTip="Refresh" AutomationProperties.Name="Refresh"/>
+                    <TextBox x:Name="AddressBox" Height="34" VerticalContentAlignment="Center" KeyDown="Address_KeyDown" AutomationProperties.Name="Address"/>
                 </DockPanel>
             </DockPanel>
         </Border>

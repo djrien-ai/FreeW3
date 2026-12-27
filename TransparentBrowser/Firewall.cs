@@ -16,8 +16,8 @@ public enum FirewallParts
 /// <summary>Een eigen regel: op deze site (* is overal) mag dit doel (* is alles) wel of niet, eventueel alleen voor één soort of poort.</summary>
 public sealed record FirewallRule(string Site, string Target, bool Allow, FirewallParts Kinds = FirewallParts.None, int Port = 0)
 {
-    public string What => (Target == "*" ? "alles" : Target) + (Port > 0 ? $", poort {Port}" : "") + (Kinds == FirewallParts.None ? "" : $", alleen {Firewall.PartsText(Kinds)}");
-    public override string ToString() => $"{(Allow ? "Toestaan" : "Weigeren")}: {What}{(Site == "*" ? " op alle sites" : $" op {Site}")}";
+    public string What => (Target == "*" ? "everything" : Target) + (Port > 0 ? $", port {Port}" : "") + (Kinds == FirewallParts.None ? "" : $", only {Firewall.PartsText(Kinds)}");
+    public override string ToString() => $"{(Allow ? "Allow" : "Deny")}: {What}{(Site == "*" ? " on all sites" : $" on {Site}")}";
 
     public bool Fits(string site, string target, FirewallParts kind, int port) => (Site == "*" || Site == site) && (Target == "*" || Target == target) && (Kinds == FirewallParts.None || Kinds.HasFlag(kind)) && (Port == 0 || Port == port);
 
@@ -110,17 +110,17 @@ public static class Firewall
     /// <summary>De onderdelen met hun uitleg, in de volgorde van het tabblad.</summary>
     public static readonly (FirewallParts Part, string Name, string Text)[] Parts =
     [
-        (FirewallParts.Home, "Thuisnetwerk en eigen pc", "Websites kunnen niet bij je router, NAS, printer of programma's op je pc. Laat dit best aan."),
-        (FirewallParts.Insecure, "Zonder HTTPS", "Pagina's en onderdelen die onversleuteld over het net gaan."),
-        (FirewallParts.List, "Sites buiten mijn lijst", "Alleen sites op je lijst gaan open."),
-        (FirewallParts.Scripts, "Scripts", "Code van andere sites. Veel sites hebben er een paar nodig, bijvoorbeeld om te betalen of aan te melden."),
-        (FirewallParts.Frames, "Ingebedde kaders", "Een andere site in een stukje van de pagina, zoals video's, kaarten en reacties."),
-        (FirewallParts.Data, "Gegevens", "Wat een pagina op de achtergrond met andere sites uitwisselt."),
-        (FirewallParts.Images, "Beelden", "Ook de onzichtbare beeldjes waarmee trackers je volgen."),
-        (FirewallParts.Styles, "Opmaak", "Zonder opmaak van andere sites zien sommige pagina's er kaal uit."),
-        (FirewallParts.Fonts, "Lettertypes", "Zonder deze verdwijnen soms ook pictogrammen."),
-        (FirewallParts.Media, "Video en geluid", "Fragmenten die van een andere site komen."),
-        (FirewallParts.Other, "Overige", "Pings, meldingen en alles wat niet in een ander vak past.")
+        (FirewallParts.Home, "Home network and own PC", "Websites cannot reach your router, NAS, printer or programs on your PC. Best left on."),
+        (FirewallParts.Insecure, "Without HTTPS", "Pages and parts that travel the internet unencrypted."),
+        (FirewallParts.List, "Sites not on my list", "Only sites on your list open."),
+        (FirewallParts.Scripts, "Scripts", "Code from other sites. Many sites need some of it, for example for payments or signing in."),
+        (FirewallParts.Frames, "Embedded frames", "Another site inside part of the page, such as videos, maps and comments."),
+        (FirewallParts.Data, "Data", "What a page exchanges with other sites in the background."),
+        (FirewallParts.Images, "Images", "Including the invisible images trackers use to follow you."),
+        (FirewallParts.Styles, "Styles", "Without styles from other sites, some pages look bare."),
+        (FirewallParts.Fonts, "Fonts", "Without these, icons sometimes disappear too."),
+        (FirewallParts.Media, "Video and sound", "Clips that come from another site."),
+        (FirewallParts.Other, "Other", "Pings, reports and everything that fits nowhere else.")
     ];
 
     public static string PartsText(FirewallParts parts) => string.Join(", ", Parts.Where(p => parts.HasFlag(p.Part)).Select(p => p.Name.ToLowerInvariant()));
@@ -149,25 +149,25 @@ public static class Firewall
 
     public static string Explain(FirewallReason reason) => reason switch
     {
-        FirewallReason.Rule => "jouw regel",
-        FirewallReason.HomeNetwork => "een website wil bij een toestel in je thuisnetwerk of op je pc",
-        FirewallReason.Insecure => "niet versleuteld (http)",
-        FirewallReason.ThirdParty => "code of gegevens van een andere site",
-        FirewallReason.NotListed => "staat niet op je lijst",
+        FirewallReason.Rule => "your rule",
+        FirewallReason.HomeNetwork => "a website wants to reach a device on your home network or your PC",
+        FirewallReason.Insecure => "not encrypted (http)",
+        FirewallReason.ThirdParty => "code or data from another site",
+        FirewallReason.NotListed => "not on your list",
         _ => ""
     };
 
     public static string Describe(FirewallMode mode) => mode switch
     {
-        FirewallMode.Strict => "Streng: websites kunnen niet bij je thuisnetwerk, scripts en gegevens van andere sites worden geweigerd, en http-pagina's ook. Werkt een site niet, sta dan toe wat ze nodig heeft.",
-        FirewallMode.Locked => "Slot: alleen sites op je lijst openen. Al de rest wordt geweigerd, ook wat die sites van elders laden.",
-        _ => "Normaal: websites werken zoals altijd, maar kunnen niet bij toestellen in je thuisnetwerk of programma's op je pc."
+        FirewallMode.Strict => "Strict: websites cannot reach your home network, scripts and data from other sites are denied, and so are http pages. If a site does not work, allow what it needs.",
+        FirewallMode.Locked => "Lockdown: only sites on your list open. Everything else is denied, including what those sites load from elsewhere.",
+        _ => "Normal: websites work as always, but cannot reach devices on your home network or programs on your PC."
     };
 
-    public static string Name(BrowserSettings settings) => settings.FirewallCustom is null ? Name(settings.Firewall) : "Eigen";
+    public static string Name(BrowserSettings settings) => settings.FirewallCustom is null ? Name(settings.Firewall) : "Custom";
     public static string Describe(BrowserSettings settings) => settings.FirewallCustom is not { } parts ? Describe(settings.Firewall)
-        : parts == FirewallParts.None ? "Eigen: er wordt niets geweigerd, behalve door je eigen regels." : $"Eigen: geweigerd worden {PartsText(parts)}{((parts & FirewallParts.Kinds) == 0 ? "" : " van andere sites")}, en wat je eigen regels zeggen.";
-    public static string Name(FirewallMode mode) => mode switch { FirewallMode.Strict => "Streng", FirewallMode.Locked => "Slot", _ => "Normaal" };
+        : parts == FirewallParts.None ? "Custom: nothing is denied, except by your own rules." : $"Custom: denied are {PartsText(parts)}{((parts & FirewallParts.Kinds) == 0 ? "" : " from other sites")}, and whatever your own rules say.";
+    public static string Name(FirewallMode mode) => mode switch { FirewallMode.Strict => "Strict", FirewallMode.Locked => "Lockdown", _ => "Normal" };
 
     /// <summary>De pagina die je ziet in plaats van een geweigerde site. Alleen met de code erin mag ze iets aan de browser vragen.</summary>
     public static string BlockPage(string url, FirewallReason reason, string code)
@@ -178,14 +178,14 @@ public static class Firewall
         bool insecure = reason == FirewallReason.Insecure;
         var secure = new UriBuilder(uri) { Scheme = "https", Port = uri.IsDefaultPort ? -1 : uri.Port }.Uri.AbsoluteUri;
         return $$"""
-            <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Geweigerd: {{host}}</title><style>
+            <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Denied: {{host}}</title><style>
             body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1317;color:#d7dde2;font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
             main{max-width:560px;padding:32px 24px}h1{margin:0 0 12px;color:#fff;font-size:28px;line-height:1.25;overflow-wrap:anywhere}p{margin:0 0 16px}
             .b{display:inline-block;margin:6px 10px 6px 0;padding:10px 18px;border:0;border-radius:7px;font:inherit;text-decoration:none;cursor:pointer;background:#2b3640;color:#fff}.p{background:#00e5ff;color:#001a1f}
             :focus-visible{outline:2px solid #fff;outline-offset:3px}</style></head><body><main>
-            <h1>{{(insecure ? $"{host} is niet versleuteld" : $"{host} staat niet op je lijst")}}</h1>
-            <p>{{(insecure ? "De firewall staat op Streng of Slot en weigert pagina's zonder HTTPS. Anderen op je netwerk zouden kunnen meelezen." : "De firewall staat op Slot. Alleen sites die je zelf toevoegt, gaan open.")}}</p>
-            {{(insecure ? $"<a class=\"b p\" href=\"{Safe(secure)}\">Open met HTTPS</a><button class=\"b\" id=\"ok\">Toch openen zonder HTTPS</button>" : "<button class=\"b p\" id=\"ok\">Voeg toe aan mijn lijst</button>")}}
+            <h1>{{(insecure ? $"{host} is not encrypted" : $"{host} is not on your list")}}</h1>
+            <p>{{(insecure ? "The firewall is set to Strict or Lockdown and denies pages without HTTPS. Others on your network could read along." : "The firewall is set to Lockdown. Only sites you add yourself open.")}}</p>
+            {{(insecure ? $"<a class=\"b p\" href=\"{Safe(secure)}\">Open with HTTPS</a><button class=\"b\" id=\"ok\">Open without HTTPS anyway</button>" : "<button class=\"b p\" id=\"ok\">Add to my list</button>")}}
             </main><script nonce="{{code}}">document.getElementById('ok').onclick=()=>chrome.webview.postMessage({firewall:'{{code}}'});</script></body></html>
             """;
     }

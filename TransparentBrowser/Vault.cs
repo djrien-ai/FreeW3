@@ -55,7 +55,7 @@ public sealed class Vault
     private Vault(string file) => _file = file;
 
     public static bool Exists(string file) => File.Exists(file);
-    public static VaultHeader ReadHeader(string file) => JsonSerializer.Deserialize<VaultHeader>(File.ReadAllBytes(file)) ?? throw new InvalidDataException("De kop van de kluis is leeg.");
+    public static VaultHeader ReadHeader(string file) => JsonSerializer.Deserialize<VaultHeader>(File.ReadAllBytes(file)) ?? throw new InvalidDataException("The vault header is empty.");
 
     public VaultHeader Header { get; private set; } = new();
     public VaultSlot Slot => Header.Slots.First(s => s.Kind == "gewoon");
@@ -109,7 +109,7 @@ public sealed class Vault
         var master = RandomNumberGenerator.GetBytes(32);
         (slot.Kind, slot.Salt, slot.N) = ("gewoon", RandomNumberGenerator.GetBytes(32), cost);
         var recovery = new VaultSlot { Kind = "herstel", Salt = RandomNumberGenerator.GetBytes(32), N = cost };
-        slot.Wrapped = Encrypt(KeyOf(slot, input) ?? throw new ArgumentException("Er ontbreekt een sleutel."), master, "hoofdsleutel"u8);
+        slot.Wrapped = Encrypt(KeyOf(slot, input) ?? throw new ArgumentException("A key is missing."), master, "hoofdsleutel"u8);
         recovery.Wrapped = Encrypt(KeyOf(recovery, new(CleanCode(code), null, null))!, master, "hoofdsleutel"u8);
         var older = _ring.Values.SelectMany(k => k).ToArray();
         var header = new VaultHeader { Slots = [slot, recovery], Older = older.Length == 0 ? [] : Encrypt(master, older, "oudere"u8) };
@@ -158,9 +158,9 @@ public sealed class Vault
 
     public byte[] Unprotect(byte[] data)
     {
-        if (!IsSealed(data)) throw new CryptographicException("Dit is geen versleuteld bestand van FreeW3.");
+        if (!IsSealed(data)) throw new CryptographicException("This is not an encrypted FreeW3 file.");
         return _ring.TryGetValue(Convert.ToHexString(data, 4, IdSize), out var key) && Decrypt(key, data.AsSpan(4 + IdSize), "bestand"u8) is { } plain
-            ? plain : throw new CryptographicException("Dit bestand hoort bij een andere sleutel of is beschadigd.");
+            ? plain : throw new CryptographicException("This file belongs to another key or is damaged.");
     }
 
     public bool IsCurrent(byte[] data) => IsSealed(data) && Convert.ToHexString(data, 4, IdSize) == _current;
@@ -298,11 +298,11 @@ public static class SealedFile
             _aes = new AesGcm(key, Tag);
             _parts = Math.Max(1, (_file.Length - head + Part + Tag - 1) / (Part + Tag));
             _length = _file.Length - head - _parts * Tag;
-            if (_length < 0) throw new InvalidDataException("Het bestand is onvolledig.");
+            if (_length < 0) throw new InvalidDataException("The file is incomplete.");
         }
 
         public override long Length => _length;
-        public override long Position { get => _position; set => _position = value >= 0 ? value : throw new IOException("Ongeldige plaats."); }
+        public override long Position { get => _position; set => _position = value >= 0 ? value : throw new IOException("Invalid location."); }
         public override bool CanRead => true;
         public override bool CanSeek => true;
         public override bool CanWrite => false;
@@ -327,7 +327,7 @@ public static class SealedFile
             _file.ReadExactly(data);
             _index = -1;
             try { _aes.Decrypt(Nonce(index, index == _parts - 1), data.AsSpan(0, size), data.AsSpan(size), _part.AsSpan(0, size)); }
-            catch (AuthenticationTagMismatchException) { throw new InvalidDataException("Het bestand is beschadigd of onvolledig."); }
+            catch (AuthenticationTagMismatchException) { throw new InvalidDataException("The file is damaged or incomplete."); }
             _index = index;
         }
 
@@ -358,11 +358,11 @@ public static class Strength
         for (int i = 2; i < lower.Length; i++) if (lower[i] - lower[i - 1] == lower[i - 1] - lower[i - 2] && Math.Abs(lower[i] - lower[i - 1]) <= 1) effective--; // aaa, abc, 321
         int pool = (text.Any(char.IsAsciiLetterLower) ? 26 : 0) + (text.Any(char.IsAsciiLetterUpper) ? 26 : 0) + (text.Any(char.IsAsciiDigit) ? 10 : 0) + (text.Any(c => !char.IsAsciiLetterOrDigit(c)) ? 30 : 0);
         double bits = pool == 0 ? 0 : Math.Max(0, Math.Min(effective, distinct * 1.6)) * Math.Log2(pool);
-        return bits switch { < 40 => (0, "zwak"), < 60 => (1, "matig"), < 80 => (2, "sterk"), _ => (3, "heel sterk") };
+        return bits switch { < 40 => (0, "weak"), < 60 => (1, "fair"), < 80 => (2, "strong"), _ => (3, "very strong") };
     }
 
     public const int MinimumPassword = 10;
     public static string? Problem(LockKind kind, string text) =>
-        kind.HasFlag(LockKind.Pin) ? text.Length is < 4 or > 12 || !text.All(char.IsAsciiDigit) ? "Een pin heeft 4 tot 12 cijfers." : null
-        : kind.HasFlag(LockKind.Password) ? text.Length < MinimumPassword ? $"Gebruik minstens {MinimumPassword} tekens." : Of(text).Level == 0 ? "Dit wachtwoord is te makkelijk te raden. Neem bijvoorbeeld vier willekeurige woorden." : null : null;
+        kind.HasFlag(LockKind.Pin) ? text.Length is < 4 or > 12 || !text.All(char.IsAsciiDigit) ? "A PIN has 4 to 12 digits." : null
+        : kind.HasFlag(LockKind.Password) ? text.Length < MinimumPassword ? $"Use at least {MinimumPassword} characters." : Of(text).Level == 0 ? "This password is too easy to guess. Use four random words, for example." : null : null;
 }

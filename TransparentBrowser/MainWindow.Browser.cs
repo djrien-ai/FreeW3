@@ -60,7 +60,7 @@ public partial class MainWindow
         {
             _engineRestartNeeded = true;
             ShowButtons();
-            StatusText.Text = "Er staat een nieuwe motorversie klaar. Klik op 'Update' om over te schakelen.";
+            StatusText.Text = "A new engine version is ready. Click 'Update' to switch.";
         });
         await ShowTabAsync(_tab ?? _tabs[Math.Min(_resume, _tabs.Count - 1)]);
         foreach (var window in _floats.ToList()) await LoadFloatAsync(window);
@@ -69,7 +69,7 @@ public partial class MainWindow
         _engineRestartNeeded = false;
         ShowButtons();
         await OpenWaitingAsync();
-        StatusText.Text = "Gereed.";
+        StatusText.Text = "Ready.";
     }
 
     private CoreWebView2ControllerOptions CreateControllerOptions()
@@ -91,7 +91,7 @@ public partial class MainWindow
             AreBrowserExtensionsEnabled = true
         };
         try { CookieRule.Apply(folder, _settings.BlockThirdPartyCookies, _settings.ThirdPartySites, "Default", WipedProfile); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIJSTFOUT Regel voor cookies niet ingesteld: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIST ERROR Cookie rule not set: {ex.Message}"); }
         if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
         try
         {
@@ -99,9 +99,9 @@ public partial class MainWindow
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            if (MessageBox.Show(this, "De Microsoft Edge WebView2 Runtime ontbreekt. Nu downloaden bij Microsoft en installeren?",
-                    "Motor ontbreekt", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) throw;
-            StatusText.Text = "WebView2 Runtime installeren…";
+            if (MessageBox.Show(this, "The Microsoft Edge WebView2 Runtime is missing. Download it from Microsoft and install it now?",
+                    "Engine missing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) throw;
+            StatusText.Text = "Installing WebView2 Runtime…";
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(5);
             await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"));
@@ -139,7 +139,7 @@ public partial class MainWindow
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
-        StatusText.Text = "Sporen wissen…";
+        StatusText.Text = "Erasing traces…";
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
         await WipeAsync();
         SaveHistory();
@@ -154,7 +154,7 @@ public partial class MainWindow
         foreach (var tab in AllTabs) if (tab.Inner is null) tab.Shut();
         // Ook de terminal draait op de motor en zou hem anders openhouden.
         bool terminals = false;
-        foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.Connected) { page.Stop("De browsermotor is herstart. Verbind opnieuw."); terminals = true; }
+        foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.Connected) { page.Stop("The browser engine restarted. Connect again."); terminals = true; }
         _consent?.Close();
         if (views.Count > 0) await WipeAsync();
         SuspendTabs();
@@ -170,7 +170,7 @@ public partial class MainWindow
             view.Dispose();
         }
         if (await Task.WhenAny(exited.Task, Task.Delay(TimeSpan.FromSeconds(15))) != exited.Task)
-            throw new TimeoutException("De vorige browsermotor sluit niet af. Sluit de browser en start hem opnieuw.");
+            throw new TimeoutException("The previous browser engine does not close. Close the browser and start it again.");
     }
 
     private async Task ConfigureAsync(BrowserTab tab, CoreWebView2 core)
@@ -211,15 +211,15 @@ public partial class MainWindow
             if (!args.IsSuccess && args.WebErrorStatus is not CoreWebView2WebErrorStatus.OperationCanceled && tab.FirewallCode.Length == 0 && Uri.TryCreate(core.Source, UriKind.Absolute, out var failed) && tab.LoggedFailure != tab.MainNavigation)
             {
                 tab.LoggedFailure = tab.MainNavigation; // De foutpagina probeert het zelf nog eens; één regel volstaat.
-                Log.FileOnly($"Pagina niet geladen: {(failed.IsFile ? "een bestand" : failed.Host)} ({args.WebErrorStatus})");
+                Log.FileOnly($"Page not loaded: {(failed.IsFile ? "a file" : failed.Host)} ({args.WebErrorStatus})");
             }
             if (args.IsSuccess) tab.LoggedFailure = "";
             if (tab == _tab) ShowBasics();
             if (tab == _tab) ShowDocBar();
-            if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Gereed." : tab.FirewallCode.Length > 0 ? $"De firewall weigert {core.Source}"
-                : args.IsSuccess ? $"Geladen: {core.Source}" : $"Navigatiefout: {args.WebErrorStatus}";
+            if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"
+                : args.IsSuccess ? $"Loaded: {core.Source}" : $"Navigation error: {args.WebErrorStatus}";
         };
-        core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Een onderdeel van de browsermotor is gestopt: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
+        core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
         core.DownloadStarting += (_, args) => FollowDownload(args);
         core.HistoryChanged += (_, _) => { if (tab == _tab) ShowNavigation(); tab.Float?.Refresh(); };
@@ -322,14 +322,14 @@ public partial class MainWindow
     private async Task UpdateFilterListsAsync(bool force)
     {
         if (!force && !_lists.NeedsUpdate(_settings.FilterLists)) return;
-        StatusText.Text = "Filterlijsten bijwerken…";
+        StatusText.Text = "Updating filter lists…";
         foreach (var url in _settings.FilterLists) AddTraffic($"BROWSER  GET     {url}");
         using var http = VpnRoute.CreateHttpClient(_route);
         var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force);
         _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
-        foreach (var error in errors) AddTraffic($"LIJSTFOUT {error}");
-        StatusText.Text = $"Adblocker: {_filters.NetworkCount:N0} blokkeer- en {_filters.CosmeticCount:N0} verbergregels"
-                          + (errors.Count > 0 ? $"; {errors.Count} lijst(en) niet opgehaald." : ".");
+        foreach (var error in errors) AddTraffic($"LIST ERROR {error}");
+        StatusText.Text = $"Ad blocker: {_filters.NetworkCount:N0} blocking and {_filters.CosmeticCount:N0} hiding rules"
+                          + (errors.Count > 0 ? $"; {errors.Count} list(s) not fetched." : ".");
     }
 
     private void AdBlockButton_Click(object sender, RoutedEventArgs e)
@@ -359,7 +359,7 @@ public partial class MainWindow
     private void OwnFilters_Click(object sender, RoutedEventArgs e)
     {
         Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { _lists.OwnFilters } });
-        StatusText.Text = "Eigen filters gelden na 'Filterlijsten nu bijwerken' of een herstart.";
+        StatusText.Text = "Your own filters take effect after 'Update filter lists now' or a restart.";
     }
 
     // ---- VPN, alleen voor deze browser ----
@@ -371,7 +371,7 @@ public partial class MainWindow
         if (!enabled) return true;
         try
         {
-            StatusText.Text = "VPN verbinden…";
+            StatusText.Text = "Connecting VPN…";
             if (_settings.VpnMode == VpnMode.Proxy)
                 _route = VpnRoute.Parse(_settings.ProxyAddress);
             else
@@ -380,20 +380,20 @@ public partial class MainWindow
                     _settings.WireGuardConfig, Path.Combine(DataFolder, "vpn"));
                 _tunnel.Stopped += () => Dispatcher.InvokeAsync(() =>
                 {
-                    Log.Error(Log.VpnLost, "De VPN is weggevallen. Er wordt niets meer geladen.");
-                    StatusText.Text = "De VPN is weggevallen. Pagina's laden niet meer tot je de VPN opnieuw start of uitzet.";
+                    Log.Error(Log.VpnLost, "The VPN connection was lost. Nothing is loaded anymore.");
+                    StatusText.Text = "The VPN connection was lost. Pages will not load until you restart the VPN or turn it off.";
                 });
                 _route = _tunnel.Route;
             }
-            Log.Info(Log.VpnOn, $"VPN verbonden ({(_settings.VpnMode == VpnMode.Proxy ? "proxy" : "WireGuard")}).");
+            Log.Info(Log.VpnOn, $"VPN connected ({(_settings.VpnMode == VpnMode.Proxy ? "proxy" : "WireGuard")}).");
             return true;
         }
         catch (Exception ex)
         {
             CloseRoute();
-            Log.Error(Log.Problem, $"VPN kon niet starten: {ex.Message}");
-            StatusText.Text = "VPN niet verbonden; er wordt niets geladen. Pas de VPN-instellingen aan of zet de VPN uit.";
-            MessageBox.Show(this, ex.Message, "VPN kon niet starten", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Log.Error(Log.Problem, $"The VPN could not start: {ex.Message}");
+            StatusText.Text = "VPN not connected; nothing is loaded. Change the VPN settings or turn the VPN off.";
+            MessageBox.Show(this, ex.Message, "The VPN could not start", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
     }
@@ -409,9 +409,9 @@ public partial class MainWindow
     {
         bool proxy = _settings.VpnMode == VpnMode.Proxy;
         var target = proxy ? _settings.ProxyAddress : Path.GetFileName(_settings.WireGuardConfig);
-        VpnText.Text = (_settings.VpnEnabled ? _route is null ? "De VPN staat aan, maar is niet verbonden. Er wordt niets geladen." : "De VPN staat aan, alleen voor deze browser." : "De VPN staat uit.")
-            + (target.Length > 0 ? $"\n{(proxy ? "Proxy" : "WireGuard")}: {target}" : "\nEr is nog geen VPN ingesteld.");
-        VpnToggleButton.Content = _settings.VpnEnabled ? "Uitzetten" : "Aanzetten";
+        VpnText.Text = (_settings.VpnEnabled ? _route is null ? "The VPN is on but not connected. Nothing is loaded." : "The VPN is on, for this browser only." : "The VPN is off.")
+            + (target.Length > 0 ? $"\n{(proxy ? "Proxy" : "WireGuard")}: {target}" : "\nNo VPN has been set up yet.");
+        VpnToggleButton.Content = _settings.VpnEnabled ? "Turn off" : "Turn on";
         VpnToggleButton.SetResourceReference(StyleProperty, _settings.VpnEnabled ? "DefaultButtonStyle" : "AccentButtonStyle");
         VpnPopup.IsOpen = true;
     }
@@ -490,8 +490,8 @@ public partial class MainWindow
     private async void ClearData_Click(object sender, RoutedEventArgs e)
     {
         if (AnyCore is not { } core) return;
-        if (MessageBox.Show(this, "Alle cookies, cache en geschiedenis van deze browser wissen, ook die van de tools en de Pro-sessies? Je wordt overal afgemeld, ook bij beschermde sites.",
-                "Sporen wissen", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Erase all cookies, cache and history of this browser, including those of the tools and Pro sessions? You will be signed out everywhere, including protected sites.",
+                "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
         {
             await core.Profile.ClearBrowsingDataAsync();
@@ -502,7 +502,7 @@ public partial class MainWindow
             _traffic.Clear();
             _firewallHits.Clear();
             RefreshFirewall();
-            StatusText.Text = "Cookies, cache en geschiedenis zijn gewist.";
+            StatusText.Text = "Cookies, cache and history have been erased.";
         });
     }
 
@@ -543,22 +543,22 @@ public partial class MainWindow
             _settings.Save();
             if (installed is not null && installed < latest)
             {
-                StatusText.Text = $"Motor bijwerken van {installed} naar {latest}…";
-                AddTraffic("BROWSER  GET     installer van go.microsoft.com");
+                StatusText.Text = $"Updating engine from {installed} to {latest}…";
+                AddTraffic("BROWSER  GET     installer from go.microsoft.com");
                 await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"));
                 var before = installed;
                 installed = InstalledEngine();
-                Log.Info(Log.EngineUpdated, $"Browsermotor bijgewerkt van {before} naar {installed}.");
+                Log.Info(Log.EngineUpdated, $"Browser engine updated from {before} to {installed}.");
             }
             _engineRestartNeeded |= installed > EngineUpdater.ParseVersion(_environment?.BrowserVersionString);
-            StatusText.Text = _engineRestartNeeded ? $"Motor {installed} staat klaar. Klik op 'Update' om over te schakelen."
-                : installed >= latest ? $"De motor is up-to-date ({installed})."
-                : $"Motor {installed} blijft voorlopig staan; Windows installeert {latest} later automatisch.";
+            StatusText.Text = _engineRestartNeeded ? $"Engine {installed} is ready. Click 'Update' to switch."
+                : installed >= latest ? $"The engine is up to date ({installed})."
+                : $"Engine {installed} stays for now; Windows installs {latest} automatically later.";
         }
         catch (Exception ex)
         {
-            Log.Warn(Log.Problem, $"Motor bijwerken lukte niet: {ex.Message}");
-            StatusText.Text = $"Motor bijwerken lukte niet: {ex.Message}";
+            Log.Warn(Log.Problem, $"Could not update the engine: {ex.Message}");
+            StatusText.Text = $"Could not update the engine: {ex.Message}";
         }
         finally
         {
@@ -594,8 +594,8 @@ public partial class MainWindow
         try { await action(); }
         catch (Exception ex)
         {
-            StatusText.Text = $"Mislukt: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Dat lukte niet", MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusText.Text = $"Failed: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "That did not work", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -608,18 +608,18 @@ public partial class MainWindow
     private void ShowButtons()
     {
         SetToggle(AdBlockButton, "Adblock", _settings.AdBlockEnabled, _tab?.Blocked > 0 ? $" ({_tab.Blocked})" : "");
-        SetToggle(VpnButton, "VPN", _settings.VpnEnabled, _settings.VpnEnabled && _route is null ? " (niet verbonden)" : "");
+        SetToggle(VpnButton, "VPN", _settings.VpnEnabled, _settings.VpnEnabled && _route is null ? " (not connected)" : "");
         SetToggle(PrivacyButton, "Privacy", _settings.PrivacyEnabled);
         ShowMode();
         ShowFirewall();
-        SetToggle(StepButton, "Stap voor stap", _stepping);
+        SetToggle(StepButton, "Step by step", _stepping);
         StepButton.Visibility = NetworkButton.Visibility = ToolsButton.Visibility = CookieButton.Visibility = FirewallArea.Visibility = _strictMode ? Visibility.Visible : Visibility.Collapsed;
         SetCaption(CookieButton, "Cookies");
-        SetCaption(LockButton, "Op slot");
-        SetCaption(NetworkButton, "Netwerk");
+        SetCaption(LockButton, "Lock");
+        SetCaption(NetworkButton, "Network");
         SetCaption(ToolsButton, "Tools");
         SetCaption(SiteResetButton, "Reset");
-        SetCaption(EngineButton, _engineRestartNeeded ? "Update: herstart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
+        SetCaption(EngineButton, _engineRestartNeeded ? "Update: restart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
         EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");
         if (_settings.VpnEnabled && _route is null) VpnButton.SetResourceReference(BackgroundProperty, "SystemFillColorCriticalBrush");
         else VpnButton.ClearValue(BackgroundProperty);
@@ -627,7 +627,7 @@ public partial class MainWindow
 
     private static void SetToggle(Button button, string name, bool on, string extra = "")
     {
-        SetCaption(button, $"{name}: {(on ? "AAN" : "UIT")}{extra}");
+        SetCaption(button, $"{name}: {(on ? "ON" : "OFF")}{extra}");
         // Aan krijgt de accentkleur die in Windows gekozen is.
         button.SetResourceReference(StyleProperty, on ? "AccentButtonStyle" : "DefaultButtonStyle");
     }

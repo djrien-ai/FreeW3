@@ -24,8 +24,8 @@ public partial class TorrentPage : UserControl
 {
     private static readonly (string Text, TorrentGroup[] Groups)[] Views =
     [
-        ("Alles", []), ("Bezig", [TorrentGroup.Downloading]), ("Aan het delen", [TorrentGroup.Sharing]), ("Wacht", [TorrentGroup.Waiting]),
-        ("Gepauzeerd", [TorrentGroup.Paused]), ("Klaar", [TorrentGroup.Finished]), ("Met een fout", [TorrentGroup.Problem])
+        ("Everything", []), ("Busy", [TorrentGroup.Downloading]), ("Seeding", [TorrentGroup.Sharing]), ("Waiting", [TorrentGroup.Waiting]),
+        ("Paused", [TorrentGroup.Paused]), ("Done", [TorrentGroup.Finished]), ("With an error", [TorrentGroup.Problem])
     ];
 
     private readonly Torrents _torrents;
@@ -43,8 +43,8 @@ public partial class TorrentPage : UserControl
         SlowBox.IsChecked = settings.Torrent.Slow;
         GroupBox.ItemsSource = Views.Select(v => v.Text);
         GroupBox.SelectedIndex = 0;
-        DoneBox.ItemsSource = new[] { "Als alles binnen is: niets", "Als alles binnen is: slaapstand", "Als alles binnen is: pc uit" };
-        OwnSeed.ItemsSource = new[] { "Zoals bij Instellingen", "Stoppen", "Delen tot het doel", "Blijven delen" };
+        DoneBox.ItemsSource = new[] { "When everything is complete: nothing", "When everything is complete: sleep", "When everything is complete: PC off" };
+        OwnSeed.ItemsSource = new[] { "Same as Settings", "Stop", "Seed until the goal", "Keep seeding" };
         List.ItemsSource = _lines;
         ShowWhenDone();
         _loading = false;
@@ -100,7 +100,7 @@ public partial class TorrentPage : UserControl
         {
             switch (Details.SelectedIndex)
             {
-                case 0: { var about = id == "" ? "Kies een torrent om er meer over te zien." : await _torrents.AboutAsync(id); if (AboutText.Text != about && !AboutText.IsKeyboardFocused) AboutText.Text = about; break; }
+                case 0: { var about = id == "" ? "Choose a torrent to see more about it." : await _torrents.AboutAsync(id); if (AboutText.Text != about && !AboutText.IsKeyboardFocused) AboutText.Text = about; break; }
                 case 1: Put(FileList, _torrents.FilesOf(id), f => f.Index); break;
                 case 2: Put(PeerList, await _torrents.PeersOfAsync(id), p => p.Address); break;
                 case 3: Put(TrackerList, _torrents.TrackersOf(id), t => t.Address); TrackerAdd.IsEnabled = TrackerRemove.IsEnabled = id != "" && !_torrents.IsPrivate(id); break;
@@ -127,7 +127,7 @@ public partial class TorrentPage : UserControl
         PointCollection Line(Func<(long Down, long Up), long> pick) => new(speeds.Select((s, i) => new Point(width - (speeds.Count - 1 - i) * width / 299, height - 4 - pick(s) * (height - 8) / top)));
         (DownLine.Points, UpLine.Points) = (Line(s => s.Down), Line(s => s.Up));
         var now = speeds.LastOrDefault();
-        SpeedText.Text = $"Laatste 5 minuten. Volle lijn: binnen {FileKinds.SizeText(now.Down)}/s. Streepjes: gedeeld {FileKinds.SizeText(now.Up)}/s. Bovenaan: {FileKinds.SizeText(top)}/s.";
+        SpeedText.Text = $"Last 5 minutes. Solid line: down {FileKinds.SizeText(now.Down)}/s. Dashes: up {FileKinds.SizeText(now.Up)}/s. Top: {FileKinds.SizeText(top)}/s.";
     }
 
     private void ShowOptions()
@@ -163,7 +163,7 @@ public partial class TorrentPage : UserControl
     {
         var rows = Selected;
         var what = rows.Count == 1 ? rows[0].Name : $"{rows.Count} torrents";
-        if (rows.Count == 0 || MessageBox.Show(Window.GetWindow(this)!, $"{what} verwijderen, met wat er nog niet klaar is? Wat al bij Bestanden staat, blijft.", "Torrent verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (rows.Count == 0 || MessageBox.Show(Window.GetWindow(this)!, $"Remove {what}, including what is not complete yet? What is already in Files stays.", "Remove torrent", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await EachAsync(_torrents.RemoveAsync);
     }
 
@@ -173,16 +173,16 @@ public partial class TorrentPage : UserControl
         void Add(string text, Func<Task> action, bool enabled = true) { var item = new MenuItem { Header = text, IsEnabled = enabled }; item.Click += async (_, _) => await action(); menu.Items.Add(item); }
         bool one = Selected.Count == 1;
         var saved = _torrents.Saved.FirstOrDefault(t => t.Id == Current);
-        Add("Bestanden kiezen…", () => { ChooseFiles(Current); return Task.CompletedTask; }, one && _torrents.FilesOf(Current).Count > 0);
-        Add("Voorrang op de wachtrij", () => EachAsync(_torrents.ForceAsync));
-        Add("Helemaal bovenaan", () => EachAsync(id => _torrents.MoveAsync(id, int.MinValue)));
-        Add("Helemaal onderaan", () => EachAsync(id => _torrents.MoveAsync(id, int.MaxValue)));
+        Add("Choose files…", () => { ChooseFiles(Current); return Task.CompletedTask; }, one && _torrents.FilesOf(Current).Count > 0);
+        Add("Skip the queue", () => EachAsync(_torrents.ForceAsync));
+        Add("To the top", () => EachAsync(id => _torrents.MoveAsync(id, int.MinValue)));
+        Add("To the bottom", () => EachAsync(id => _torrents.MoveAsync(id, int.MaxValue)));
         menu.Items.Add(new Separator());
-        Add("Nu nieuwe bronnen zoeken", () => EachAsync(_torrents.AnnounceAsync));
-        Add("Opnieuw nakijken", () => EachAsync(_torrents.RecheckAsync));
+        Add("Look for new peers now", () => EachAsync(_torrents.AnnounceAsync));
+        Add("Check again", () => EachAsync(_torrents.RecheckAsync));
         menu.Items.Add(new Separator());
-        Add("Magneetlink kopiëren", () => { Clipboard.SetText(string.Join("\r\n", Selected.Select(r => _torrents.MagnetOf(r.Id)))); Say("De magneetlink staat op het klembord."); return Task.CompletedTask; });
-        Add("Torrent-bestand bewaren…", () => { TorrentWindows.Save(Window.GetWindow(this)!, saved!.Name, saved.File); return Task.CompletedTask; }, one && saved?.File.Length > 0);
+        Add("Copy magnet link", () => { Clipboard.SetText(string.Join("\r\n", Selected.Select(r => _torrents.MagnetOf(r.Id)))); Say("The magnet link is on the clipboard."); return Task.CompletedTask; });
+        Add("Save torrent file…", () => { TorrentWindows.Save(Window.GetWindow(this)!, saved!.Name, saved.File); return Task.CompletedTask; }, one && saved?.File.Length > 0);
         menu.IsOpen = true;
     }
 
@@ -203,25 +203,25 @@ public partial class TorrentPage : UserControl
     {
         int level = int.Parse((string)((Button)sender).Tag);
         var chosen = FileList.SelectedItems.OfType<TorrentFileRow>().ToList();
-        if (chosen.Count == 0) { Say("Kies eerst een of meer bestanden."); return; }
-        if (level == 0 && _torrents.FilesOf(Current).All(f => f.Priority == "niet" || chosen.Any(c => c.Index == f.Index))) { Say("Er moet minstens één bestand overblijven. Verwijder anders de torrent."); return; }
+        if (chosen.Count == 0) { Say("Choose one or more files first."); return; }
+        if (level == 0 && _torrents.FilesOf(Current).All(f => f.Priority == "no" || chosen.Any(c => c.Index == f.Index))) { Say("At least one file must remain. Otherwise remove the torrent."); return; }
         await _torrents.PrioritiseAsync(Current, chosen.ToDictionary(f => f.Index, _ => level));
         await RefreshAsync();
     }
 
     private async void Peer_Click(object sender, RoutedEventArgs e)
     {
-        if (!System.Net.IPEndPoint.TryParse(PeerBox.Text.Trim(), out var at) || at.Port == 0) { Say("Gebruik een IP-adres met poort, bijvoorbeeld 203.0.113.5:51413."); return; }
+        if (!System.Net.IPEndPoint.TryParse(PeerBox.Text.Trim(), out var at) || at.Port == 0) { Say("Use an IP address with a port, for example 203.0.113.5:51413."); return; }
         await _torrents.AddPeerAsync(Current, $"{(at.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? "ipv6" : "ipv4")}://{at}");
         PeerBox.Clear();
     }
 
-    private async void Announce_Click(object sender, RoutedEventArgs e) { Say("Trackers worden gevraagd…"); await _torrents.AnnounceAsync(Current); await RefreshAsync(); }
+    private async void Announce_Click(object sender, RoutedEventArgs e) { Say("Asking trackers…"); await _torrents.AnnounceAsync(Current); await RefreshAsync(); }
 
     private async void TrackerAdd_Click(object sender, RoutedEventArgs e)
     {
         var urls = TorrentOptions.Trackers(TrackerBox.Text);
-        if (urls.Count == 0) { Say("Gebruik een adres dat begint met http://, https:// of udp://."); return; }
+        if (urls.Count == 0) { Say("Use an address that starts with http://, https:// or udp://."); return; }
         await _torrents.ChangeTrackersAsync(Current, urls, []);
         TrackerBox.Clear();
         await RefreshAsync();
@@ -235,10 +235,10 @@ public partial class TorrentPage : UserControl
 
     private async void OwnSave_Click(object sender, RoutedEventArgs e)
     {
-        if (!int.TryParse(OwnDown.Text, out int down) || !int.TryParse(OwnUp.Text, out int up) || down is < 0 or > 2_000_000 || up is < 0 or > 2_000_000) { Say("Gebruik voor de snelheden een getal van 0 tot 2000000."); return; }
+        if (!int.TryParse(OwnDown.Text, out int down) || !int.TryParse(OwnUp.Text, out int up) || down is < 0 or > 2_000_000 || up is < 0 or > 2_000_000) { Say("Use a number from 0 to 2000000 for the speeds."); return; }
         int seed = OwnSeed.SelectedIndex;
         await _torrents.ChangeAsync(Current, s => (s.MaxDown, s.MaxUp, s.Label, s.Sequential, s.SeedAfter) = (down, up, OwnLabel.Text.Trim(), OwnOrder.IsChecked == true, seed <= 0 ? null : seed - 1));
-        Say("Bewaard.");
+        Say("Saved.");
         await RefreshAsync();
     }
 
@@ -252,7 +252,7 @@ public partial class TorrentPage : UserControl
 
     private async void Vpn_Click(object sender, RoutedEventArgs e)
     {
-        if (VpnBox.IsChecked != true && MessageBox.Show(Window.GetWindow(this)!, "Zonder VPN ziet iedereen in dezelfde torrent je echte IP-adres, en je provider ziet dat je torrents gebruikt. Toch toelaten?", "Zonder VPN", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (VpnBox.IsChecked != true && MessageBox.Show(Window.GetWindow(this)!, "Without a VPN everyone in the same torrent sees your real IP address, and your provider sees that you use torrents. Allow it anyway?", "Without VPN", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             VpnBox.IsChecked = true;
         _settings.TorrentOnlyVpn = VpnBox.IsChecked == true;
         _settings.Save();
@@ -276,9 +276,9 @@ public partial class TorrentPage : UserControl
     {
         if (await TorrentWindows.MakeAsync(Window.GetWindow(this)!) is not { } made) return;
         if (!TorrentWindows.Save(Window.GetWindow(this)!, Path.GetFileName(made.Path.TrimEnd('\\', '/')), made.Data) | !made.Share) return;
-        Say("Bestanden klaarzetten om te delen…");
+        Say("Preparing files for sharing…");
         var problem = await _torrents.ShareAsync(made.Data, made.Path);
         await RefreshAsync();
-        Say(problem ?? "Je torrent wordt gedeeld. FreeW3 deelt een versleutelde kopie; je eigen bestanden blijven waar ze staan.");
+        Say(problem ?? "Your torrent is being shared. FreeW3 shares an encrypted copy; your own files stay where they are.");
     }
 }

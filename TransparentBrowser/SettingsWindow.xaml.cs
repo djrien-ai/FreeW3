@@ -9,20 +9,20 @@ public partial class SettingsWindow : Window
 
     private static readonly (string Property, string Text)[] Switches =
     [
-        (nameof(EdgeOptions.Scripts), "JavaScript toestaan"),
-        (nameof(EdgeOptions.SmartScreen), "SmartScreen: waarschuwen voor gevaarlijke sites en downloads"),
-        (nameof(EdgeOptions.SavePasswords), "Wachtwoorden bewaren (werkt niet in de privémodus)"),
-        (nameof(EdgeOptions.Passkeys), "Wachtwoordsleutels van Windows aanbieden (Windows Hello, beveiligingssleutels)"),
-        (nameof(EdgeOptions.Autofill), "Adressen en formulieren automatisch invullen"),
-        (nameof(EdgeOptions.Dialogs), "Meldingsvensters van sites tonen (alert, confirm)"),
-        (nameof(EdgeOptions.ErrorPages), "Eigen foutpagina's van Edge tonen"),
-        (nameof(EdgeOptions.ContextMenus), "Rechtsklikmenu"),
-        (nameof(EdgeOptions.Shortcuts), "Sneltoetsen zoals Ctrl+F, Ctrl+P en F5"),
-        (nameof(EdgeOptions.DevTools), "Ontwikkelhulpmiddelen (F12)"),
-        (nameof(EdgeOptions.StatusBar), "Adres van een link tonen als je erop wijst"),
-        (nameof(EdgeOptions.ZoomControl), "Zoomen met Ctrl en het muiswiel"),
-        (nameof(EdgeOptions.PinchZoom), "Zoomen met twee vingers"),
-        (nameof(EdgeOptions.Swipe), "Vegen om vorige of volgende pagina te openen")
+        (nameof(EdgeOptions.Scripts), "Allow JavaScript"),
+        (nameof(EdgeOptions.SmartScreen), "SmartScreen: warn about dangerous sites and downloads"),
+        (nameof(EdgeOptions.SavePasswords), "Save passwords (does not work in private mode)"),
+        (nameof(EdgeOptions.Passkeys), "Offer Windows passkeys (Windows Hello, security keys)"),
+        (nameof(EdgeOptions.Autofill), "Fill in addresses and forms automatically"),
+        (nameof(EdgeOptions.Dialogs), "Show message boxes from sites (alert, confirm)"),
+        (nameof(EdgeOptions.ErrorPages), "Show Edge's own error pages"),
+        (nameof(EdgeOptions.ContextMenus), "Right-click menu"),
+        (nameof(EdgeOptions.Shortcuts), "Shortcut keys such as Ctrl+F, Ctrl+P and F5"),
+        (nameof(EdgeOptions.DevTools), "Developer tools (F12)"),
+        (nameof(EdgeOptions.StatusBar), "Show a link's address when you point at it"),
+        (nameof(EdgeOptions.ZoomControl), "Zoom with Ctrl and the mouse wheel"),
+        (nameof(EdgeOptions.PinchZoom), "Zoom with two fingers"),
+        (nameof(EdgeOptions.Swipe), "Swipe to open the previous or next page")
     ];
 
     private readonly BrowserSettings _settings;
@@ -47,21 +47,21 @@ public partial class SettingsWindow : Window
         SuggestBox.IsChecked = settings.SearchSuggestions;
         ThirdPartyBox.IsChecked = settings.BlockThirdPartyCookies;
         BasicsBox.IsChecked = settings.IctBasics;
-        BackupText.Text = "Alles in één versleuteld bestand, ook om naar een andere pc te verhuizen. " + (settings.LastBackup == default ? "Je maakte nog geen back-up. Gaat deze pc stuk, dan ben je je bestanden in FreeW3 kwijt." : $"Laatste back-up: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
+        BackupText.Text = "Everything in one encrypted file, also for moving to another PC. " + (settings.LastBackup == default ? "You have not made a backup yet. If this PC breaks, you lose your files in FreeW3." : $"Last backup: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
         ContainerBox.IsChecked = settings.Container;
         WindowsAppsBox.IsChecked = settings.WindowsApps;
         UsbLockBox.IsChecked = settings.LockOnUsbRemoval;
         IdleBox.Text = settings.LockAfterMinutes.ToString();
         bool locked = Secrets.Vault is not null;
-        LockText.Text = locked ? $"FreeW3 is beveiligd met {LockName(Secrets.Vault!.Slot.Lock)}. {DeviceKey.TextOf(Secrets.Vault.Slot.Device)} Wat FreeW3 bewaart, is versleuteld; cookies en aanmeldingen vanaf het moment dat je sluit."
-            : "Er staat geen slot op. Kies een wachtwoord, een USB-sleutel of een pin; dan wordt alles versleuteld. Vergeet je het en ben je ook de herstelcode kwijt, dan zijn je gegevens weg: er is geen achterdeur.";
-        LockSetButton.Content = locked ? "Ander slot kiezen" : "Slot instellen";
+        LockText.Text = locked ? $"FreeW3 is protected with {LockName(Secrets.Vault!.Slot.Lock)}. {DeviceKey.TextOf(Secrets.Vault.Slot.Device)} What FreeW3 stores is encrypted; cookies and sign-ins from the moment you close it."
+            : "There is no lock. Choose a password, a USB key or a PIN; everything is then encrypted. If you forget it and also lose the recovery code, your data is gone: there is no back door.";
+        LockSetButton.Content = locked ? "Choose another lock" : "Set lock";
         LockRemoveButton.Visibility = LockOptions.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
         LogFolderButton.Visibility = EventsButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
         ThemeBox.SelectedIndex = Math.Max(0, Array.IndexOf(BrowserSettings.Themes, settings.Theme));
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
-            if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"Geen {button.Tag}-profiel gevonden");
+            if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
     }
 
     private void Fill(EdgeOptions options)
@@ -92,7 +92,7 @@ public partial class SettingsWindow : Window
         if (data.Zoom is { } zoom) ZoomBox.Text = zoom.ToString();
         if (data.SavePasswords is { } passwords) _boxes[nameof(EdgeOptions.SavePasswords)].IsChecked = passwords;
         if (data.Autofill is { } autofill) _boxes[nameof(EdgeOptions.Autofill)].IsChecked = autofill;
-        MessageText.Text = $"{added.Count} favorieten toegevoegd uit {((Button)sender).Tag}. Controleer de andere instellingen en klik op Opslaan.";
+        MessageText.Text = $"{added.Count} favorites added from {((Button)sender).Tag}. Check the other settings and click Save.";
     }
 
     /// <summary>Een pagina die het hoofdvenster na het sluiten opent.</summary>
@@ -109,13 +109,13 @@ public partial class SettingsWindow : Window
 
     private static string LockName(LockKind kind) => kind switch
     {
-        LockKind.Password => "een wachtwoord", LockKind.Pin => "een pin (niet veilig; stap over op een sterk wachtwoord of een USB-sleutel)", LockKind.Usb => "een USB-sleutel",
-        LockKind.Usb | LockKind.Password => "een USB-sleutel en een wachtwoord", _ => "een USB-sleutel en een pin"
+        LockKind.Password => "a password", LockKind.Pin => "a PIN (not secure; switch to a strong password or a USB key)", LockKind.Usb => "a USB key",
+        LockKind.Usb | LockKind.Password => "a USB key and a password", _ => "a USB key and a PIN"
     };
 
     private void WindowsApps_Click(object sender, RoutedEventArgs e)
     {
-        if (WindowsAppsBox.IsChecked == true && MessageBox.Show(this, MainWindow.OutsideRisk + "\n\nProgramma's en scripts blijven uitgesloten. Toch aanzetten?", "Risico", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (WindowsAppsBox.IsChecked == true && MessageBox.Show(this, MainWindow.OutsideRisk + "\n\nPrograms and scripts remain excluded. Turn it on anyway?", "Risk", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             WindowsAppsBox.IsChecked = false;
     }
 
@@ -128,12 +128,12 @@ public partial class SettingsWindow : Window
     private void Default_Click(object sender, RoutedEventArgs e) => Try(MainWindow.ChooseDefaultBrowser);
     private void LogFolder_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenLogFolder);
     private void Events_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenEventViewer);
-    private void LogClear_Click(object sender, RoutedEventArgs e) => MessageText.Text = $"{Log.Clear()} logbestanden gewist. Wat al in de Logboeken van Windows staat, blijft daar.";
+    private void LogClear_Click(object sender, RoutedEventArgs e) => MessageText.Text = $"{Log.Clear()} log files erased. What is already in the Windows Event Viewer stays there.";
 
     private void Try(Action open)
     {
         try { open(); }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { MessageText.Text = $"Openen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { MessageText.Text = $"Could not open: {ex.Message}"; }
     }
 
     private void Folder_Click(object sender, RoutedEventArgs e)
@@ -152,12 +152,12 @@ public partial class SettingsWindow : Window
         foreach (var (property, _) in Switches) typeof(EdgeOptions).GetProperty(property)!.SetValue(options, _boxes[property].IsChecked == true);
         var home = HomeBox.Text.Trim().Length == 0 ? StartPage.Url : SearchEngines.AsAddress(HomeBox.Text) is { } address && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? new Uri(SearchEngines.AsAddress(HomeBox.Text)!).AbsoluteUri : null;
         int zoom = 100;
-        var problem = home is null ? "Het adres van de startpagina klopt niet. Gebruik bijvoorbeeld www.voorbeeld.be." : !int.TryParse(ZoomBox.Text.Trim().TrimEnd('%'), out zoom) || zoom is < 25 or > 500 ? "De zoom moet tussen 25 en 500 liggen."
-            : options.Language.Length > 0 && !EdgeOptions.IsLanguage(options.Language) ? "De taal klopt niet. Gebruik bijvoorbeeld nl, nl-BE of en-US."
-            : options.DownloadFolder.Length > 0 && !Directory.Exists(options.DownloadFolder) ? "De downloadmap bestaat niet."
-            : options.UserAgent.Any(c => c is < ' ' or > '~') ? "De User-Agent bevat tekens die niet mogen." : null;
+        var problem = home is null ? "The home page address is not valid. Use for example www.example.com." : !int.TryParse(ZoomBox.Text.Trim().TrimEnd('%'), out zoom) || zoom is < 25 or > 500 ? "The zoom must be between 25 and 500."
+            : options.Language.Length > 0 && !EdgeOptions.IsLanguage(options.Language) ? "The language is not valid. Use for example en, en-GB or nl-BE."
+            : options.DownloadFolder.Length > 0 && !Directory.Exists(options.DownloadFolder) ? "The download folder does not exist."
+            : options.UserAgent.Any(c => c is < ' ' or > '~') ? "The User-Agent contains characters that are not allowed." : null;
         int idle = 0;
-        problem ??= !int.TryParse(IdleBox.Text.Trim(), out idle) || idle is < 0 or > 1440 ? "Het aantal minuten tot het slot moet tussen 0 en 1440 liggen." : null;
+        problem ??= !int.TryParse(IdleBox.Text.Trim(), out idle) || idle is < 0 or > 1440 ? "The number of minutes until locking must be between 0 and 1440." : null;
         if (problem is not null) { MessageText.Text = problem; return; }
         options.Zoom = zoom;
         _settings.HomePage = home!;

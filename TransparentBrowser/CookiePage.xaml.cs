@@ -44,15 +44,15 @@ public partial class CookiePage : UserControl
         ExitBox.IsChecked = _settings.ClearCookiesOnExit;
         _loading = false;
         ModeText.Text = _settings.PrivacyEnabled
-            ? "Privacy staat aan: deze cookies verdwijnen allemaal zodra je de browser sluit, ook die van beschermde sites."
-            : "Kleine briefjes die sites op je pc bewaren, bijvoorbeeld om je aangemeld te houden. Klik op een site om ze te bekijken.";
+            ? "Privacy is on: all these cookies disappear when you close the browser, including those of protected sites."
+            : "Small notes that sites keep on your PC, for example to keep you signed in. Click a site to view them.";
         try
         {
             _cookies = await _browser.Load();
             ShowList();
-            StateText.Text = state ?? $"{_cookies.Count} {(_cookies.Count == 1 ? "cookie" : "cookies")} van {(_cookies.Select(c => c.Site).Distinct().Count() is 1 and var one ? $"{one} site" : $"{_cookies.Select(c => c.Site).Distinct().Count()} sites")}";
+            StateText.Text = state ?? $"{_cookies.Count} {(_cookies.Count == 1 ? "cookie" : "cookies")} from {(_cookies.Select(c => c.Site).Distinct().Count() is 1 and var one ? $"{one} site" : $"{_cookies.Select(c => c.Site).Distinct().Count()} sites")}";
         }
-        catch (Exception ex) { StateText.Text = $"Cookies lezen lukte niet: {ex.Message}"; }
+        catch (Exception ex) { StateText.Text = $"Could not read the cookies: {ex.Message}"; }
     }
 
     private void ShowList()
@@ -69,7 +69,7 @@ public partial class CookiePage : UserControl
             var own = groups.GetValueOrDefault(s, []);
             bool tracker = own.Count > 0 && _browser.IsTracker(s);
             var last = own.Where(c => c.Expires is not null).MaxBy(c => c.Expires) ?? own.FirstOrDefault();
-            var rules = new[] { _settings.ProtectedCookieSites.Contains(s) ? "Beschermd" : "", _settings.ThirdPartySites.Contains(s) ? "Derden toegelaten" : "" };
+            var rules = new[] { _settings.ProtectedCookieSites.Contains(s) ? "Protected" : "", _settings.ThirdPartySites.Contains(s) ? "Third-party allowed" : "" };
             return new CookieSite(s, own.Count, CookieAdvice.Summary(own, tracker), last?.Until(now) ?? "", string.Join(", ", rules.Where(r => r.Length > 0)), tracker);
         }).ToList();
         Sites.ItemsSource = rows;
@@ -89,8 +89,8 @@ public partial class CookiePage : UserControl
         ThirdButton.IsEnabled = !_busy && selected.Count > 0 && _settings.BlockThirdPartyCookies;
         ClearButton.IsEnabled = !_busy && _cookies.Count > 0;
         BlockBox.IsEnabled = !_busy;
-        ProtectButton.Content = selected.Count > 0 && selected.All(s => _settings.ProtectedCookieSites.Contains(s.Site)) ? "Niet meer beschermen" : "Beschermen";
-        ThirdButton.Content = selected.Count > 0 && selected.All(s => _settings.ThirdPartySites.Contains(s.Site)) ? "Derden blokkeren" : "Derden toestaan";
+        ProtectButton.Content = selected.Count > 0 && selected.All(s => _settings.ProtectedCookieSites.Contains(s.Site)) ? "Stop protecting" : "Protect";
+        ThirdButton.Content = selected.Count > 0 && selected.All(s => _settings.ThirdPartySites.Contains(s.Site)) ? "Block third-party" : "Allow third-party";
         RemoveOneButton.IsEnabled = !_busy && Items.SelectedItems.Count > 0;
     }
 
@@ -101,7 +101,7 @@ public partial class CookiePage : UserControl
         DetailTitle.Text = site ?? "";
         var now = DateTime.Now;
         Items.ItemsSource = _cookies.Where(c => c.Site == site).OrderBy(c => c.Name).Select(c => new CookieRow(c.Name, CookieAdvice.Explain(c.Name).Text, c.Until(now), c.Traits(),
-            ValuesBox.IsChecked == true ? c.Value : $"verborgen ({c.Value.Length} tekens)", c)).ToList();
+            ValuesBox.IsChecked == true ? c.Value : $"hidden ({c.Value.Length} characters)", c)).ToList();
         ShowButtons();
     }
 
@@ -118,7 +118,7 @@ public partial class CookiePage : UserControl
     private async void Remove_Click(object sender, RoutedEventArgs e)
     {
         var sites = Selected.Where(s => s.Count > 0).Select(s => s.Site).ToList();
-        if (sites.Where(_settings.ProtectedCookieSites.Contains).ToList() is { Count: > 0 } kept && !Ask($"{string.Join(", ", kept)} is beschermd. Toch wissen? Je wordt er afgemeld.")) return;
+        if (sites.Where(_settings.ProtectedCookieSites.Contains).ToList() is { Count: > 0 } kept && !Ask($"{string.Join(", ", kept)} is protected. Erase anyway? You will be signed out there.")) return;
         await RemoveAsync(sites);
     }
 
@@ -138,20 +138,20 @@ public partial class CookiePage : UserControl
             var item = new MenuItem { Header = $"{text} ({sites.Count})", IsEnabled = sites.Count > 0 };
             item.Click += async (_, _) =>
             {
-                if (Ask($"De cookies en opgeslagen gegevens van {sites.Count} {(sites.Count == 1 ? "site" : "sites")} wissen? Je wordt daar afgemeld. Dit kan niet ongedaan gemaakt worden.")) await RemoveAsync(sites);
+                if (Ask($"Erase the cookies and stored data of {sites.Count} {(sites.Count == 1 ? "site" : "sites")}? You will be signed out there. This cannot be undone.")) await RemoveAsync(sites);
             };
             menu.Items.Add(item);
         }
-        Add("Alle sites behalve de beschermde", all.Except(_settings.ProtectedCookieSites).ToList());
-        Add("Alleen sites op de adblocklijst", all.Except(_settings.ProtectedCookieSites).Where(_browser.IsTracker).ToList());
-        Add("Alle sites, ook de beschermde", all);
+        Add("All sites except the protected ones", all.Except(_settings.ProtectedCookieSites).ToList());
+        Add("Only sites on the ad block list", all.Except(_settings.ProtectedCookieSites).Where(_browser.IsTracker).ToList());
+        Add("All sites, including the protected ones", all);
         menu.IsOpen = true;
     }
 
     private bool Ask(string question) =>
-        MessageBox.Show(Window.GetWindow(this)!, question, "Cookies wissen", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        MessageBox.Show(Window.GetWindow(this)!, question, "Erase cookies", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
-    private static string Count(int count) => $"{count} {(count == 1 ? "cookie" : "cookies")} gewist. Een open pagina kan nieuwe maken.";
+    private static string Count(int count) => $"{count} {(count == 1 ? "cookie" : "cookies")} erased. An open page can create new ones.";
 
     private Task RemoveAsync(IReadOnlyCollection<string> sites) => DoAsync(async () =>
     {
@@ -167,7 +167,7 @@ public partial class CookiePage : UserControl
         ShowButtons();
         string result;
         try { result = await action(); }
-        catch (Exception ex) { result = $"Dat lukte niet: {ex.Message}"; }
+        catch (Exception ex) { result = $"That did not work: {ex.Message}"; }
         _busy = false;
         await LoadAsync(result);
         ShowButtons();
@@ -190,14 +190,14 @@ public partial class CookiePage : UserControl
     {
         bool on = Toggle(_settings.ProtectedCookieSites);
         ShowList();
-        StateText.Text = on ? "Beschermd: blijft staan bij 'Alles wissen' en bij het sluiten." : "Niet meer beschermd.";
+        StateText.Text = on ? "Protected: survives 'Erase all' and closing." : "No longer protected.";
     }
 
     private async void Third_Click(object sender, RoutedEventArgs e) => await DoAsync(async () =>
     {
         bool on = Toggle(_settings.ThirdPartySites);
         await _browser.Restart();
-        return on ? "Cookies van derden zijn hier nu toegelaten." : "Cookies van derden zijn hier weer geblokkeerd.";
+        return on ? "Third-party cookies are now allowed here." : "Third-party cookies are blocked here again.";
     });
 
     private async void Block_Click(object sender, RoutedEventArgs e)
@@ -210,7 +210,7 @@ public partial class CookiePage : UserControl
         _settings.BlockThirdPartyCookies = BlockBox.IsChecked == true;
         _settings.Save();
         await _browser.Restart();
-        return _settings.BlockThirdPartyCookies ? "Cookies van derden worden geblokkeerd." : "Cookies van derden zijn overal toegelaten.";
+        return _settings.BlockThirdPartyCookies ? "Third-party cookies are blocked." : "Third-party cookies are allowed everywhere.";
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e)
@@ -218,8 +218,8 @@ public partial class CookiePage : UserControl
         if (_loading) return;
         _settings.ClearCookiesOnExit = ExitBox.IsChecked == true;
         _settings.Save();
-        StateText.Text = !_settings.ClearCookiesOnExit ? "Cookies blijven staan na het sluiten."
-            : _settings.ProtectedCookieSites.Count == 0 ? "Let op: nog geen enkele site is beschermd. Je wordt bij het sluiten overal afgemeld."
-            : $"Bij het sluiten blijven alleen {string.Join(", ", _settings.ProtectedCookieSites)} staan.";
+        StateText.Text = !_settings.ClearCookiesOnExit ? "Cookies stay after closing."
+            : _settings.ProtectedCookieSites.Count == 0 ? "Note: no site is protected yet. You will be signed out everywhere when you close."
+            : $"On exit only {string.Join(", ", _settings.ProtectedCookieSites)} will be kept.";
     }
 }

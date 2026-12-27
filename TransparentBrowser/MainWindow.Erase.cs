@@ -51,16 +51,16 @@ public partial class MainWindow
             try
             {
                 using var helper = Eraser.StartMachinePart();
-                if (helper is null) { StatusText.Text = "Niets gewist: Windows kreeg geen toestemming."; return; }
+                if (helper is null) { StatusText.Text = "Nothing erased: Windows did not get permission."; return; }
             }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = $"Niets gewist: {ex.Message}"; return; }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = $"Nothing erased: {ex.Message}"; return; }
 
         _leaving = true;
         _historyTimer.Stop();
         if (Vault.Exists(VaultFile)) DeviceKey.Forget(Secrets.Vault?.Slot.DeviceData);
         Log.Enabled = () => false;
         IsEnabled = false;
-        StatusText.Text = "Alles wissen…";
+        StatusText.Text = "Erasing everything…";
         try { await StopBrowserAsync(); }
         catch (Exception) { } // Ook met een vastgelopen motor moet wissen kunnen.
         _torrentTimer.Stop();
@@ -73,8 +73,8 @@ public partial class MainWindow
         catch (Exception ex) { left = [.. Eraser.Folders().Where(Directory.Exists), ex.Message]; } // Nooit stilletjes stoppen: het programma zelf verdwijnt straks wel.
         Hide();
         MessageBox.Show(left.Count == 0
-            ? "Je gegevens zijn gewist. Zodra je op OK klikt, verdwijnt ook het programma zelf. Dat duurt een halve minuut."
-            : $"Bijna alles is gewist. Dit lukte niet, verwijder het zelf:\n\n{string.Join("\n", left)}\n\nZodra je op OK klikt, verdwijnt ook het programma zelf.",
+            ? "Your data has been erased. As soon as you click OK, the program itself disappears too. That takes half a minute."
+            : $"Almost everything has been erased. This did not work, remove it yourself:\n\n{string.Join("\n", left)}\n\nAs soon as you click OK, the program itself disappears too.",
             "Erase ME!", MessageBoxButton.OK, left.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         Eraser.EraseUser([]); // Wat er tijdens die melding nog bij kwam.
         Environment.Exit(0); // Niet via Sluiten: dat zou de geschiedenis opnieuw bewaren.

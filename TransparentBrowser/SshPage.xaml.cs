@@ -65,7 +65,7 @@ public partial class SshPage : UserControl
 
     private void ShowKey()
     {
-        KeyText.Text = _key is null ? "geen" : KeyText.Tag as string ?? "sleutel";
+        KeyText.Text = _key is null ? "none" : KeyText.Tag as string ?? "sleutel";
         KeyRemoveButton.Visibility = _key is null ? Visibility.Collapsed : Visibility.Visible;
         PassphraseBox.IsEnabled = _key is not null;
     }
@@ -101,7 +101,7 @@ public partial class SshPage : UserControl
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         if (Servers.SelectedItem is not SshServer s) return;
-        if (MessageBox.Show(Window.GetWindow(this)!, $"{s} verwijderen{(s.Key.Length > 0 ? ", met de bewaarde kopie van de sleutel" : "")}?", "Server verwijderen", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Window.GetWindow(this)!, $"Remove {s}{(s.Key.Length > 0 ? ", with the saved copy of the key" : "")}?", "Remove server", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _book.Servers.Remove(s);
         _book.Save();
         New_Click(sender, e);
@@ -116,8 +116,8 @@ public partial class SshPage : UserControl
         if (host.Count(c => c == ':') == 1 && host.Split(':') is [var name, var number] && int.TryParse(number, out _)) (host, PortBox.Text) = (name, number);
         host = host.Trim('[', ']');
         HostBox.Text = host;
-        var problem = Uri.CheckHostName(host) == UriHostNameType.Unknown ? "Dit serveradres klopt niet. Gebruik een naam of IP-adres." : !int.TryParse(PortBox.Text, out int p) || p is < 1 or > 65535 ? "De poort klopt niet; voor SSH is dat meestal 22."
-            : UserBox.Text.Trim().Length == 0 ? "Vul een gebruiker in." : null;
+        var problem = Uri.CheckHostName(host) == UriHostNameType.Unknown ? "This server address is not valid. Use a name or IP address." : !int.TryParse(PortBox.Text, out int p) || p is < 1 or > 65535 ? "The port is not valid; for SSH it is usually 22."
+            : UserBox.Text.Trim().Length == 0 ? "Enter a user." : null;
         if (problem is null) return new SshServer(NameBox.Text.Trim(), host, int.Parse(PortBox.Text), UserBox.Text.Trim(), _key is null ? "" : KeyText.Tag as string ?? "sleutel", _key is null ? "" : Convert.ToBase64String(_key));
         StateText.Text = problem;
         return null;
@@ -132,25 +132,25 @@ public partial class SshPage : UserControl
         var (password, passphrase) = (PasswordBox.Password, PassphraseBox.Password);
         ShowServers(server);
         (PasswordBox.Password, PassphraseBox.Password) = (password, passphrase);
-        StateText.Text = $"{server} is bewaard, zonder wachtwoord.";
+        StateText.Text = $"{server} has been saved, without password.";
     }
 
     private void Key_Click(object sender, RoutedEventArgs e)
     {
         var ssh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Sleutelbestand kiezen", Filter = "Alle bestanden|*.*", InitialDirectory = Directory.Exists(ssh) ? ssh : "" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose key file", Filter = "All files|*.*", InitialDirectory = Directory.Exists(ssh) ? ssh : "" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
-            if (new FileInfo(dialog.FileName).Length > 65536) { StateText.Text = "Dit is geen sleutelbestand."; return; }
+            if (new FileInfo(dialog.FileName).Length > 65536) { StateText.Text = "This is not a key file."; return; }
             var data = File.ReadAllBytes(dialog.FileName);
             var text = System.Text.Encoding.Latin1.GetString(data);
-            if (text.StartsWith("ssh-") || text.StartsWith("ecdsa-") || text.Contains("BEGIN SSH2 PUBLIC KEY")) { StateText.Text = "Dit is de publieke sleutel. Kies het bestand zonder .pub."; return; }
-            if (!text.Contains("PRIVATE KEY") && !text.StartsWith("PuTTY-User-Key-File")) { StateText.Text = "Dit is geen privésleutel in de vorm van OpenSSH, PEM of PuTTY."; return; }
+            if (text.StartsWith("ssh-") || text.StartsWith("ecdsa-") || text.Contains("BEGIN SSH2 PUBLIC KEY")) { StateText.Text = "This is the public key. Choose the file without .pub."; return; }
+            if (!text.Contains("PRIVATE KEY") && !text.StartsWith("PuTTY-User-Key-File")) { StateText.Text = "This is not a private key in OpenSSH, PEM or PuTTY format."; return; }
             (_key, KeyText.Tag, StateText.Text) = (data, Path.GetFileName(dialog.FileName), "");
             ShowKey();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"Het bestand is niet te lezen: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"The file cannot be read: {ex.Message}"; }
     }
 
     private void KeyRemove_Click(object sender, RoutedEventArgs e) { _key = null; PassphraseBox.Clear(); ShowKey(); }
@@ -164,20 +164,20 @@ public partial class SshPage : UserControl
         if (Connected || Read() is not { } server) return;
         var (allowed, route) = _route();
         bool local = await IsLocalAsync(server.Host, route is not null || !allowed);
-        if (!allowed && !local) { StateText.Text = "De VPN staat aan maar is niet verbonden. Er wordt niets verstuurd."; return; }
+        if (!allowed && !local) { StateText.Text = "The VPN is on but not connected. Nothing is sent."; return; }
         if (local) route = null; // Toestellen thuis zijn niet door de VPN te bereiken.
-        if (_environment() is not { } environment) { StateText.Text = "De browsermotor start nog. Probeer het zo opnieuw."; return; }
+        if (_environment() is not { } environment) { StateText.Text = "The browser engine is still starting. Try again in a moment."; return; }
         var trying = _trying = new CancellationTokenSource();
         _viaVpn = route is not null;
-        ConnectButton.Content = "Stoppen";
-        StateText.Text = "Verbinden…";
+        ConnectButton.Content = "Stop";
+        StateText.Text = "Connecting…";
         var session = new SshSession();
         try
         {
             var login = new SshLogin(server.Host, server.Port, server.User, PasswordBox.Password, _key, PassphraseBox.Password);
             (LoginPanel.Visibility, TerminalPanel.Visibility) = (Visibility.Collapsed, Visibility.Visible);
             (CloseButton.Visibility, AgainButton.Visibility) = (Visibility.Visible, Visibility.Collapsed);
-            TitleText.Text = $"Verbinden met {server}…";
+            TitleText.Text = $"Connecting to {server}…";
             await OpenViewAsync(environment, trying.Token);
             session.Received += data => Dispatcher.InvokeAsync(() => { if (_session == session || _trying == trying) Post(new { uit = Convert.ToBase64String(data) }); });
             session.Closed += why => Dispatcher.InvokeAsync(() => { if (_session == session) Ended(why); });
@@ -189,7 +189,7 @@ public partial class SshPage : UserControl
             session.Resize(_columns, _rows); // Het venster kan ondertussen veranderd zijn.
             PasswordBox.Clear();
             PassphraseBox.Clear();
-            TitleText.Text = $"{server}, {(route is null ? "rechtstreeks" : "door de VPN")}";
+            TitleText.Text = $"{server}, {(route is null ? "direct" : "through the VPN")}";
             _title($"{server}");
             _view?.Focus();
             Post(new { focus = true });
@@ -199,12 +199,12 @@ public partial class SshPage : UserControl
             session.Dispose();
             CloseView();
             (LoginPanel.Visibility, TerminalPanel.Visibility) = (Visibility.Visible, Visibility.Collapsed);
-            StateText.Text = ex is OperationCanceledException ? ex.Message.StartsWith("Je hebt") ? ex.Message : "Gestopt." : $"Verbinden lukte niet. {SshSession.Explain(ex)}";
+            StateText.Text = ex is OperationCanceledException ? ex.Message.StartsWith("Je hebt") ? ex.Message : "Stopped." : $"Could not connect. {SshSession.Explain(ex)}";
         }
         finally
         {
             _trying = null;
-            ConnectButton.Content = "Verbinden";
+            ConnectButton.Content = "Connect";
         }
     }
 
@@ -220,8 +220,8 @@ public partial class SshPage : UserControl
     {
         if (key.Trust == SshTrust.Known) return true;
         bool yes = key.Trust == SshTrust.New
-            ? MessageBox.Show(Window.GetWindow(this)!, $"Je verbindt voor het eerst met {server.Host}, poort {server.Port}.\n\nVingerafdruk ({key.Type}):\nSHA256:{key.Fingerprint}\n\nVergelijk die met wat je beheerder of provider opgeeft. Vertrouw je deze server?", "Nieuwe server", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes
-            : MessageBox.Show(Window.GetWindow(this)!, $"OPGELET: {server.Host} stelt zich voor met een andere sleutel dan vroeger.\n\nDat kan omdat de server opnieuw geïnstalleerd is. Het kan ook dat iemand ertussen zit en je wachtwoord wil lezen.\n\nNieuwe vingerafdruk ({key.Type}):\nSHA256:{key.Fingerprint}\n\nGa alleen door als je weet waarom dit veranderd is. Nieuwe sleutel vertrouwen?", "De server is veranderd", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            ? MessageBox.Show(Window.GetWindow(this)!, $"You are connecting to {server.Host}, port {server.Port}, for the first time.\n\nFingerprint ({key.Type}):\nSHA256:{key.Fingerprint}\n\nCompare it with what your administrator or provider gives you. Do you trust this server?", "New server", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes
+            : MessageBox.Show(Window.GetWindow(this)!, $"WARNING: {server.Host} presents a different key than before.\n\nThe server may have been reinstalled. Someone may also be in between, trying to read your password.\n\nNew fingerprint ({key.Type}):\nSHA256:{key.Fingerprint}\n\nOnly continue if you know why this changed. Trust the new key?", "The server has changed", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         if (!yes) return false;
         _book.Known[place] = [key.Line];
         _book.Save();
@@ -234,12 +234,12 @@ public partial class SshPage : UserControl
         var plain = new TextBox { Margin = new Thickness(0, 10, 0, 14) };
         var hidden = new PasswordBox { Margin = plain.Margin };
         Control box = visible ? plain : hidden;
-        System.Windows.Automation.AutomationProperties.SetName(box, "Antwoord");
-        var ok = new Button { Content = "Doorgaan", IsDefault = true, MinWidth = 90 };
-        var no = new Button { Content = "Annuleren", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Response");
+        var ok = new Button { Content = "Continue", IsDefault = true, MinWidth = 90 };
+        var no = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
         var window = new Window
         {
-            Title = "Vraag van de server", Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, SizeToContent = SizeToContent.Height, Width = 440, ResizeMode = ResizeMode.NoResize,
+            Title = "Question from the server", Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner, SizeToContent = SizeToContent.Height, Width = 440, ResizeMode = ResizeMode.NoResize,
             Content = new StackPanel { Margin = new Thickness(20), Children = { new TextBlock { Text = text.Length > 600 ? text[..600] : text, TextWrapping = TextWrapping.Wrap }, box, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { ok, no } } } }
         };
         ok.Click += (_, _) => window.DialogResult = true;
@@ -251,7 +251,7 @@ public partial class SshPage : UserControl
     {
         _session?.Dispose();
         _session = null;
-        var text = why.Length > 0 ? $"Verbinding verbroken: {why}" : "De verbinding is gesloten.";
+        var text = why.Length > 0 ? $"Connection lost: {why}" : "The connection is closed.";
         TitleText.Text = text;
         Post(new { regel = text }); // Wat op het scherm stond, blijft leesbaar.
         (CloseButton.Visibility, AgainButton.Visibility) = (Visibility.Collapsed, Visibility.Visible);
@@ -271,7 +271,7 @@ public partial class SshPage : UserControl
         _title("SSH-terminal");
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e) => Stop("De verbinding is gesloten.");
+    private void Close_Click(object sender, RoutedEventArgs e) => Stop("The connection is closed.");
     private void Back_Click(object sender, RoutedEventArgs e) => Stop();
     private void Bigger_Click(object sender, RoutedEventArgs e) => Resize(1);
     private void Smaller_Click(object sender, RoutedEventArgs e) => Resize(-1);
@@ -301,7 +301,7 @@ public partial class SshPage : UserControl
         core.WebResourceRequested += (_, e) => e.Response = Serve(core, e.Request.Uri);
         var ready = new TaskCompletionSource();
         core.WebMessageReceived += (_, e) => { if (view == _view && Own(e.Source)) OnMessage(e.WebMessageAsJson, ready); };
-        core.ProcessFailed += (_, _) => { if (view == _view && _session is not null) Stop("Het scherm van de terminal is gestopt. Verbind opnieuw."); };
+        core.ProcessFailed += (_, _) => { if (view == _view && _session is not null) Stop("The terminal screen has stopped. Connect again."); };
         core.Navigate($"https://{Site}/index.html");
         await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), stop);
         if (_size != 15) Post(new { grootte = _size });
@@ -350,7 +350,7 @@ public partial class SshPage : UserControl
         try { text = Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch (System.Runtime.InteropServices.COMException) { return; }
         if (text.Length == 0 || _session is null) return;
         int lines = text.TrimEnd('\r', '\n').Split('\n').Length;
-        if (!safe && (lines > 1 || text.EndsWith('\n')) && MessageBox.Show(Window.GetWindow(this)!, $"Je plakt {(lines == 1 ? "een regel" : $"{lines} regels")} met Enter erin. De server voert die meteen uit.\n\n{(text.Length > 400 ? text[..400] + "…" : text)}\n\nPlakken?", "Meteen uitvoeren?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!safe && (lines > 1 || text.EndsWith('\n')) && MessageBox.Show(Window.GetWindow(this)!, $"You are pasting {(lines == 1 ? "one line" : $"{lines} lines")} containing Enter. The server runs it immediately.\n\n{(text.Length > 400 ? text[..400] + "…" : text)}\n\nPaste?", "Run immediately?", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         Post(new { plak = text });
     }
 

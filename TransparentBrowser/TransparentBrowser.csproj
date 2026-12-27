@@ -8,7 +8,7 @@
     <RootNamespace>TransparentBrowser</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <Version>0.21.0</Version>
+    <Version>0.21.1</Version>
     <AssemblyName>FreeW3</AssemblyName>
     <Product>FreeW3</Product>
     <AssemblyTitle>FreeW3</AssemblyTitle>
@@ -25,7 +25,7 @@
     <EmbeddedResource Include="start\*" LogicalName="start/%(Filename)%(Extension)" />
     <Content Include="editor\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\LICENTIES-VAN-ANDEREN.txt" Link="LICENTIES-VAN-ANDEREN.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\THIRD-PARTY-LICENSES.txt" Link="THIRD-PARTY-LICENSES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="terminal\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="pdfjs\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="hide.js" LogicalName="hide.js" />

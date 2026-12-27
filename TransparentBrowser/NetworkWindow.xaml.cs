@@ -16,7 +16,7 @@ public partial class NetworkWindow : Window
         if (!NetworkHelper.IsInstalled)
         {
             BootMacBox.IsEnabled = false;
-            BootMacBox.ToolTip = "Werkt alleen als de browser met de MSI geïnstalleerd is.";
+            BootMacBox.ToolTip = "Only works if the browser was installed with the MSI.";
         }
         LoadAdapters(null);
     }
@@ -27,10 +27,10 @@ public partial class NetworkWindow : Window
     {
         _adapters = NetworkHelper.Adapters();
         AdapterBox.ItemsSource = _adapters
-            .Select(a => $"{a.Name} — {(a.OperationalStatus == OperationalStatus.Up ? "verbonden" : "niet verbonden")} ({a.Description})").ToList();
+            .Select(a => $"{a.Name} — {(a.OperationalStatus == OperationalStatus.Up ? "connected" : "not connected")} ({a.Description})").ToList();
         AdapterBox.SelectedIndex = _adapters.Count == 0 ? -1 : Math.Max(0, _adapters.FindIndex(a => a.Id == selectId));
         ApplyButton.IsEnabled = _adapters.Count > 0;
-        if (_adapters.Count == 0) ErrorText.Text = "Geen netwerkadapter gevonden.";
+        if (_adapters.Count == 0) ErrorText.Text = "No network adapter found.";
     }
 
     private void AdapterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -82,13 +82,13 @@ public partial class NetworkWindow : Window
         if (change.Validate() is { } problem) { ErrorText.Text = problem; return; }
 
         IsEnabled = false;
-        ErrorText.Text = "Bezig… de verbinding kan even wegvallen.";
+        ErrorText.Text = "Working… the connection may drop briefly.";
         bool done = false;
         try { done = await NetworkHelper.RequestAsync(change); }
         catch (Exception ex) { ErrorText.Text = ex.Message; }
         IsEnabled = true;
         LoadAdapters(change.AdapterId);
-        ErrorText.Text = done ? "Toegepast." : "Niet of maar gedeeltelijk aangepast. Hierboven zie je de huidige instellingen.";
+        ErrorText.Text = done ? "Applied." : "Not changed, or only partly. Above you see the current settings.";
     }
 
     private void Windows_Click(object sender, RoutedEventArgs e) =>

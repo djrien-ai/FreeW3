@@ -41,14 +41,14 @@ public partial class LockWindow : Window
 
     private void ShowMode()
     {
-        PromptText.Text = _code ? "Typ je herstelcode. Daarna maak je meteen een nieuwe sleutel en krijg je een nieuwe code; deze code werkt dan niet meer."
-            : _slot.Lock.HasFlag(LockKind.Pin) ? NeedsUsb ? "Steek je USB-sleutel in en typ je pin." : "Typ je pin."
-            : _slot.Lock.HasFlag(LockKind.Password) ? NeedsUsb ? "Steek je USB-sleutel in en typ je wachtwoord." : "Typ je wachtwoord." : "Steek je USB-sleutel in.";
+        PromptText.Text = _code ? "Type your recovery code. You then make a new key right away and get a new code; this code stops working."
+            : _slot.Lock.HasFlag(LockKind.Pin) ? NeedsUsb ? "Insert your USB key and type your PIN." : "Type your PIN."
+            : _slot.Lock.HasFlag(LockKind.Password) ? NeedsUsb ? "Insert your USB key and type your password." : "Type your password." : "Insert your USB key.";
         SecretBox.Visibility = !_code && Typed ? Visibility.Visible : Visibility.Collapsed;
         CodeBox.Visibility = _code ? Visibility.Visible : Visibility.Collapsed;
         UsbText.Visibility = !_code && NeedsUsb ? Visibility.Visible : Visibility.Collapsed;
         PinWarning.Visibility = !_code && _slot.Lock == LockKind.Pin ? Visibility.Visible : Visibility.Collapsed;
-        CodeButton.Content = _code ? "Terug" : "Herstelcode gebruiken";
+        CodeButton.Content = _code ? "Back" : "Use recovery code";
         MessageText.Text = "";
     }
 
@@ -56,7 +56,7 @@ public partial class LockWindow : Window
     {
         if (!NeedsUsb || _code || _busy) return;
         bool there = UsbKeys.Find(_slot.UsbId).Key is not null;
-        UsbText.Text = there ? "USB-sleutel gevonden." : "Nog geen USB-sleutel gevonden.";
+        UsbText.Text = there ? "USB key found." : "No USB key found yet.";
         if (there && !Typed && _wrong == 0) Try();
     }
 
@@ -77,18 +77,18 @@ public partial class LockWindow : Window
             if (_wrong >= 3) await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, 2 * (_wrong - 2)))); // Raden aan het toetsenbord wordt steeds trager.
             var (vault, problem) = await Task.Run(() =>
             {
-                if (byCode) return (Vault.OpenWithCode(_file, code), "Deze herstelcode klopt niet.");
+                if (byCode) return (Vault.OpenWithCode(_file, code), "This recovery code is wrong.");
                 var usb = NeedsUsb ? UsbKeys.Find(_slot.UsbId).Key : null;
-                if (NeedsUsb && usb is null) return (null, "De USB-sleutel zit niet in deze pc.");
+                if (NeedsUsb && usb is null) return (null, "The USB key is not in this PC.");
                 var device = _slot.Device == DeviceKind.None ? null : DeviceKey.Read(_slot.Device, _slot.DeviceData);
-                if (_slot.Device != DeviceKind.None && device is null) return (null, "Deze pc herkent zijn eigen sleutel niet meer, bijvoorbeeld na een nieuw moederbord of een herinstallatie van Windows. Gebruik je herstelcode.");
-                return (Vault.Open(_file, new VaultInput(secret, usb, device)), _slot.Lock.HasFlag(LockKind.Pin) ? "Deze pin klopt niet." : _slot.Lock.HasFlag(LockKind.Password) ? "Dit wachtwoord klopt niet." : "Deze USB-sleutel past niet. Gebruik je herstelcode.");
+                if (_slot.Device != DeviceKind.None && device is null) return (null, "This PC no longer recognizes its own key, for example after a new motherboard or reinstalling Windows. Use your recovery code.");
+                return (Vault.Open(_file, new VaultInput(secret, usb, device)), _slot.Lock.HasFlag(LockKind.Pin) ? "This PIN is wrong." : _slot.Lock.HasFlag(LockKind.Password) ? "This password is wrong." : "This USB key does not fit. Use your recovery code.");
             });
             if (vault is null) { _wrong++; MessageText.Text = problem; SecretBox.Clear(); return; }
             (Result, ByCode, _done) = (vault, byCode, true);
             Close();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = $"De kluis is niet te lezen: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { MessageText.Text = $"The vault cannot be read: {ex.Message}"; }
         finally { _busy = false; OpenButton.IsEnabled = true; Input(); }
     }
 }

@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -71,11 +71,11 @@ $ow = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.fw3pro
 Sporen 'voor het wissen'
 
 Say '== zin'
-Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1; Click (Id $w 'EraseButton'); $e = DWin 'Erase ME!'; sleep 1
-Say "knop zonder zin: $((Id $e 'EraseButton').Current.IsEnabled)"; Val $e 'PhraseBox' 'wis alles van freew3'; Say "kleine letters: $((Id $e 'EraseButton').Current.IsEnabled)"
-Click (Nm $e 'Annuleren'); sleep 2; Say "na annuleren: map=$(Test-Path $data) venster=$([bool](Main))"
-Click (Nm (Main) 'Instellingen'); $w = DWin 'Instellingen'; sleep 1; Click (Id $w 'EraseButton'); $e = DWin 'Erase ME!'; sleep 1
-Val $e 'PhraseBox' 'WIS ALLES VAN FREEW3'; Say "juiste zin: $((Id $e 'EraseButton').Current.IsEnabled)"; (Id $e 'DownloadsBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Say "vinkje: $((Id $e 'DownloadsBox').Current.Name)"; Shot 'er-zin'
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w 'EraseButton'); $e = DWin 'Erase ME!'; sleep 1
+Say "knop zonder zin: $((Id $e 'EraseButton').Current.IsEnabled)"; Val $e 'PhraseBox' 'erase all of freew3'; Say "kleine letters: $((Id $e 'EraseButton').Current.IsEnabled)"
+Click (Nm $e 'Cancel'); sleep 2; Say "na annuleren: map=$(Test-Path $data) venster=$([bool](Main))"
+Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1; Click (Id $w 'EraseButton'); $e = DWin 'Erase ME!'; sleep 1
+Val $e 'PhraseBox' 'ERASE ALL OF FREEW3'; Say "juiste zin: $((Id $e 'EraseButton').Current.IsEnabled)"; (Id $e 'DownloadsBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); Say "vinkje: $((Id $e 'DownloadsBox').Current.Name)"; Shot 'er-zin'
 Say '== wissen'
 Click (Id $e 'EraseButton'); $d = $null; for ($i=0; $i -lt 60; $i++) { $d = $A::RootElement.FindFirst($T::Children, (New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty,'Erase ME!')), (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty,'#32770'))))); if ($d) { break }; sleep 1 }
 Shot 'er-klaar'; if ($d) { $d.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | % { if ($_.Current.Name.Length -gt 10) { Say "melding: $($_.Current.Name -replace '\s+',' ')" } }; MuisOp (Nm $d 'OK') } else { Say "FOUT geen melding" }

@@ -149,10 +149,10 @@ public static class ZipFiles
     public static async Task<StoredFile> TakeAsync(OpenDocument document, int number, FileStore store)
     {
         using var zip = new System.IO.Compression.ZipArchive(document.Open());
-        if (number < 0 || number >= zip.Entries.Count) throw new InvalidDataException("Dat bestand zit niet in het archief.");
+        if (number < 0 || number >= zip.Entries.Count) throw new InvalidDataException("That file is not in the archive.");
         var entry = zip.Entries[number];
         await using var data = new Limited(entry.Open(), Math.Min(Most, entry.Length));
-        return await store.AddAsync(data, entry.Name, "uit " + document.Name);
+        return await store.AddAsync(data, entry.Name, "from " + document.Name);
     }
 
     private sealed class Limited(Stream inner, long most) : Stream
@@ -160,7 +160,7 @@ public static class ZipFiles
         private long _read;
         public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default) => Count(await inner.ReadAsync(buffer, stop));
-        private int Count(int read) => (_read += read) > most ? throw new InvalidDataException("Het archief bevat meer dan het zelf zegt.") : read;
+        private int Count(int read) => (_read += read) > most ? throw new InvalidDataException("The archive contains more than it claims.") : read;
         public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
         public override long Position { get => _read; set => throw new NotSupportedException(); }

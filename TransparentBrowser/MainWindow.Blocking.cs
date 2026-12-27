@@ -17,7 +17,7 @@ public partial class MainWindow
         var target = args.ContextMenuTarget;
         if (target.IsEditable || target.HasSelection) return;
         var frame = target.IsRequestedForMainFrame ? "" : target.FrameUri;
-        var menu = core.Environment.CreateContextMenuItem("Reclame blokkeren", null, CoreWebView2ContextMenuItemKind.Submenu);
+        var menu = core.Environment.CreateContextMenuItem("Block ad", null, CoreWebView2ContextMenuItemKind.Submenu);
         void Add(string text, Action action)
         {
             var item = core.Environment.CreateContextMenuItem(text, null, CoreWebView2ContextMenuItemKind.Command);
@@ -30,11 +30,11 @@ public partial class MainWindow
             _picking = core;
             core.PostWebMessageAsJson(JsonSerializer.Serialize(new { tbPick = kind, frame }));
         }
-        Add("Alleen dit", () => Pick("one"));
-        Add("De hele rij of groep", () => Pick("group"));
+        Add("Only this", () => Pick("one"));
+        Add("The whole row or group", () => Pick("group"));
         // Komt het van een andere site, dan kan alles daarvan overal weg.
         if (ForeignSite(core.Source, frame, target.HasSourceUri ? target.SourceUri : "", target.HasLinkUri ? target.LinkUri : "") is { } site)
-            Add($"Alles van {site}, op elke site", () => Block($"||{site}^$third-party", core));
+            Add($"Everything from {site}, on every site", () => Block($"||{site}^$third-party", core));
         args.MenuItems.Insert(0, menu);
         if (args.MenuItems.Count > 1) args.MenuItems.Insert(1, core.Environment.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
     }
@@ -53,7 +53,7 @@ public partial class MainWindow
         _picking = null;
         if (selector.Length is 0 or > 500 || selector.IndexOfAny(['{', '}', '\n', '\r', ',', '@', '\\', '/']) >= 0 || !Uri.TryCreate(core.Source, UriKind.Absolute, out var uri))
         {
-            StatusText.Text = "Dit deel is te groot of niet te herkennen. Probeer het op de reclame zelf.";
+            StatusText.Text = "This part is too large or not recognizable. Try it on the ad itself.";
             return;
         }
         Block($"{Domains.Registrable(uri.IdnHost.ToLowerInvariant())}##{selector}", core);
@@ -67,10 +67,10 @@ public partial class MainWindow
             _filters.AddOwn(rule);
             if (!_settings.PrivacyEnabled) _lists.Remember(rule); // In privacy komt de naam van de site nergens op schijf.
             _ownBlocks.Push(rule);
-            StatusText.Text = "Geblokkeerd. Ongedaan maken: rechtsklik op de knop Adblock.";
+            StatusText.Text = "Blocked. To undo: right-click the Adblock button.";
             if (rule.StartsWith("||")) core.Reload();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Bewaren lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not save: {ex.Message}"; }
     }
 
     private async void UndoBlock_Click(object sender, RoutedEventArgs e)
@@ -84,8 +84,8 @@ public partial class MainWindow
             if (_settings.PrivacyEnabled) foreach (var own in kept) filters.AddOwn(own);
             _filters = filters;
             _browser?.CoreWebView2?.Reload();
-            StatusText.Text = "De blokkering is weg.";
+            StatusText.Text = "The block has been removed.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Ongedaan maken lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not undo: {ex.Message}"; }
     }
 }

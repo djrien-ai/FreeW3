@@ -65,8 +65,8 @@ public static class DnsQuery
             await stream.ReadExactlyAsync(answer, limit.Token);
             return Parse(answer);
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new TimeoutException("geen antwoord"); }
-        catch (SocketException) { throw new IOException("niet bereikbaar"); }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new TimeoutException("no answer"); }
+        catch (SocketException) { throw new IOException("unreachable"); }
     }
 
     public static byte[] Build(ushort id, string name, ushort type)
@@ -75,7 +75,7 @@ public static class DnsQuery
         foreach (var label in name.TrimEnd('.').Split('.', StringSplitOptions.RemoveEmptyEntries))
         {
             var bytes = Encoding.ASCII.GetBytes(label);
-            if (bytes.Length > 63) throw new FormatException("Een deel van de naam is te lang.");
+            if (bytes.Length > 63) throw new FormatException("Part of the name is too long.");
             m.Add((byte)bytes.Length);
             m.AddRange(bytes);
         }
@@ -102,10 +102,10 @@ public static class DnsQuery
                 records.Add(new(name, label, ttl, Data(m, at, length, type)));
                 at += length;
             }
-            var status = code switch { 0 => "", 1 => "foute vraag", 2 => "fout bij de server", 3 => "bestaat niet", 5 => "geweigerd", _ => $"fout {code}" };
+            var status = code switch { 0 => "", 1 => "invalid query", 2 => "server error", 3 => "does not exist", 5 => "refused", _ => $"error {code}" };
             return new(status, (m[3] & 0x20) != 0, records);
         }
-        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException) { throw new IOException("onleesbaar antwoord"); }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or IndexOutOfRangeException) { throw new IOException("unreadable answer"); }
     }
 
     private static string Data(ReadOnlySpan<byte> m, int at, int length, ushort type)
@@ -116,8 +116,8 @@ public static class DnsQuery
             case 1 or 28: return new IPAddress(d).ToString();
             case 2 or 5 or 12: return ReadName(m, ref at);
             case 15: { int p = at + 2; return $"{BinaryPrimitives.ReadUInt16BigEndian(d)} {ReadName(m, ref p)}"; }
-            case 33: { int p = at + 6; return $"{BinaryPrimitives.ReadUInt16BigEndian(d)} {BinaryPrimitives.ReadUInt16BigEndian(d[2..])} poort {BinaryPrimitives.ReadUInt16BigEndian(d[4..])} {ReadName(m, ref p)}"; }
-            case 6: { int p = at; var main = ReadName(m, ref p); return $"{main} {ReadName(m, ref p)} serienummer {BinaryPrimitives.ReadUInt32BigEndian(m[p..])}"; }
+            case 33: { int p = at + 6; return $"{BinaryPrimitives.ReadUInt16BigEndian(d)} {BinaryPrimitives.ReadUInt16BigEndian(d[2..])} port {BinaryPrimitives.ReadUInt16BigEndian(d[4..])} {ReadName(m, ref p)}"; }
+            case 6: { int p = at; var main = ReadName(m, ref p); return $"{main} {ReadName(m, ref p)} serial {BinaryPrimitives.ReadUInt32BigEndian(m[p..])}"; }
             case 257: { int tag = d[1]; return $"{Text(d.Slice(2, tag))} {Text(d[(2 + tag)..])}"; }
             case 16:
                 var text = new StringBuilder();
@@ -141,7 +141,7 @@ public static class DnsQuery
             if (length == 0) break;
             if ((length & 0xC0) == 0xC0)
             {
-                if (++jumps > 20) throw new IOException("onleesbaar antwoord"); // Een kwaadwillig antwoord kan in een kring verwijzen.
+                if (++jumps > 20) throw new IOException("unreadable answer"); // Een kwaadwillig antwoord kan in een kring verwijzen.
                 int target = (length & 0x3F) << 8 | m[p++];
                 if (!jumped) at = p;
                 jumped = true;

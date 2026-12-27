@@ -79,7 +79,7 @@ public sealed class IrcClient : IDisposable
 
     private async Task ReadAsync(IrcLogin login)
     {
-        var reason = "De server sloot de verbinding.";
+        var reason = "The server closed the connection.";
         try
         {
             var buffer = new byte[16384];
@@ -99,7 +99,7 @@ public sealed class IrcClient : IDisposable
                 }
             }
         }
-        catch (OperationCanceledException) { reason = _stop.IsCancellationRequested ? "" : "De server antwoordt niet meer."; }
+        catch (OperationCanceledException) { reason = _stop.IsCancellationRequested ? "" : "The server no longer responds."; }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or SocketException) { reason = _stop.IsCancellationRequested ? "" : ex.Message; }
         Closed?.Invoke(reason);
     }

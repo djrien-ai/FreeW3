@@ -22,9 +22,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -54,8 +54,8 @@ $wp = $w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern); 
 $wp.SetWindowVisualState('Normal'); sleep 1; Click (Id (Win 'Pro Mode*') 'FloatButton'); sleep 2; Say "== vast: los venster weg=$(-not (Win 'Pro Mode*')) lijst=$([bool](Id (Main) 'TrafficList'))"; Shot 'vast'; Click (Id (Main) 'StrictModeButton'); sleep 1; Say "expert uit: paneel zichtbaar=$([bool](Id (Main) 'TrafficList'))"
 Click (Id (Main) 'PrivacyButton'); sleep 15; Say "== privacy uit: $(Status) | $(Buttons)"
 Click (Id (Main) 'PrivacyButton'); sleep 15; Say "== privacy aan: $(Status) | $(Buttons)"
-Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'StepButton'); sleep 1; Go 'https://example.com/?strikt'; sleep 4; $c = Nm $A::RootElement 'Toestaan'; Say "== strikt vraagt: $([bool]$c)"; Shot 'strikt'
-$n=0; while (($c = Nm $A::RootElement 'Annuleren / blokkeren') -and $n -lt 40) { Click $c; $n++; sleep -m 700 }; Say "vensters: $n"; Click (Id (Main) 'StrictModeButton'); sleep 1
+Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'StepButton'); sleep 1; Go 'https://example.com/?strikt'; sleep 4; $c = Nm $A::RootElement 'Allow'; Say "== strikt vraagt: $([bool]$c)"; Shot 'strikt'
+$n=0; while (($c = Nm $A::RootElement 'Cancel / block') -and $n -lt 40) { Click $c; $n++; sleep -m 700 }; Say "vensters: $n"; Click (Id (Main) 'StrictModeButton'); sleep 1
 Pro $true; $btn = Id (Main) 'NetworkButton'; $j = Start-Job { }; $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); sleep 3; Shot 'netwerk'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); sleep 2; Pro $false
 Click (Id (Main) 'EngineButton'); sleep 25; Say "== motor: $(Status)"
 Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'FloatButton'); sleep 2; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); sleep 4; Say "== gesloten: draait nog=$(-not $p.HasExited)"
@@ -85,7 +85,7 @@ if (-not $ad) { Say 'NETWERK geen testadapter'; exit }
 $v = Get-NetAdapter | ? Name -like 'vEthernet*' | select -First 1
 if ($v) { $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@{AdapterId=$v.InterfaceGuid;RandomMacAtBoot=$true} | ConvertTo-Json -Compress))); $q = Start-Process $exe "--network-apply $b" -PassThru; sleep 10; Say "ongeschikte adapter geweigerd: $(-not $q.HasExited) taak aangemaakt: $([bool](Get-ItemProperty 'HKLM:\SOFTWARE\TransparentBrowser' -ErrorAction SilentlyContinue).RandomMacAdapter)"; if (-not $q.HasExited) { $q.Kill() } }
 $guid = $ad.InterfaceGuid; $orig = $ad.MacAddress
-function Net($h) { $h.AdapterId = $guid; $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($h | ConvertTo-Json -Compress))); $q = Start-Process $exe "--network-apply $b" -PassThru; if (-not $q.WaitForExit(60000)) { Shot 'netfout'; $t = Nm $A::RootElement 'Netwerkinstellingen niet aangepast'; Say "NETFOUT $(($t.FindAll($T::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' / ')"; $q.Kill(); return 'hangt' }; $q.ExitCode }
+function Net($h) { $h.AdapterId = $guid; $b = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($h | ConvertTo-Json -Compress))); $q = Start-Process $exe "--network-apply $b" -PassThru; if (-not $q.WaitForExit(60000)) { Shot 'netfout'; $t = Nm $A::RootElement 'Network settings not changed'; Say "NETFOUT $(($t.FindAll($T::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' / ')"; $q.Kill(); return 'hangt' }; $q.ExitCode }
 function State { $x = Get-NetAdapter -InterfaceIndex $ad.ifIndex; $i = Get-NetIPAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue; "$($x.Status) mac=$($x.MacAddress) ip=$($i.IPAddress -join ',')/$($i.PrefixLength -join ',') dhcp=$((Get-NetIPInterface -InterfaceIndex $ad.ifIndex -AddressFamily IPv4).Dhcp) dns=$((Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4).ServerAddresses -join ',')" }
 Say "NET $($ad.Name): $(State)"
 Say "vast: $(Net @{Dhcp=$false;Address='10.77.0.5';Mask='255.255.255.0';Gateway='';AutoDns=$false;Dns1='1.1.1.1';Dns2='9.9.9.9'})"; sleep 3; Say (State)

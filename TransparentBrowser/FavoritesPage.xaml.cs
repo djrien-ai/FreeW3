@@ -70,10 +70,10 @@ public partial class FavoritesPage : UserControl
         SortButton.IsEnabled = ExportButton.IsEnabled = _settings.Favorites.Count > 0;
         UndoButton.IsEnabled = _undo.Count > 0;
         TitleBox.IsEnabled = UrlBox.IsEnabled = chosen.Count < 2;
-        EditTitle.Text = chosen.Count switch { 0 => "Nieuwe favoriet", 1 => "Wijzigen", _ => $"{chosen.Count} favorieten naar een map verplaatsen" };
+        EditTitle.Text = chosen.Count switch { 0 => "New favorite", 1 => "Change", _ => $"Move {chosen.Count} favorites to a folder" };
         (TitleBox.Text, UrlBox.Text) = chosen is [var one] ? (one.Title, one.Url) : ("", "");
         FolderBox.Text = chosen.Select(f => f.Folder).Distinct().ToList() is [var folder] ? folder : "";
-        if (StateText.Text.Length == 0) StateText.Text = _settings.Favorites.Count == 1 ? "1 favoriet" : $"{_settings.Favorites.Count} favorieten";
+        if (StateText.Text.Length == 0) StateText.Text = _settings.Favorites.Count == 1 ? "1 favorite" : $"{_settings.Favorites.Count} favorites";
     }
 
     private void List_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_loading) ShowEditor(); }
@@ -111,7 +111,7 @@ public partial class FavoritesPage : UserControl
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
         var chosen = Selected;
-        if (chosen.Count > 0) Change(chosen.Count == 1 ? $"'{chosen[0].Title}' is verwijderd." : $"{chosen.Count} favorieten verwijderd.", () => { _settings.Favorites.RemoveAll(chosen.Contains); return []; });
+        if (chosen.Count > 0) Change(chosen.Count == 1 ? $"'{chosen[0].Title}' was removed." : $"{chosen.Count} favorites removed.", () => { _settings.Favorites.RemoveAll(chosen.Contains); return []; });
     }
 
     private void Up_Click(object sender, RoutedEventArgs e) => Move(-1);
@@ -120,10 +120,10 @@ public partial class FavoritesPage : UserControl
     private void Move(int step)
     {
         var chosen = Selected;
-        if (chosen.Count > 0 && UpButton.IsEnabled) Change("Volgorde aangepast.", () => { FavoriteBook.Move(_settings.Favorites, chosen, step); return chosen; });
+        if (chosen.Count > 0 && UpButton.IsEnabled) Change("Order changed.", () => { FavoriteBook.Move(_settings.Favorites, chosen, step); return chosen; });
     }
 
-    private void Sort_Click(object sender, RoutedEventArgs e) => Change("Gesorteerd op naam binnen elke map.", () =>
+    private void Sort_Click(object sender, RoutedEventArgs e) => Change("Sorted by name within each folder.", () =>
     {
         var sorted = _settings.Favorites.OrderBy(f => f.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         _settings.Favorites.Clear();
@@ -137,7 +137,7 @@ public partial class FavoritesPage : UserControl
         _settings.Favorites.Clear();
         _settings.Favorites.AddRange(before);
         _changed();
-        StateText.Text = "Laatste wijziging ongedaan gemaakt.";
+        StateText.Text = "Last change undone.";
         ShowList();
     }
 
@@ -154,13 +154,13 @@ public partial class FavoritesPage : UserControl
         var folder = FavoriteBook.CleanFolder(FolderBox.Text);
         if (chosen.Count > 1)
         {
-            Change($"{chosen.Count} favorieten verplaatst{(folder.Length > 0 ? $" naar {folder}" : " uit hun map")}.", () => Replace(f => chosen.Contains(f), f => f with { Folder = folder }));
+            Change($"{chosen.Count} favorites moved{(folder.Length > 0 ? $" to {folder}" : " out of their folder")}.", () => Replace(f => chosen.Contains(f), f => f with { Folder = folder }));
             return;
         }
-        if (FavoriteBook.CleanUrl(UrlBox.Text) is not { } url) { StateText.Text = "Dat adres klopt niet. Gebruik bijvoorbeeld www.voorbeeld.be."; return; }
+        if (FavoriteBook.CleanUrl(UrlBox.Text) is not { } url) { StateText.Text = "That address is not valid. Use for example www.example.com."; return; }
         var made = new Favorite(TitleBox.Text.Trim() is { Length: > 0 } title ? title : new Uri(url).Host, url, folder);
-        if (chosen is [var old]) Change($"'{made.Title}' is opgeslagen.", () => Replace(f => f == old, _ => made));
-        else Change($"'{made.Title}' is toegevoegd.", () => { _settings.Favorites.Add(made); return [made]; });
+        if (chosen is [var old]) Change($"'{made.Title}' was saved.", () => Replace(f => f == old, _ => made));
+        else Change($"'{made.Title}' was added.", () => { _settings.Favorites.Add(made); return [made]; });
     }
 
     private List<Favorite> Replace(Func<Favorite, bool> which, Func<Favorite, Favorite> by)
@@ -173,29 +173,29 @@ public partial class FavoritesPage : UserControl
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Bladwijzerbestand|*.html;*.htm" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Bookmarks file|*.html;*.htm" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
             var known = _settings.Favorites.Select(f => f.Url).ToHashSet();
             var found = FavoriteBook.FromHtml(File.ReadAllText(dialog.FileName));
             var added = found.Where(f => known.Add(f.Url)).ToList();
-            if (added.Count == 0) { StateText.Text = found.Count == 0 ? "In dit bestand staan geen favorieten." : "Alle favorieten uit dit bestand had je al."; return; }
-            Change($"{added.Count} favorieten toegevoegd{(found.Count > added.Count ? $", {found.Count - added.Count} had je al" : "")}.", () => { _settings.Favorites.AddRange(added); return []; });
+            if (added.Count == 0) { StateText.Text = found.Count == 0 ? "There are no favorites in this file." : "You already had all favorites from this file."; return; }
+            Change($"{added.Count} favorites added{(found.Count > added.Count ? $", {found.Count - added.Count} you already had" : "")}.", () => { _settings.Favorites.AddRange(added); return []; });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"Inlezen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"Could not import: {ex.Message}"; }
     }
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"FreeW3 favorieten {DateTime.Now:yyyy-MM-dd}.html", DefaultExt = "html", Filter = "Bladwijzerbestand|*.html" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"FreeW3 favorites {DateTime.Now:yyyy-MM-dd}.html", DefaultExt = "html", Filter = "Bookmarks file|*.html" };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
             File.WriteAllText(dialog.FileName, FavoriteBook.ToHtml(_settings.Favorites), new UTF8Encoding(false));
-            StateText.Text = $"Bewaard: {dialog.FileName}";
+            StateText.Text = $"Saved: {dialog.FileName}";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"Bewaren lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StateText.Text = $"Could not save: {ex.Message}"; }
     }
 
     private void Bar_Changed(object sender, RoutedEventArgs e)
