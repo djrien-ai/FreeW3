@@ -417,6 +417,7 @@ try
     var fire = new TrafficEntry(t0, "FIREWALL POST    https://x.com/", "type: Fetch, page: b.be, denied: your rule");
     Check("Mislukte filterlijst telt als geblokkeerd", new TrafficEntry(t0, "LIST-ERROR https://a.be/x: 404", "").Kind == "Blocked");
     Check("Oude keuzes uit de geschiedenis", new[] { "Versturen", "Ontvangen", "Deze pc is de server" }.Select(NetTools.CurrentChoice).SequenceEqual(NetTools.All.First(t => t.Id == "speed").Inputs.First(i => i.Key == "direction").Choices));
+    Check("Geschiedenis: toestelnaam blijft, keuze vertaald", NetTools.CurrentInputs(NetTools.All.First(t => t.Id == "speed"), new() { ["host"] = "Ontvangen", ["direction"] = "Ontvangen", ["weg"] = "x" }) is { Count: 2 } kept0 && kept0["host"] == "Ontvangen" && kept0["direction"] == "Receive" && NetTools.CurrentInputs(NetTools.All.First(t => t.Id == "ping"), null).Count == 0);
     Check("Verkeer gelezen", fine is { Method: "GET", Page: "www.hln.be", Host: "www.hln.be", Kind: "" } && fire is { Kind: "Firewall", Page: "b.be", Method: "POST" });
     Check("Verkeer gefilterd", TrafficFilter.Match(ad, "script", 0, "") && !TrafficFilter.Match(ad, "script -ads", 0, "") && TrafficFilter.Match(fine, "404", 7, "hln.be") && !TrafficFilter.Match(fire, "", 0, "hln.be") && TrafficFilter.Match(fire, "", 4, "") && TrafficFilter.Match(ad, "", 2, "") && !TrafficFilter.Match(fine, "", 2, ""));
     var csv = TrafficFilter.Csv([ad, new TrafficEntry(t0, "MONITOR  GET     https://a.be/", "=1+1\"x")]);

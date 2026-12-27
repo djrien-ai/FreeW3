@@ -63,6 +63,10 @@ public static class NetTools
     ];
 
     // Datums en getallen in het Nederlands, ook op een Engelstalige Windows.
+    /// <summary>Wat een geschiedenis bewaarde, klaar voor de tool van nu. Alleen keuzelijsten worden vertaald: een toestel mag ook "Ontvangen" heten.</summary>
+    public static Dictionary<string, string> CurrentInputs(Tool tool, Dictionary<string, string>? saved)
+        => tool.Inputs.Where(i => saved?.ContainsKey(i.Key) == true).ToDictionary(i => i.Key, i => i.Kind == InputKind.Choice ? CurrentChoice(saved![i.Key]) : saved![i.Key]);
+
     /// <summary>Keuzes die een geschiedenis van voor 0.21.1 nog in het Nederlands bewaart.</summary>
     public static string CurrentChoice(string value) => value switch { "Versturen" => "Send", "Ontvangen" => "Receive", "Deze pc is de server" => "This PC is the server", _ => value };
 

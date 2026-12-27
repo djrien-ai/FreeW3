@@ -97,7 +97,7 @@ public partial class MainWindow
     {
         if (entry.Kind == HistoryKind.Page) await OpenTabAsync(entry.Detail);
         else if (NetTools.All.FirstOrDefault(t => t.Id == entry.Tool) is { } tool)
-            OpenTool(tool, entry.Inputs?.Where(i => tool.Inputs.Any(x => x.Key == i.Key)).ToDictionary(i => i.Key, i => NetTools.CurrentChoice(i.Value)) ?? new());
+            OpenTool(tool, NetTools.CurrentInputs(tool, entry.Inputs));
     }
 
     /// <summary>De motor houdt zelf ook een lijst bij; die kan niet per regel gewist worden en gaat dus helemaal leeg.</summary>
