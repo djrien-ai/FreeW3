@@ -24,8 +24,8 @@
             <WrapPanel>
                 <Button x:Name="ResumeButton" Content="Resume" Style="{StaticResource Bar}" Click="Resume_Click"/>
                 <Button x:Name="PauseButton" Content="Pause" Style="{StaticResource Bar}" Click="Pause_Click"/>
-                <Button x:Name="UpButton" Content="Up" ToolTip="Up in the queue" Style="{StaticResource Bar}" Click="Up_Click"/>
-                <Button x:Name="DownButton" Content="Down" ToolTip="Down in the queue" Style="{StaticResource Bar}" Click="Down_Click"/>
+                <Button x:Name="UpButton" Content="Move up" ToolTip="Up in the queue" Style="{StaticResource Bar}" Click="Up_Click"/>
+                <Button x:Name="DownButton" Content="Move down" ToolTip="Down in the queue" Style="{StaticResource Bar}" Click="Down_Click"/>
                 <Button x:Name="RemoveButton" Content="Remove" Style="{StaticResource Bar}" Click="Remove_Click"/>
                 <Button x:Name="MoreButton" Content="More…" Style="{StaticResource Bar}" Click="More_Click"/>
                 <CheckBox x:Name="SlowBox" Content="Slow mode" Margin="8,0,10,6" ToolTip="With the lower speeds from Settings" Click="Slow_Click"/>

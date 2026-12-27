@@ -82,7 +82,7 @@ Open 'C:\doc\brief.docx'; sleep 4; Say "zonder LibreOffice: $(Status)"; Shot 'lo
 $klok = [Diagnostics.Stopwatch]::StartNew(); Click (Id (Main) 'LibreOfficeAdd'); sleep 8; Say "bezig: $((Id (Main) 'LibreOfficeState').Current.Name)"; Shot 'lo-bezig'
 for ($i=0; $i -lt 300; $i++) { $s = (Id (Main) 'LibreOfficeState').Current.Name; if ($s -match 'Added|Could not|Stopped') { break }; sleep 3 }; Say "resultaat na $([int]$klok.Elapsed.TotalSeconds) s: $s"
 Say "op schijf: $([int]((Get-ChildItem "$data\onderdelen" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)) MB; losse resten: $((Get-ChildItem "$data\onderdelen").Name -join ', ')"
-Open 'C:\doc\brief.docx'; for ($i=0; $i -lt 60; $i++) { sleep 2; if ((Status) -notmatch 'omzetten') { break } }; sleep 5; Say "brief: $(Address) | $(Status) | balk: $((Id (Main) 'DocEdit').Current.Name)"; Shot 'lo-brief'
+Open 'C:\doc\brief.docx'; for ($i=0; $i -lt 60; $i++) { sleep 2; if ((Status) -notmatch 'Converting') { break } }; sleep 5; Say "brief: $(Address) | $(Status) | balk: $((Id (Main) 'DocEdit').Current.Name)"; Shot 'lo-brief'
 Click (Id (Main) 'DocEdit'); sleep 30; Shot 'lo-bewerken'; Say "soffice draait: $(@(Get-Process soffice.bin -ErrorAction SilentlyContinue).Count)"; Get-Process soffice, soffice.bin -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2
 Docx 'C:\doc\brief.docx' 'Aangepaste brief'; sleep 20; Shot 'lo-vernieuwd'; Say "na bewaren: $(Status)"
 

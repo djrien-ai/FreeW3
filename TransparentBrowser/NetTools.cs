@@ -37,7 +37,7 @@ public static class NetTools
         new("tls", "Certificate and TLS", "\uEB95", "Checks a server's certificate and which TLS versions it accepts.", Reach.Web,
             ["Item", "Value"], [Host(), new("port", "Port", "443")], TlsAsync),
         new("http", "HTTP headers and redirects", "\uE8A5", "Follows every redirect and shows what the server sends along.", Reach.Web,
-            ["Hop", "Header", "Value"], [Host("Address")], HttpAsync),
+            ["Step", "Header", "Value"], [Host("Address")], HttpAsync),
         new("wol", "Wake-on-LAN", "\uE7E8", "Wakes a device on your network. It must support Wake-on-LAN and usually be connected by cable.", Reach.Direct,
             ["Network", "Result"], [new("mac", "MAC address")], WakeAsync),
         new("subnet", "Subnet calculator", "\uE8EF", "Works out a network, for IPv4 and IPv6.", Reach.None,

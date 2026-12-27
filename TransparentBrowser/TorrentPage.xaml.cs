@@ -43,7 +43,7 @@ public partial class TorrentPage : UserControl
         SlowBox.IsChecked = settings.Torrent.Slow;
         GroupBox.ItemsSource = Views.Select(v => v.Text);
         GroupBox.SelectedIndex = 0;
-        DoneBox.ItemsSource = new[] { "When everything is complete: nothing", "When everything is complete: sleep", "When everything is complete: PC off" };
+        DoneBox.ItemsSource = new[] { "When done: nothing", "When done: sleep", "When done: PC off" };
         OwnSeed.ItemsSource = new[] { "Same as Settings", "Stop", "Seed until the goal", "Keep seeding" };
         List.ItemsSource = _lines;
         ShowWhenDone();
