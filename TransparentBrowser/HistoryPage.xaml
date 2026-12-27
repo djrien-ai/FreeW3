@@ -10,7 +10,9 @@
                 <TextBox x:Name="SearchBox" Width="260" Margin="0,0,8,8" TextChanged="Filter_Changed" AutomationProperties.Name="Search" ToolTip="Searches title, address and results"/>
                 <Button x:Name="OpenButton" Content="Open" Margin="0,0,8,8" Click="Open_Click"/>
                 <Button x:Name="RemoveButton" Content="Remove" Margin="0,0,8,8" Click="Remove_Click" ToolTip="Removes the selected entries (Delete)"/>
-                <Button x:Name="ClearButton" Content="Erase ▾" Margin="0,0,8,8" Click="Clear_Click"/>
+                <Button x:Name="ClearButton" Content="Erase history ▾" Margin="0,0,8,8" Click="Clear_Click" ToolTip="Erases the history: last hour, today, last 7 days or everything"/>
+                <Button x:Name="CacheButton" Content="Clear cache" Margin="0,0,8,8" Click="Cache_Click" ToolTip="Removes stored copies of pages and images of all sites. You stay signed in."/>
+                <Button x:Name="EverythingButton" Content="Erase everything…" Margin="0,0,8,8" Click="Everything_Click" ToolTip="Cookies, cache and history of all sites. You will be signed out everywhere."/>
             </WrapPanel>
         </StackPanel>
         <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">

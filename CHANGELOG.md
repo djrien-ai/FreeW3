@@ -10,6 +10,7 @@
 - **Downloads show clear progress:** a bar at the top with percentage, size, speed and time left, and buttons to pause, resume and stop. Also in Files, on the Files button and on the taskbar.
 - **Full screen** now really fills the whole screen: videos on websites, the VLC player (button, F or double-click) and the browser itself (F11).
 - Saving passwords now needs a lock. FreeW3 asks you to set one first.
+- The Reset button is now called **Reset this site**. In History you can **clear the cache** of all sites, or erase everything at once.
 - Every installer now comes with a signed statement from GitHub, so you can check that it is genuine. See [TRADEMARK.md](TRADEMARK.md).
 
 ## 0.21.0

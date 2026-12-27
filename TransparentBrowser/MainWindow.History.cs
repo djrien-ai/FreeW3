@@ -90,7 +90,7 @@ public partial class MainWindow
             RefreshHistory();
             return;
         }
-        await OpenInnerAsync(new HistoryPage(_history, _permissions, _settings, OpenFromHistory, HistoryRemoved), "History");
+        await OpenInnerAsync(new HistoryPage(_history, _permissions, _settings, OpenFromHistory, HistoryRemoved, ClearCacheAsync, () => ClearData_Click(this, new())), "History");
     }
 
     private async void OpenFromHistory(HistoryEntry entry)

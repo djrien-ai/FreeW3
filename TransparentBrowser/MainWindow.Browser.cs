@@ -491,9 +491,21 @@ public partial class MainWindow
     private void ApplyTrackingLevel(CoreWebView2 core) => core.Profile.PreferredTrackingPreventionLevel =
         _settings.PrivacyEnabled ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;
 
+    /// <summary>Alleen kopieën van bestanden: aanmeldingen, cookies en instellingen van sites blijven.</summary>
+    private async Task ClearCacheAsync()
+    {
+        if (AnyCore is not { } core) { StatusText.Text = "Open a website first, then clear the cache."; return; }
+        await RunExclusiveAsync(async () =>
+        {
+            StatusText.Text = "Clearing the cache…";
+            await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage);
+            StatusText.Text = "The cache of all sites has been cleared. You are still signed in everywhere.";
+        });
+    }
+
     private async void ClearData_Click(object sender, RoutedEventArgs e)
     {
-        if (AnyCore is not { } core) return;
+        if (AnyCore is not { } core) { StatusText.Text = "Open a website first, then erase."; return; }
         if (MessageBox.Show(this, "Erase all cookies, cache and history of this browser, including those of the tools and Pro sessions? You will be signed out everywhere, including protected sites.",
                 "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
@@ -622,7 +634,7 @@ public partial class MainWindow
         SetCaption(LockButton, "Lock");
         SetCaption(NetworkButton, "Network");
         SetCaption(ToolsButton, "Tools");
-        SetCaption(SiteResetButton, "Reset");
+        SetCaption(SiteResetButton, "Reset this site");
         SetCaption(EngineButton, _engineRestartNeeded ? "Update: restart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
         EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");
         if (_settings.VpnEnabled && _route is null) VpnButton.SetResourceReference(BackgroundProperty, "SystemFillColorCriticalBrush");

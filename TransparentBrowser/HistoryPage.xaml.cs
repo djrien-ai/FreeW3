@@ -19,12 +19,14 @@ public partial class HistoryPage : UserControl
     private readonly BrowserSettings _settings;
     private readonly Action<HistoryEntry> _open;
     private readonly Action<bool> _removed; // true: er zijn websites bij.
+    private readonly Func<Task> _clearCache;
+    private readonly Action _clearAll;
     private readonly bool _ready;
 
-    public HistoryPage(HistoryStore history, PermissionStore permissions, BrowserSettings settings, Action<HistoryEntry> open, Action<bool> removed)
+    public HistoryPage(HistoryStore history, PermissionStore permissions, BrowserSettings settings, Action<HistoryEntry> open, Action<bool> removed, Func<Task> clearCache, Action clearAll)
     {
         InitializeComponent();
-        (_history, _permissions, _settings, _open, _removed) = (history, permissions, settings, open, removed);
+        (_history, _permissions, _settings, _open, _removed, _clearCache, _clearAll) = (history, permissions, settings, open, removed, clearCache, clearAll);
         KindBox.ItemsSource = Kinds.Select(k => k.Name);
         KindBox.SelectedIndex = 0;
         DaysBox.ItemsSource = Terms.Select(t => t.Name);
@@ -41,7 +43,7 @@ public partial class HistoryPage : UserControl
         if (!_ready) return;
         ModeText.Text = ShowsRules ? "Requests for which you ticked 'Remember my choice' in Step by step. If you remove a choice, Step by step asks again. These choices are kept in private mode too."
             : _settings.PrivacyEnabled ? "Privacy is on: what you do now is only listed here until you close the browser and is never written to your disk."
-            : "The history is stored encrypted on this PC and can only be read with your Windows account.";
+            : Secrets.Vault is null ? "The history is stored encrypted on this PC and can only be read with your Windows account." : "The history is stored encrypted on this PC, behind your lock.";
         var search = SearchBox.Text.Trim();
         var rows = ShowsRules
             ? _permissions.All.Select(r => Rule(r.Key, r.Value)).Where(r => search.Length == 0 || r.Detail.Contains(search, StringComparison.OrdinalIgnoreCase)).OrderBy(r => r.Detail).ToList()
@@ -120,6 +122,15 @@ public partial class HistoryPage : UserControl
         }
         menu.IsOpen = true;
     }
+
+    private async void Cache_Click(object sender, RoutedEventArgs e)
+    {
+        CacheButton.IsEnabled = false;
+        try { await _clearCache(); }
+        finally { CacheButton.IsEnabled = true; }
+    }
+
+    private void Everything_Click(object sender, RoutedEventArgs e) => _clearAll();
 
     private void Confirm(string what, List<HistoryRow> rows)
     {
