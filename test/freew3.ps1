@@ -82,6 +82,6 @@ foreach ($blok in 'true','true','false','false','true') { Remove-Item $log -Erro
   [IO.File]::WriteAllText("$data\settings.json", '{"HomePage":"http://localhost:8201/","SettingsVersion":11,"AutoUpdateEngine":false,"AdBlockEnabled":false,"FilterLists":[],"BlockThirdPartyCookies":' + $blok + '}', $enc)
   $p = Start-Process $exe -PassThru; sleep 14; Sluit; Say "blokkeren=${blok}: $((Get-Content $log) -join '  ')" }
 Say '== kleur van websites na omschakelen'; [IO.File]::WriteAllText("$data\settings.json", '{"HomePage":"http://localhost:8201/kleur","SettingsVersion":11,"AutoUpdateEngine":false,"AdBlockEnabled":false,"FilterLists":[],"ProMode":true,"PanelTab":"claude"}', $enc)
-Remove-Item $log -ErrorAction SilentlyContinue; $p = Start-Process $exe -PassThru; sleep 14; Click (Id (Main) 'OpenClaudeButton'); sleep 8; foreach ($i in 1..6) { Click (Id (Main) 'PrivacyButton'); sleep 13 }; Shot 'fw-kleur'; Weg; Say (((Get-Content $log) -like '*dark*') -join '  ')
+Remove-Item $log -ErrorAction SilentlyContinue; $p = Start-Process $exe -PassThru; sleep 14; Click (Id (Main) 'OpenClaudeButton'); sleep 8; foreach ($i in 1..6) { Click (Id (Main) 'PrivacyButton'); sleep 13 }; Shot 'fw-kleur'; Weg; Say (((Get-Content $log) -like '*donker*') -join '  ')
 Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'} -MaxEvents 3 -ErrorAction SilentlyContinue | % { Say "CRASH $($_.Message.Substring(0, [Math]::Min(1500, $_.Message.Length)))" }
 exit 0

@@ -71,12 +71,12 @@ $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6;
 Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Say "$((Id $w 'BackupText').Current.Name)"; Click (Id $w 'BackupButton'); $b = DWin 'Make backup'; sleep 1; Shot 'back-maken'
 Val $b 'PasswordBox' 'short'; Val $b 'AgainBox' 'short'; Click (Id $b 'GoButton'); sleep 1; Say "kort: $((Id $b 'MessageText').Current.Name)"
 Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Val $b 'AgainBox' 'Paard-batterij-Nietje8'; Click (Id $b 'GoButton'); sleep 1; Say "ongelijk: $((Id $b 'MessageText').Current.Name)"
-Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Where should the backup go?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Back-up gemaakt')"
+Val $b 'AgainBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Dialoog 'Where should the backup go?' 'C:\stick\proef.fw3back'; Say "status: $(Wacht (Main) 'StatusText' 'Backup made')"
 $raw = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes('C:\stick\proef.fw3back')); Say "leesbaar: $($raw.Contains('KROKODIL')) $($raw.Contains('Voorbeeld')) $($raw.Contains('example.com')); grootte $($raw.Length)"
 Sluit; Remove-Item $data -Recurse -Force
 Say '== terugzetten op een lege FreeW3'; Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"FilterLists":[]}'; $p = Start-Process $exe -PassThru; sleep 25
-Inst 'RestoreButton'; Dialoog 'Choose backup' 'C:\stick\proef.fw3back'; $b = DWin 'Restore backup'; Val $b 'PasswordBox' 'verkeerd'; Click (Id $b 'GoButton'); Say "fout: $(Wacht $b 'MessageText' 'klopt niet' 40)"
-Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Say "gevonden: $((Wacht $b 'FoundText' 'Gemaakt' 40) -replace '\s+',' ')"; Shot 'back-terug'; Click (Id $b 'GoButton'); Vraag 'Restore backup' '2'; sleep 30
+Inst 'RestoreButton'; Dialoog 'Choose backup' 'C:\stick\proef.fw3back'; $b = DWin 'Restore backup'; Val $b 'PasswordBox' 'verkeerd'; Click (Id $b 'GoButton'); Say "fout: $(Wacht $b 'MessageText' 'is wrong' 40)"
+Val $b 'PasswordBox' 'Paard-batterij-Nietje7'; Click (Id $b 'GoButton'); Say "gevonden: $((Wacht $b 'FoundText' 'Made on' 40) -replace '\s+',' ')"; Shot 'back-terug'; Click (Id $b 'GoButton'); Vraag 'Restore backup' '2'; sleep 30
 $n = @(Get-Process FreeW3 -ErrorAction SilentlyContinue); Say "opnieuw gestart: $($n.Count -eq 1 -and $n[0].Id -ne $p.Id)"; Say "favoriet: $([bool](Nm (Main) 'Werk'))"; Bestanden; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Shot 'back-klaar'
 Lijst | select -First 1 | % { $_.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }; sleep 1; Click (Id (Main) 'ExportButton'); $d = Dlg 'Export to PC' 5; if (-not $d) { Shot 'export' }; Toets '^a'; Toets 'C:\stick\terug.txt{ENTER}'; sleep 4; Say "inhoud: $(Get-Content C:\stick\terug.txt -ErrorAction SilentlyContinue)"
 Say "resten: $(Test-Path "$data\herstel")"; Sluit
