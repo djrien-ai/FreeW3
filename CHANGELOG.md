@@ -6,6 +6,7 @@
 - FreeW3 is now entirely in English: program, start page, help and installer. Websites still follow the language of Windows.
 - The name shown is now **FreeW3 Browser**.
 - In about:config, the names that started with `motor.` now start with `engine.`. Settings you changed are kept.
+- Every installer now comes with a signed statement from GitHub, so you can check that it is genuine. See [TRADEMARK.md](TRADEMARK.md).
 
 ## 0.21.0
 - Tools you drag to the bar stay there in Basic too.

@@ -309,7 +309,7 @@ public partial class MainWindow : Window
 
     private void AddTraffic(string line, string detail = "", string headers = "")
     {
-        if (line.StartsWith("LIST ERROR ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[10..]);
+        if (line.StartsWith("LIST-ERROR ", StringComparison.Ordinal)) Log.Warn(Log.Problem, line[11..]);
         Dispatcher.Invoke(() =>
         {
             var entry = new TrafficEntry(DateTime.Now, line, detail, headers);

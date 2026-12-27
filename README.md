@@ -7,7 +7,9 @@ FreeW3 is a free privacy browser for Windows 10 and 11, built on Microsoft Edge 
 > **This is a hobby project in beta.** Nobody has independently reviewed its security. Do not keep anything in it that you have no other copy of, and do not rely on it if your safety depends on it.
 
 ## Download
-Get the MSI from [Releases](../../releases). Windows 64-bit only.
+Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windows 64-bit only.
+
+**This repository is the only official source.** [TRADEMARK.md](TRADEMARK.md) explains how to check that your copy is genuine.
 
 ## What it does
 - **Ad blocker**, protection against trackers and third-party cookies, and a private mode
@@ -43,4 +45,4 @@ dotnet run --project .\TransparentBrowser\TransparentBrowser.csproj             
 Every change on `main` runs the tests and builds the MSI with GitHub Actions. On branches starting with `test/`, a script operates the real program on Windows. The folders are still called TransparentBrowser, after the old name of the project. Comments in the source code are in Dutch.
 
 ## License
-FreeW3 is licensed under the [GNU General Public License v3.0](LICENSE). The licenses of the components used are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). FreeW3 is not affiliated with Microsoft or Anthropic.
+FreeW3 is licensed under the [GNU General Public License v3.0](LICENSE). The licenses of the components used are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). The name and logo are not covered by that license: a modified version must use a different name and icon, see [TRADEMARK.md](TRADEMARK.md). FreeW3 is not affiliated with Microsoft or Anthropic.

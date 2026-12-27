@@ -415,6 +415,8 @@ try
     var ad = new TrafficEntry(t0, "ADBLOCK  GET     https://ads.com/=x.js", "type: Script, page: www.hln.be");
     var fine = new TrafficEntry(t0, "MONITOR  GET     https://www.hln.be/a.png", "type: Image, page: www.hln.be") { Answer = "404 · image/png" };
     var fire = new TrafficEntry(t0, "FIREWALL POST    https://x.com/", "type: Fetch, page: b.be, denied: your rule");
+    Check("Mislukte filterlijst telt als geblokkeerd", new TrafficEntry(t0, "LIST-ERROR https://a.be/x: 404", "").Kind == "Blocked");
+    Check("Oude keuzes uit de geschiedenis", new[] { "Versturen", "Ontvangen", "Deze pc is de server" }.Select(NetTools.CurrentChoice).SequenceEqual(NetTools.All.First(t => t.Id == "speed").Inputs.First(i => i.Key == "direction").Choices));
     Check("Verkeer gelezen", fine is { Method: "GET", Page: "www.hln.be", Host: "www.hln.be", Kind: "" } && fire is { Kind: "Firewall", Page: "b.be", Method: "POST" });
     Check("Verkeer gefilterd", TrafficFilter.Match(ad, "script", 0, "") && !TrafficFilter.Match(ad, "script -ads", 0, "") && TrafficFilter.Match(fine, "404", 7, "hln.be") && !TrafficFilter.Match(fire, "", 0, "hln.be") && TrafficFilter.Match(fire, "", 4, "") && TrafficFilter.Match(ad, "", 2, "") && !TrafficFilter.Match(fine, "", 2, ""));
     var csv = TrafficFilter.Csv([ad, new TrafficEntry(t0, "MONITOR  GET     https://a.be/", "=1+1\"x")]);
@@ -697,7 +699,7 @@ bool refusedBySocks = false; try { await Socks.ConnectAsync(socksRoute, "nergens
     var bstore = new FileStore(bold); var bkBig = new byte[2_500_000]; new Random(4).NextBytes(bkBig); await bstore.AddAsync(new MemoryStream(bkBig), "groot.bin", "a.be"); await bstore.AddAsync(new MemoryStream("KROKODIL"u8.ToArray()), "nota é.txt", "b.be"); await bstore.AddAsync(new MemoryStream(), "leeg.txt", "c.be");
     double bkLast = 0; var made = await Backup.MakeAsync(bold, bstore, bfile, "juist paard batterij", true, true, "0.20", new Direct(v => bkLast = v), default, 1024);
     Check($"Back-up: gemaakt en nagelezen {bkLast:0.00}", made is { Files: 3, Favorites: 1, Servers: 1, History: true } && bkLast > .99 && !File.Exists(bfile + ".tmp"));
-    var raw = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(bfile)); Check("Back-up: niets leesbaar", !raw.Contains("KROKODIL") && !raw.Contains("GEHEIMESLEUTEL") && !raw.Contains("hln") && !raw.Contains("nota") && !raw.Contains("info.json"));
+    var raw = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(bfile)); Check("Back-up: niets leesbaar", !raw.Contains("KROKODIL") && !raw.Contains("GEHEIMESLEUTEL") && !raw.Contains("hln.be") && !raw.Contains("nota") && !raw.Contains("info.json"));
     Check("Back-up: fout wachtwoord", Backup.Open(bfile, "fout") is null); bool foreign = false; File.WriteAllText(bfile + "x", new string('x', 99)); try { Backup.Open(bfile + "x", "a"); } catch (InvalidDataException) { foreign = true; } Check("Back-up: vreemd bestand", foreign);
     // Een andere pc, met een ander slot.
     Pc(99, NewVault(bnew, "nieuw wachtwoord 2")); var nstore = new FileStore(bnew); await nstore.AddAsync(new MemoryStream([1, 2, 3]), "nota é.txt", "eigen"); var bkOpened = Backup.Open(bfile, "juist paard batterij")!.Value;

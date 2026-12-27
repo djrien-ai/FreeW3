@@ -199,7 +199,7 @@ public partial class SshPage : UserControl
             session.Dispose();
             CloseView();
             (LoginPanel.Visibility, TerminalPanel.Visibility) = (Visibility.Visible, Visibility.Collapsed);
-            StateText.Text = ex is OperationCanceledException ? ex.Message.StartsWith("Je hebt") ? ex.Message : "Stopped." : $"Could not connect. {SshSession.Explain(ex)}";
+            StateText.Text = ex is OperationCanceledException ? ex.Message == SshSession.Refused ? ex.Message : "Stopped." : $"Could not connect. {SshSession.Explain(ex)}";
         }
         finally
         {

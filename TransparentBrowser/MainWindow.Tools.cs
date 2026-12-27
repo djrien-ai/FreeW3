@@ -297,7 +297,7 @@ public partial class MainWindow
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or IOException && IpPlaces.HasFiles(PlacesFolder))
             {
-                AddTraffic($"LIST ERROR IP data: {ex.Message}"); // Verder met de oude lijst.
+                AddTraffic($"LIST-ERROR IP data: {ex.Message}"); // Verder met de oude lijst.
             }
         }
         if (!IpPlaces.HasFiles(PlacesFolder)) throw new IOException("The list of countries and providers is not here yet and cannot be fetched now.");
@@ -314,7 +314,7 @@ public partial class MainWindow
             foreach (var core in Cores.ToList()) await FollowPlacesAsync(core);
             if (ShowsPlaces) await PlacesAsync();
         }
-        catch (Exception ex) { AddTraffic($"LIST ERROR IP data: {ex.Message}"); }
+        catch (Exception ex) { AddTraffic($"LIST-ERROR IP data: {ex.Message}"); }
     }
 
     private async Task FollowPlacesAsync(CoreWebView2 core)

@@ -58,11 +58,14 @@ public static class NetTools
             ["Item", "Value"], [Host("Site")], ScoreAsync),
         new("speed", "Speed on your network (iperf3)", "\uEC4A", "Measures the speed between this PC and a device with iperf3, or with this browser as the server.", Reach.Direct,
             ["Test", "Sent", "Received"],
-            [Host("Server"), new("port", "Port", "5201"), new("direction", "Direction", "Send", InputKind.Choice, "Send", "Received", "This PC is the server"),
+            [Host("Server"), new("port", "Port", "5201"), new("direction", "Direction", "Send", InputKind.Choice, "Send", "Receive", "This PC is the server"),
              new("seconds", "Seconds", "10"), new("streams", "Connections", "1")], SpeedAsync) { Chart = "Mbit/s" }
     ];
 
     // Datums en getallen in het Nederlands, ook op een Engelstalige Windows.
+    /// <summary>Keuzes die een geschiedenis van voor 0.21.1 nog in het Nederlands bewaart.</summary>
+    public static string CurrentChoice(string value) => value switch { "Versturen" => "Send", "Ontvangen" => "Receive", "Deze pc is de server" => "This PC is the server", _ => value };
+
     private static readonly System.Globalization.CultureInfo Numbers = new("en-GB");
     private static string Day(DateTime date) => date.ToString("d MMMM yyyy", Numbers);
     private static string Ms(double ms) => ms < 1 ? "<1 ms" : $"{ms:0.#} ms";
@@ -337,7 +340,7 @@ public static class NetTools
     {
         int port = run.Number("port", 1, 65535);
         static string Show(double mbps) => mbps >= 1000 ? $"{mbps / 1000:0.00} Gbit/s" : $"{mbps:0.0} Mbit/s";
-        if (run["direction"].StartsWith("These"))
+        if (run["direction"] == "This PC is the server")
         {
             run.Say($"Waiting on port {port}. Start on the other device: iperf3 -c {OwnAddresses().Select(a => a.Address.ToString()).FirstOrDefault("this address")}{(port == 5201 ? "" : $" -p {port}")}");
             await Iperf3.ServerAsync(port, run.Say, v => run.OnPoint(v),
@@ -345,7 +348,7 @@ public static class NetTools
             return;
         }
         var host = ToolRun.HostOf(run.Need("host", "a server"));
-        bool download = run["direction"] == "Received";
+        bool download = run["direction"] == "Receive";
         int seconds = run.Number("seconds", 1, 600);
         run.Say("Measuring…");
         var result = await Iperf3.ClientAsync(host, port, seconds, run.Number("streams", 1, 32), download, v => { run.OnPoint(v); run.Say($"Now {Show(v)}"); }, run.Stop);

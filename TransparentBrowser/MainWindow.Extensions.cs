@@ -28,7 +28,7 @@ public partial class MainWindow
                 else if (!extension.Enabled && current is not null) await current.RemoveAsync();
             }
         }
-        catch (Exception ex) { AddTraffic($"LIST ERROR Loading extensions: {ex.Message}"); }
+        catch (Exception ex) { AddTraffic($"LIST-ERROR Loading extensions: {ex.Message}"); }
     }
 
     public async Task InstallFromStoreAsync(string link, Window owner)

@@ -73,7 +73,7 @@ for ($n = 0; $n -lt 90; $n++) {
     (Id $d 'EditBox').GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); sleep -m 400
     Say "  bewerken: $(Val $d 'UrlBox') | $((Val $d 'BodyBox') -replace '\s+',' ')"; $h = Val $d 'HeadersBox'
     if ($u -match 'page') { Val $d 'UrlBox' 'http://localhost:8123/page?x=AANGEPAST'; Val $d 'HeadersBox' (($h -replace 'User-Agent: .*', 'User-Agent: TestAgent1.0') + "`r`nX-Nieuw: ja") }
-    if ($u -match 'everything') { Val $d 'HeadersBox' 'fout'; Click (Nm $d 'Allow'); sleep -m 500; Say "  foutmelding: $((Id $d 'ErrorText').Current.Name)"
+    if ($u -match 'alles') { Val $d 'HeadersBox' 'fout'; Click (Nm $d 'Allow'); sleep -m 500; Say "  foutmelding: $((Id $d 'ErrorText').Current.Name)"
       Val $d 'UrlBox' 'http://localhost:8123/api/ANDERS'; Val $d 'MethodBox' 'PUT'; Val $d 'HeadersBox' ((($h -replace '(?i)X-Orig: a', 'X-Orig: b') -replace '(?im)^X-Weg:.*$', '') + "`r`nX-Nieuw: ja"); Val $d 'BodyBox' '{"bedrag":99999,"password":"véél langer dan het origineel"}'; Shot 'aanpassen' }
     if ($u -match 'body') { Val $d 'BodyBox' '{}' }
     if ($u -match 'get') { Val $d 'MethodBox' 'POST'; Val $d 'BodyBox' 'nu met inhoud' }

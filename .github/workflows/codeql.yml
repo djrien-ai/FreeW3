@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   analyze:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -21,15 +21,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [csharp, javascript-typescript, actions]
+        include:
+          - { language: csharp, mode: manual, os: windows-latest }
+          - { language: javascript-typescript, mode: none, os: ubuntu-latest }
+          - { language: actions, mode: none, os: ubuntu-latest }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.mode }}
           queries: security-extended
           config-file: ./.github/codeql/config.yml
+      - if: matrix.mode == 'manual'
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - if: matrix.mode == 'manual'
+        run: dotnet build ./TransparentBrowser/TransparentBrowser.csproj -c Release
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}

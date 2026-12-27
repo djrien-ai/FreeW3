@@ -37,7 +37,7 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
     {
         "ADBLOCK" => "Ad",
         "FIREWALL" => "Firewall",
-        "BLOCK" or "BLOCK*" or "INSPECT-ERROR" or "LIST ERROR" => "Blocked",
+        "BLOCK" or "BLOCK*" or "INSPECT-ERROR" or "LIST-ERROR" => "Blocked",
         "EDITED" => "Edited",
         "BROWSER" => "Own",
         _ => ""

@@ -91,7 +91,7 @@ public partial class MainWindow
             AreBrowserExtensionsEnabled = true
         };
         try { CookieRule.Apply(folder, _settings.BlockThirdPartyCookies, _settings.ThirdPartySites, "Default", WipedProfile); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIST ERROR Cookie rule not set: {ex.Message}"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIST-ERROR Cookie rule not set: {ex.Message}"); }
         if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
         try
         {
@@ -327,7 +327,7 @@ public partial class MainWindow
         using var http = VpnRoute.CreateHttpClient(_route);
         var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force);
         _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
-        foreach (var error in errors) AddTraffic($"LIST ERROR {error}");
+        foreach (var error in errors) AddTraffic($"LIST-ERROR {error}");
         StatusText.Text = $"Ad blocker: {_filters.NetworkCount:N0} blocking and {_filters.CosmeticCount:N0} hiding rules"
                           + (errors.Count > 0 ? $"; {errors.Count} list(s) not fetched." : ".");
     }

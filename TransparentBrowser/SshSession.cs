@@ -63,6 +63,8 @@ public sealed record SshLogin(string Host, int Port, string User, string Passwor
 /// <summary>Eén verbinding met een shell op een server.</summary>
 public sealed class SshSession : IDisposable
 {
+    /// <summary>De gebruiker vertrouwde de server niet; het scherm herkent deze tekst.</summary>
+    public const string Refused = "You did not trust this server.";
     private const int Most = 1 << 20; // Zoveel mag er onderweg zijn naar het scherm; daarna wacht de server.
     private SshClient? _client;
     private ShellStream? _shell;
@@ -113,7 +115,7 @@ public sealed class SshSession : IDisposable
         client.HostKeyReceived += (_, e) => { e.CanTrust = trust(SshHostKey.Judge(e.HostKeyName, e.FingerPrintSHA256, known)); refused = !e.CanTrust; };
         client.ErrorOccurred += (_, e) => End(Explain(e.Exception));
         try { await client.ConnectAsync(stop); }
-        catch (Exception) when (refused) { throw new OperationCanceledException("You did not trust this server."); }
+        catch (Exception) when (refused) { throw new OperationCanceledException(Refused); }
         _shell = client.CreateShellStream("xterm-256color", (uint)columns, (uint)rows, 0, 0, 65536);
         _shell.Closed += (_, _) => { };
         new Thread(ReadLoop) { IsBackground = true, Name = "SSH lezen" }.Start();
