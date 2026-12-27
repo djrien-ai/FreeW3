@@ -61,6 +61,7 @@ public partial class MainWindow
             await LoadFloatAsync(window);
             return;
         }
+        if (_fullTab is { } big && big != tab) LeaveFull(big);
         _tab = tab;
         TabList.SelectedItem = tab;
         TabList.ScrollIntoView(tab);
@@ -225,6 +226,7 @@ public partial class MainWindow
     {
         // In een terminal horen de toetsen bij de server, behalve wisselen van tabblad en het slot.
         if (_tab?.Inner is SshPage terminal && terminal.Takes(e.OriginalSource) && !(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && (e.Key == Key.Tab || e.Key == Key.L && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)))) return;
+        if (FullKey(_tab, e)) return;
         // F1 op een hulpmiddel toont meteen de uitleg daarvan.
         if (e.Key == Key.F1) { e.Handled = true; await OpenTabAsync(_tab?.Inner is ToolPage tool ? $"{StartPage.Help}#tool-{tool.Tool.Id}" : StartPage.Help); return; }
         if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || _tab is null) return;

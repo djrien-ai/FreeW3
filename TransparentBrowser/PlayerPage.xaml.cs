@@ -1,9 +1,11 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace TransparentBrowser;
 
@@ -23,6 +25,8 @@ public partial class PlayerPage : UserControl
         File = file;
         Screen.Child = _host;
         MessageText.Text = "Loading…";
+        _watch.Tick += (_, _) => Watch();
+        Loaded += (_, _) => Focus();
         _host.Ready += window =>
         {
             if (_player is not null) return;
@@ -33,7 +37,69 @@ public partial class PlayerPage : UserControl
         };
     }
 
-    public void Stop() { _player?.Dispose(); _host.Dispose(); }
+    // ---- Volledig scherm ----
+
+    public event Action? FullScreenAsked;
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private bool _full;
+    private CursorPoint _mouse;
+    private DateTime _moved;
+
+    /// <summary>De bediening gaat boven op het beeld, en verdwijnt als de muis stilstaat.</summary>
+    public void ShowFull(bool on)
+    {
+        if (on == _full) return;
+        _full = on;
+        FullButton.Content = on ? "\uE73F" : "\uE740";
+        FullButton.ToolTip = on ? "Exit full screen (Esc)" : "Full screen (F)";
+        AutomationProperties.SetName(FullButton, on ? "Exit full screen" : "Full screen");
+        if (on)
+        {
+            Layout.Children.Remove(ControlBar);
+            FullPopup.Child = ControlBar;
+            GetCursorPos(out _mouse);
+            _moved = DateTime.UtcNow;
+            _watch.Start();
+        }
+        else
+        {
+            _watch.Stop();
+            FullPopup.IsOpen = false;
+            FullPopup.Child = null;
+            ControlBar.Width = double.NaN;
+            Layout.Children.Insert(0, ControlBar);
+            Cursor = null;
+        }
+        Dispatcher.InvokeAsync(() => Focus(), DispatcherPriority.Input);
+    }
+
+    private void Watch()
+    {
+        // Boven het beeld van VLC komen er geen muisberichten binnen; de plaats van de muis is wel altijd te vragen.
+        if (GetCursorPos(out var now) && (Math.Abs(now.X - _mouse.X) > 2 || Math.Abs(now.Y - _mouse.Y) > 2)) (_mouse, _moved) = (now, DateTime.UtcNow);
+        bool busy = ControlBar.IsMouseOver || _dragging || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen;
+        bool show = (busy || DateTime.UtcNow - _moved < TimeSpan.FromSeconds(3)) && Window.GetWindow(this)?.IsActive == true;
+        if (show)
+        {
+            ControlBar.Width = Layout.ActualWidth;
+            ControlBar.Measure(new Size(Layout.ActualWidth, double.PositiveInfinity));
+            FullPopup.VerticalOffset = Layout.ActualHeight - ControlBar.DesiredSize.Height;
+        }
+        FullPopup.IsOpen = show;
+        Cursor = show ? null : Cursors.None;
+    }
+
+    private void Full_Click(object sender, RoutedEventArgs e) => FullScreenAsked?.Invoke();
+    private void Screen_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) { Focus(); if (e.ClickCount == 2) { e.Handled = true; FullScreenAsked?.Invoke(); } }
+
+    private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.None || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen) return;
+        if (e.Key == Key.F && !e.IsRepeat || e.Key == Key.Escape && _full) { e.Handled = true; FullScreenAsked?.Invoke(); }
+        else if (e.Key == Key.Space && !e.IsRepeat) { e.Handled = true; Play_Click(sender, e); }
+    }
+
+    public void Stop() { _watch.Stop(); FullPopup.IsOpen = false; _player?.Dispose(); _host.Dispose(); }
 
     private void Show(VlcState state)
     {
@@ -69,6 +135,9 @@ public partial class PlayerPage : UserControl
     private void Time_Down(object sender, MouseButtonEventArgs e) => _dragging = true;
     private void Time_Up(object sender, MouseButtonEventArgs e) { _dragging = false; _player?.Send($"time {(long)TimeSlider.Value}"); }
     private void Time_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_filling && !_dragging) _player?.Send($"time {(long)e.NewValue}"); }
+
+    [StructLayout(LayoutKind.Sequential)] private struct CursorPoint { public int X, Y; }
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out CursorPoint at);
 
     /// <summary>Een leeg zwart venster waarin het andere proces tekent.</summary>
     private sealed class VideoHost : HwndHost

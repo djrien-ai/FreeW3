@@ -21,6 +21,14 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Wachtwoorden komen er alleen in met een slot erop: anders kan elk programma onder je Windows-account ze lezen.</summary>
+    private bool EnsureLock()
+    {
+        if (Secrets.Vault is not null) return true;
+        if (MessageBox.Show(this, "FreeW3 only stores passwords behind a lock. Without one, anyone using your Windows account, and any program running under it, could read them.\n\nSet a lock now?", "Set a lock first", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes) ChangeLock();
+        return Secrets.Vault is not null;
+    }
+
     private void Key_Click(object sender, RoutedEventArgs e)
     {
         if (Passwords is not { } book) return;
@@ -67,6 +75,7 @@ public partial class MainWindow
             if (answer.RootElement.ValueKind != JsonValueKind.Object) { StatusText.Text = "There is no filled-in password on this page."; return; }
             string user = answer.RootElement.GetProperty("user").GetString() ?? "", password = answer.RootElement.GetProperty("password").GetString() ?? "";
             var host = SavedLogin.HostOf(page);
+            if (!EnsureLock()) { StatusText.Text = "Not saved: FreeW3 has no lock yet."; return; }
             if (MessageBox.Show(this, $"Save in the vault?\n\nSite: {host}\nUser: {(user.Length > 0 ? user : "(empty)")}", "Save password", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             StatusText.Text = book.Put(page, user, password, host) ? "Saved in the vault." : "This was already in the vault.";
             AllTabs.Select(t => t.Inner).OfType<PasswordPage>().FirstOrDefault()?.ShowList();
@@ -77,6 +86,6 @@ public partial class MainWindow
     private async Task ShowPasswordsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is PasswordPage) is { } open) { await ShowTabAsync(open); return; }
-        if (Passwords is { } book) await OpenInnerAsync(new PasswordPage(book), "Passwords");
+        if (Passwords is { } book) await OpenInnerAsync(new PasswordPage(book, EnsureLock), "Passwords");
     }
 }

@@ -91,7 +91,7 @@ public partial class MainWindow
                 var stored = await Files.AddAsync(data, name, from, stop.Token);
                 ShowDownloaded(stored);
             }
-            void Begin(string name) { active = new ActiveDownload(name, stop.Cancel); _active.Add(active); ShowFileCount(); StatusText.Text = $"Saving video: {name}"; }
+            void Begin(string name) { active = new ActiveDownload(name, stop.Cancel); BeginActive(active); StatusText.Text = $"Saving video: {name}"; }
 
             if (video.Kind == VideoKind.File)
             {
@@ -103,7 +103,7 @@ public partial class MainWindow
                 var end = Path.GetExtension(new Uri(video.Url).AbsolutePath).ToLowerInvariant();
                 Begin(StreamList.NameFor(title, FileKinds.Of("x" + end) == FileKind.Media ? end : kind == "video/webm" ? ".webm" : ".mp4"));
                 long total = answer.Content.Headers.ContentLength ?? 0;
-                await using var data = new CountingStream(await answer.Content.ReadAsStreamAsync(stop.Token), have => Dispatcher.InvokeAsync(() => active!.Text = total > 0 ? $"{100 * have / total}% of {FileKinds.SizeText(total)}" : FileKinds.SizeText(have)));
+                await using var data = new CountingStream(await answer.Content.ReadAsStreamAsync(stop.Token), have => Dispatcher.InvokeAsync(() => active?.Report(have, total)));
                 await KeepAsync(data, active!.Name);
                 return;
             }
@@ -121,9 +121,9 @@ public partial class MainWindow
             async Task StreamAsync(string list, Uri at, string extra)
             {
                 var (parts, mp4) = StreamList.Parts(list, at);
-                if (active is not null) { _active.Remove(active); active = null; }
+                if (active is not null) { EndActive(active); active = null; }
                 Begin(StreamList.NameFor(title + extra, mp4 ? extra.Length > 0 ? ".m4a" : ".mp4" : extra.Length > 0 ? ".aac" : ".ts"));
-                await using var data = new PartsStream(http, parts, Allowed, (done, size) => Dispatcher.InvokeAsync(() => { if (active is not null) active.Text = $"part {done} of {parts.Count}, {FileKinds.SizeText(size)}"; }), stop.Token);
+                await using var data = new PartsStream(http, parts, Allowed, (done, size) => Dispatcher.InvokeAsync(() => active?.ReportParts(done, parts.Count, size)), stop.Token);
                 await KeepAsync(data, active!.Name);
             }
             await StreamAsync(text, home, "");
@@ -136,11 +136,11 @@ public partial class MainWindow
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or FormatException or KeyNotFoundException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException or System.Security.Cryptography.CryptographicException)
         {
             StatusText.Text = $"Could not save video: {ex.Message}";
+            if (active is not null) ShowDownloadMessage(StatusText.Text, null);
         }
         finally
         {
-            if (active is not null) _active.Remove(active);
-            ShowFileCount();
+            if (active is not null) EndActive(active);
         }
     }
 

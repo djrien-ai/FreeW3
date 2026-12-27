@@ -41,6 +41,7 @@ public partial class MainWindow
     {
         if (_locked || Secrets.Vault is null) return;
         _locked = true;
+        LeaveAllFull();
         SaveHistory();
         var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
         var quiet = Cores.Where(c => !c.IsMuted).ToList();
@@ -97,7 +98,8 @@ public partial class MainWindow
 
     private void RemoveLock()
     {
-        if (MessageBox.Show(this, "Remove the lock? History, settings and sign-ins will then be on this PC without your password again.", "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Remove the lock? History, settings and sign-ins will then be on this PC without your password again."
+            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             Secrets.Convert(DataFolder, open: true);

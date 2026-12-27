@@ -15,6 +15,7 @@
     <Compile Include="..\TransparentBrowser\Vault.cs" />
     <Compile Include="..\TransparentBrowser\Secrets.cs" />
     <Compile Include="..\TransparentBrowser\FileStore.cs" />
+    <Compile Include="..\TransparentBrowser\Transfer.cs" />
     <Compile Include="..\TransparentBrowser\Backup.cs" />
     <Compile Include="..\TransparentBrowser\Updater.cs" />
     <Compile Include="..\TransparentBrowser\DeviceKey.cs" />

@@ -17,12 +17,14 @@ public sealed record LoginRow(SavedLogin Login, string Advice)
 public partial class PasswordPage : UserControl
 {
     private readonly PasswordBook _book;
+    private readonly Func<bool> _locked;
     private SavedLogin? _now;
 
-    public PasswordPage(PasswordBook book)
+    /// <param name="locked">Zorgt dat er een slot is; vraagt er zo nodig een te zetten.</param>
+    public PasswordPage(PasswordBook book, Func<bool> locked)
     {
         InitializeComponent();
-        _book = book;
+        (_book, _locked) = (book, locked);
         Loaded += (_, _) => ShowList();
     }
 
@@ -31,7 +33,7 @@ public partial class PasswordPage : UserControl
     public void ShowList()
     {
         IntroText.Text = "Stored encrypted, only on this PC. You fill in on the site itself with the key button next to the address."
-            + (Secrets.Vault is null ? " Note: FreeW3 has no lock yet, so anyone using your Windows account, and any program running under it, can get at them. Set a lock in Settings." : "");
+            + (Secrets.Vault is null ? " FreeW3 has no lock yet. You need one before you can save passwords here: without it, anyone using your Windows account, and any program running under it, could read them." : "");
         var text = SearchBox.Text.Trim();
         List.ItemsSource = _book.Logins.Where(l => text.Length == 0 || $"{l.Host} {l.User} {l.Name}".Contains(text, StringComparison.CurrentCultureIgnoreCase)).Select(l => new LoginRow(l, _book.Advice(l))).ToList();
         ExportButton.IsEnabled = _book.Logins.Count > 0;
@@ -80,6 +82,7 @@ public partial class PasswordPage : UserControl
         if (SavedLogin.HostOf(url).Length == 0 || Password.Length == 0) { Say("Enter an address and a password."); return; }
         var fresh = new SavedLogin { Url = url, User = UserBox.Text.Trim() };
         if (_book.Logins.Any(l => l != login && l.Key == fresh.Key)) { Say("There is already a login for this site and user."); return; }
+        if (!_locked()) { Say("Not saved: FreeW3 has no lock yet."); return; }
         if (login.Password != Password) login.Changed = DateTime.Now;
         (login.Url, login.User, login.Password, login.Note) = (url, fresh.User, Password, NoteBox.Text);
         if (!_book.Logins.Contains(login)) _book.Logins.Add(login);
@@ -126,6 +129,7 @@ public partial class PasswordPage : UserControl
 
     private void Import_Click(object sender, RoutedEventArgs e)
     {
+        if (!_locked()) { Say("Not imported: FreeW3 has no lock yet."); return; }
         if (MessageBox.Show(Owner, "First make a list in the other browser:\n\nChrome: chrome://password-manager/settings, Export passwords\nEdge: edge://wallet/passwords, the three dots, Export passwords\n\nThat file is readable by anyone. FreeW3 offers to erase it afterwards.\n\nNow choose the file.",
                 "Compare", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
         var dialog = new OpenFileDialog { Title = "Password list", Filter = "Lists|*.csv" };

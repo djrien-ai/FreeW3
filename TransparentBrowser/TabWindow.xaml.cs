@@ -13,6 +13,10 @@ public partial class TabWindow : Window
 
     public BrowserTab Tab { get; private set; }
 
+    /// <summary>Volledig scherm voor dit losse venster.</summary>
+    public FullScreen Full => _full ??= new FullScreen(this, on => TopArea.Visibility = on ? Visibility.Collapsed : Visibility.Visible);
+    private FullScreen? _full;
+
     /// <summary>Sluiten zonder het tabblad te sluiten: het gaat terug naar het hoofdvenster.</summary>
     public bool Docking { get; set; }
 
@@ -82,6 +86,7 @@ public partial class TabWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Application.Current.MainWindow is MainWindow main && main.FullKey(Tab, e)) return;
         if (Keyboard.Modifiers != ModifierKeys.Control || Tab.Inner is SshPage terminal && terminal.Takes(e.OriginalSource)) return;
         if (e.Key == Key.W) { e.Handled = true; Close(); }
         if (e.Key == Key.L && Tab.Inner is null) { e.Handled = true; AddressBox.Focus(); AddressBox.SelectAll(); }

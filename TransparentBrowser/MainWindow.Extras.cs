@@ -55,7 +55,13 @@ public partial class MainWindow
             return;
         }
         if (document.Stored is { } stored && AllTabs.FirstOrDefault(t => t.Inner is PlayerPage p && p.File == stored) is { } open) { await ShowTabAsync(open); return; }
-        try { await OpenInnerAsync(new PlayerPage(folder, document.Open(), document.Stored), document.Name); StatusText.Text = $"{document.Name}, played by VLC."; }
+        try
+        {
+            var player = new PlayerPage(folder, document.Open(), document.Stored);
+            player.FullScreenAsked += () => { if (AllTabs.FirstOrDefault(t => t.Inner == player) is { } tab) ToggleFull(tab); };
+            await OpenInnerAsync(player, document.Name);
+            StatusText.Text = $"{document.Name}, played by VLC.";
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not play: {ex.Message}"; }
     }
 

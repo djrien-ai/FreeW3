@@ -151,6 +151,8 @@ public partial class MainWindow
     private async Task StopBrowserAsync()
     {
         var views = AllTabs.Select(t => t.View).OfType<Microsoft.Web.WebView2.Wpf.WebView2>().ToList();
+        if (_fullTab is { Inner: null } || _floats.Any(f => f.Tab.Inner is null && f.Full.On)) LeaveAllFull();
+        foreach (var active in _active.ToList()) active.EngineGone?.Invoke();
         foreach (var tab in AllTabs) if (tab.Inner is null) tab.Shut();
         // Ook de terminal draait op de motor en zou hem anders openhouden.
         bool terminals = false;
@@ -221,6 +223,7 @@ public partial class MainWindow
         };
         core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
+        core.ContainsFullScreenElementChanged += (_, _) => PageFullScreen(tab, core);
         core.DownloadStarting += (_, args) => FollowDownload(args);
         core.HistoryChanged += (_, _) => { if (tab == _tab) ShowNavigation(); tab.Float?.Refresh(); };
         core.SourceChanged += (_, args) =>
@@ -476,6 +479,7 @@ public partial class MainWindow
             if (DocPage.Of(tab.StartUrl) is { } document) DocPage.Remove(document);
         }
         _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
+        HideDownloadBar(); // Daar kan nog een naam uit de privésessie staan.
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
         _traffic.Clear();
         for (int i = 0; i < _beforePrivate.Count; i++)

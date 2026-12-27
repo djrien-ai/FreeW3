@@ -17,16 +17,18 @@ public partial class MainWindow
     {
         if (_settings.Container) { KeepInside(args); return; }
         var download = args.DownloadOperation;
-        download.StateChanged += (_, _) =>
+        Track(download, Path.GetFileName(args.ResultFilePath), (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); return Task.CompletedTask; });
+
+        void Remember()
         {
-            if (download.State != CoreWebView2DownloadState.Completed || !Downloads().Add(download.ResultFilePath) || _settings.PrivacyEnabled) return;
+            if (!Downloads().Add(download.ResultFilePath) || _settings.PrivacyEnabled) return;
             try
             {
                 Directory.CreateDirectory(DataFolder);
                 Secrets.Write(DownloadList, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(_downloads)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { }
-        };
+        }
     }
 
     private HashSet<string> Downloads()

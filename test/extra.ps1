@@ -75,6 +75,22 @@ Click (Id (Main) 'VLCAdd'); for ($i=0; $i -lt 90; $i++) { sleep 2; $s = (Id (Mai
 Say "op schijf: $([int]((Get-ChildItem "$data\onderdelen\VLC" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)) MB"
 Menu 'Files in FreeW3'; Kies 'proef.avi'; Click (Id (Main) 'OpenButton'); sleep 9; Shot 'ex-vlc'; $t1 = (Id (Main) 'TimeText').Current.Name; Say "tijd: $t1; processen: $(@(Get-Process FreeW3).Count); leesbare kopie: $(@(Get-ChildItem "$data\werk" -Recurse -File -ErrorAction SilentlyContinue).Count)"
 Click (Id (Main) 'PlayButton'); sleep 2; $a1 = (Id (Main) 'TimeText').Current.Name; sleep 2; Say "pauze houdt: $($a1 -eq (Id (Main) 'TimeText').Current.Name) $a1"; (Id (Main) 'TimeSlider').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(15000); sleep 2; Say "gesprongen: $((Id (Main) 'TimeText').Current.Name)"; Click (Id (Main) 'PlayButton'); sleep 8; Say "einde: $((Id (Main) 'TimeText').Current.Name)"; Click (Id (Main) 'PlayButton'); sleep 3; Say "opnieuw: $((Id (Main) 'TimeText').Current.Name)"; Shot 'ex-vlc2'
+Say '== volledig scherm'
+$sch = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+function Maat { $r = (Main).Current.BoundingRectangle; "$([int]$r.X),$([int]$r.Y) $([int]$r.Width)x$([int]$r.Height)" }
+function Vol { $r = (Main).Current.BoundingRectangle; $r.X -eq 0 -and $r.Y -eq 0 -and $r.Width -eq $sch.Width -and $r.Height -eq $sch.Height }
+$voor = Maat; Say "scherm $($sch.Width)x$($sch.Height); venster $voor"
+Click (Id (Main) 'FullButton'); sleep 2; Say "speler vult het scherm: $(Vol) $(Maat); balk weg: $(-not (Id (Main) 'AddressBox'))"; Shot 'vs-speler'; sleep 5; Shot 'vs-stil'
+Muis 500 300; sleep 1; Say "bediening terug: $([bool](El $A::RootElement $A::NameProperty 'Exit full screen'))"; Shot 'vs-muis'
+Toets '{ESC}'; sleep 2; Say "na Esc zoals voorheen: $($voor -eq (Maat)); $([bool](Id (Main) 'FullButton'))"; Shot 'vs-terug'
+$r = (Id (Main) 'PlayerPage').Current.BoundingRectangle; $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 3); foreach ($n in 1,2) { [void][M]::SetCursorPos($x, $y); [M]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(4,0,0,0,[UIntPtr]::Zero); sleep -m 80 }; sleep 2; Say "dubbelklik: $(Vol)"
+Toets 'f'; sleep 2; Say "toets F terug: $($voor -eq (Maat))"
+(Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Normal'); sleep 1; $klein = Maat; Toets '{F11}'; sleep 2; Say "F11 vanuit klein venster: $(Vol)"; Toets '{F11}'; sleep 2; Say "terug: $($klein -eq (Maat)) $klein $(Maat)"; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized'); sleep 1
+$web = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8598/'); $l.Start(); while ($true) { $c = $l.GetContext(); $c.Response.ContentType = 'text/html'; $b = [Text.Encoding]::UTF8.GetBytes('<title>vol</title><body style="margin:0"><button id=k style="width:100%;height:100vh;font-size:40px" onclick="document.fullscreenElement?document.exitFullscreen():this.requestFullscreen()">maak groot</button>'); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close() } }
+sleep 3; Toets '^t'; sleep 5; (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('http://localhost:8598/'); Click (Nm (Main) 'Go'); sleep 5
+Muis 500 450; sleep 2; Say "site vult het scherm: $(Vol)"; Shot 'vs-site'; Toets '{ESC}'; sleep 2; Say "Esc op de site: $(-not (Vol)) $($voor -eq (Maat))"; Shot 'vs-site-terug'
+Muis 500 450; sleep 2; Say "opnieuw groot: $(Vol)"; Toets '{F11}'; sleep 2; Say "F11 stopt ook de site: $(-not (Vol))"; Muis 500 450; sleep 2; Say "daarna kan het weer: $(Vol)"; Toets '^+{TAB}'; sleep 3; Say "ander tabblad: $(-not (Vol))"
+Stop-Job $web; Remove-Job $web -Force; foreach ($n in 1..6) { if ((Id (Main) 'PlayerPage') -and -not (Id (Main) 'PlayerPage').Current.IsOffscreen) { break }; Toets '^{TAB}'; sleep 1 }; Say "speler weer voor: $([bool](Id (Main) 'PlayerPage'))"
 (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; sleep 4; Say "na sluiten processen: $(@(Get-Process FreeW3).Count)"
 Say '== torrents'
 Menu 'Torrents'; Say "status: $((Id (Main) 'StateText').Current.Name)"; Val (Main) 'MagnetBox' 'onzin'; Click (Id (Main) 'AddButton'); sleep 1; Say "onzin: $((Id (Main) 'StateText').Current.Name)"

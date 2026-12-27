@@ -1,6 +1,6 @@
 <UserControl x:Class="TransparentBrowser.FilesPage"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="FilesPage" AutomationProperties.Name="Files" AllowDrop="True" Drop="Page_Drop" DragOver="Page_DragOver">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:TransparentBrowser" AutomationProperties.AutomationId="FilesPage" AutomationProperties.Name="Files" AllowDrop="True" Drop="Page_Drop" DragOver="Page_DragOver">
     <UserControl.Resources>
         <Style x:Key="Row" TargetType="ListViewItem" BasedOn="{StaticResource {x:Static GridView.GridViewItemContainerStyleKey}}">
             <Setter Property="ToolTip" Value="{Binding}"/>
@@ -26,13 +26,10 @@
                 <TextBox x:Name="NameBox" Width="320" Margin="0,0,8,0" AutomationProperties.Name="New name" KeyDown="Name_KeyDown"/>
                 <Button Content="Save" Click="RenameSave_Click"/>
             </StackPanel>
-            <ItemsControl x:Name="ActiveList">
+            <ItemsControl x:Name="ActiveList" Focusable="False" Margin="0,0,0,6">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,0,0,6">
-                            <Button DockPanel.Dock="Right" Content="Stop" Click="Cancel_Click"/>
-                            <TextBlock VerticalAlignment="Center"><Run Text="Downloading: "/><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Text, Mode=OneWay}"/></TextBlock>
-                        </DockPanel>
+                        <local:DownloadRow/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

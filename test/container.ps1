@@ -75,6 +75,33 @@ Go 'http://localhost:8504/koek'; sleep 4; Go 'http://localhost:8504/dl/proef.ps1
 Go 'http://localhost:8504/dl/setup.exe'; sleep 5; Go 'http://localhost:8504/dl/groot.bin'; sleep 8
 Say "in map Downloads: $(@(Get-ChildItem "$env:USERPROFILE\Downloads" -File).Count); inhoud leesbaar op schijf: $(Lek $geheim); naam leesbaar: $(Lek 'proef.ps1')"
 Click (Id (Main) 'FilesButton'); sleep 3; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Shot 'ct-lijst'
+Say '== voortgang van een download'
+$traag = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8599/'); $l.Start(); $broken = $false
+  while ($true) { $c = $l.GetContext(); $r = $c.Response; $u = $c.Request.Url.AbsolutePath; $size = 24000000; $from = 0
+    try {
+      $r.ContentType = 'application/octet-stream'; $r.AddHeader('Content-Disposition', "attachment; filename=$($u.Trim('/'))"); $r.AddHeader('ETag', '"abc"'); $r.AddHeader('Accept-Ranges', 'bytes')
+      if ($c.Request.Headers['Range'] -match 'bytes=(\d+)-') { $from = [int]$Matches[1]; $r.StatusCode = 206; $r.AddHeader('Content-Range', "bytes $from-$($size - 1)/$size") }
+      if ($u -eq '/onbekend.bin') { $r.SendChunked = $true } else { $r.ContentLength64 = $size - $from }
+      $b = New-Object byte[] 200000; for ($n = $from; $n -lt $size; $n += $b.Length) { $r.OutputStream.Write($b, 0, [Math]::Min($b.Length, $size - $n)); $r.OutputStream.Flush(); Start-Sleep -Milliseconds 100
+        if ($u -eq '/breuk.bin' -and -not $broken -and $n -gt 6000000) { $broken = $true; $r.Abort(); break } }
+      $r.Close() } catch { } } }
+sleep 3
+function Rij { $e = Id (Main) 'DownloadStateText'; if ($e) { $e.Current.Name } else { '(geen)' } }
+function Knoop($id) { $e = Id (Main) $id; if ($e) { Click $e } else { Say "FOUT geen $id" } }
+function Wacht($s) { for ($i = 0; $i -lt $s; $i++) { if (-not (Id (Main) 'DownloadStateText')) { return $i }; sleep 1 }; "nog bezig: $(Rij)" }
+Go 'http://localhost:8599/traag.bin'; sleep 1; Say "na 1 s: $(Rij)"; sleep 4; Say "na 5 s: $(Rij); balk: $((Id (Main) 'DownloadProgress').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value -gt 0); badge: $((Id (Main) 'FilesBadge').Current.Name)"; Shot 'vg-bezig'
+Knoop 'PauseDownloadButton'; sleep 2; $a1 = Rij; sleep 3; Say "gepauzeerd: $a1; blijft staan: $($a1 -eq (Rij)); knop: $((Id (Main) 'PauseDownloadButton').Current.Name)"; Shot 'vg-pauze'
+Knoop 'PauseDownloadButton'; sleep 3; Say "verder: $(Rij)"; Knoop 'FilesButton'; sleep 2; Shot 'vg-files'; Say "klaar na $(Wacht 60) s; $(Status)"; Shot 'vg-klaar'
+Go 'http://localhost:8599/stop.bin'; sleep 3; Say "voor stop: $(Rij)"; Knoop 'StopDownloadButton'; sleep 2; Say "na stop: $(Rij); $(Status)"
+Go 'http://localhost:8599/pauzestop.bin'; sleep 3; Knoop 'PauseDownloadButton'; sleep 2; Knoop 'StopDownloadButton'; sleep 2; Say "gepauzeerd en dan stop: $(Rij); $(Status)"
+sleep 25; Go 'http://localhost:8599/breuk.bin'; sleep 8; Say "verbinding weg: $(Rij); $(Status)"; Shot 'vg-breuk'; if ((Id (Main) 'PauseDownloadButton').Current.Name -eq 'Resume') { Knoop 'PauseDownloadButton' }; sleep 2; Say "hervat: $(Rij)"; Say "klaar na $(Wacht 60) s; $(Status)"
+Go 'http://localhost:8599/onbekend.bin'; sleep 4; Say "grootte onbekend: $(Rij); badge: $((Id (Main) 'FilesBadge').Current.Name)"; Shot 'vg-onbekend'; Say "klaar na $(Wacht 60) s; $(Status)"
+Toets '^t'; sleep 5; Go 'http://localhost:8599/twee1.bin'; sleep 2; Knoop 'PauseDownloadButton'; Go 'http://localhost:8504/dl/groot2.bin'; sleep 1; Shot 'vg-twee'; sleep 4; Click (Nm (Main) 'Hide downloads'); sleep 2; Say "verborgen: $(Rij); badge: $((Id (Main) 'FilesBadge').Current.Name)"
+Toets '^w'; sleep 3; Say "tabbladen: $(Tabs)"; Say "tabblad van de download dicht; badge: $((Id (Main) 'FilesBadge').Current.Name)"; Knoop 'FilesButton'; sleep 2; Say "rij: $(Rij)"; Knoop 'StopDownloadButton'; sleep 2; Say "na stop: $(Rij) badge: $((Id (Main) 'FilesBadge').Current.Name)"
+Knoop 'FilesButton'; sleep 2; $lijst = (Lijst | % { $_.Current.Name }) -join ' | '; Say "lijst: $lijst"
+Stop-Job $traag; Remove-Job $traag -Force
+foreach ($n in 'traag.bin','breuk.bin','onbekend.bin','groot2.bin') { Kies $n; Click (Id (Main) 'RemoveButton'); $v = DWin 'Remove' 6; if ($v) { MuisOp (Nm $v 'Yes') }; sleep 1 }
+Say "over: $((Lijst | % { $_.Current.Name }) -join ' | ')"
 Say '== openen'
 Kies 'proef.ps1'; Click (Id (Main) 'OpenButton'); sleep 8; Say "adres: $(Address)"; Shot 'ct-editor'
 Muis 500 450; Toets '^{END}'; Toets 'Get-Date'; Toets '^s'; sleep 2; Say "na bewaren: $(Status)"; Shot 'ct-editor2'

@@ -661,6 +661,25 @@ Zet("WebView2/half", "rest van een afgebroken keer");
 await Secrets.UnsealAsync(root);
 Check("Profiel: komt volledig terug, zonder cache en resten", File.ReadAllText(Path.Combine(root, "WebView2/EBWebView/Default/Network/Cookies")) == "koekje" && File.Exists(Path.Combine(root, "Extensions/ext/manifest.json")) && File.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Leeg é/x"))
     && !Directory.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Cache")) && !File.Exists(Path.Combine(root, "WebView2/half")) && !Secrets.HasArchive(root));
+// Voortgang van downloads.
+var tick = TimeSpan.Zero; int pausedTimes = 0, resumedTimes = 0; string? heard = null;
+var load = new ActiveDownload("film.mp4", () => { }, () => pausedTimes++, () => resumedTimes++, () => tick); load.PropertyChanged += (_, _) => heard = load.Text;
+Check("Voortgang: begint meteen", load.Text == "Starting…" && load.Unknown && load.CanPause && load.PauseText == "Pause");
+for (int i = 0; i <= 40; i++) { tick = TimeSpan.FromMilliseconds(250 * i); load.Report(i * 2_500_000L, 200_000_000); }
+Check("Voortgang: percentage, grootte, snelheid en tijd", load.Text == "50% · 100 MB of 200 MB · 10 MB/s · 10 s left" && load.Percent == 50 && !load.Unknown && heard == load.Text);
+tick += TimeSpan.FromSeconds(12); load.Tick(); Check("Voortgang: stilstand is te zien", load.Text == "50% · 100 MB of 200 MB · waiting for the server");
+load.PauseOrResume(); load.Enter(TransferPhase.Paused); Check("Voortgang: pauze", pausedTimes == 1 && load.Text == "Paused · 50% · 100 MB of 200 MB" && load.PauseText == "Resume");
+tick += TimeSpan.FromMinutes(5); load.PauseOrResume(); load.Enter(TransferPhase.Busy);
+for (int i = 1; i <= 8; i++) { tick += TimeSpan.FromMilliseconds(250); load.Report(100_000_000 + i * 250_000L, 200_000_000); }
+Check("Voortgang: na een pauze telt de pauze niet mee", resumedTimes == 1 && load.Text == "51% · 102 MB of 200 MB · 1 MB/s · 2 min left");
+load.Enter(TransferPhase.Lost); Check("Voortgang: verbinding weg", load.Text.StartsWith("Connection lost · 51%") && load.PauseText == "Resume");
+load.Enter(TransferPhase.Busy); load.Report(200_000_000, 200_000_000); Check("Voortgang: het einde komt altijd in beeld", load.Percent == 100);
+load.Enter(TransferPhase.Encrypting); tick += TimeSpan.FromSeconds(1); load.Report(50_000_000, 200_000_000); Check("Voortgang: versleutelen", load.Text == "Encrypting: 25%" && !load.CanPause);
+var loose = new ActiveDownload("x", () => { }, clock: () => tick); for (int i = 0; i <= 8; i++) { tick += TimeSpan.FromMilliseconds(250); loose.Report(i * 250_000L, 0); }
+Check("Voortgang: grootte niet bekend", loose.Text == "2 MB · 1 MB/s" && loose.Unknown && !loose.CanPause && ActiveDownload.Together([load, loose]) is null && ActiveDownload.Together([load]) == 25 && ActiveDownload.Together([]) is null);
+tick += TimeSpan.FromSeconds(1); loose.ReportParts(3, 12, 3_000_000); Check("Voortgang: stream in stukken", loose.Percent == 25 && loose.Text.StartsWith("25% · 3 MB") && !loose.Text.Contains("left"));
+Check("Voortgang: resterende tijd", ActiveDownload.Left(TimeSpan.FromSeconds(0.2)) == "1 s left" && ActiveDownload.Left(TimeSpan.FromSeconds(61)) == "2 min left" && ActiveDownload.Left(TimeSpan.FromMinutes(80)) == "1 h 20 min left" && ActiveDownload.Left(TimeSpan.FromDays(3)) == "more than a day left");
+
 // Tweede exemplaar: na een stroompanne mag niets verloren zijn.
 bool Fails(Action action) { try { action(); return false; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.Cryptography.CryptographicException) { return true; } }
 var indexFile = Path.Combine(root, "bestanden", "index.dat"); int Bins() => Directory.GetFiles(Path.Combine(root, "bestanden"), "*.bin").Length; bool Same(string f) => File.ReadAllBytes(f).AsSpan().SequenceEqual(File.ReadAllBytes(f + ".bak"));

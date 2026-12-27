@@ -23,6 +23,9 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }
 
+    /// <summary>De pagina zelf heeft volledig scherm gevraagd.</summary>
+    public bool PageIsFull { get; set; }
+
     /// <summary>De laatste regel van dit tabblad in de geschiedenis.</summary>
     public HistoryEntry? Visit { get; set; }
     public CoreWebView2? Core => View?.CoreWebView2;

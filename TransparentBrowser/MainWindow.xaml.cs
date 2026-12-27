@@ -43,6 +43,8 @@ public partial class MainWindow : Window
         StartLock();
         EmptyWorkFolder();
         _downloadBarTimer.Tick += (_, _) => HideDownloadBar();
+        _activeTimer.Tick += (_, _) => WatchActive();
+        ActiveList.ItemsSource = _active;
         StartPage.OwnImage = Path.Combine(DataFolder, "startpagina", "achtergrond.jpg");
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;

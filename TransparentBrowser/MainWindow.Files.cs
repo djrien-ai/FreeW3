@@ -4,22 +4,13 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
 namespace TransparentBrowser;
-
-/// <summary>Een download die nog loopt.</summary>
-public sealed class ActiveDownload(string name, Action cancel) : INotifyPropertyChanged
-{
-    private string _text = "";
-    public string Name => name;
-    public string Text { get => _text; set { _text = value; PropertyChanged?.Invoke(this, new(nameof(Text))); } }
-    public void Cancel() => cancel();
-    public event PropertyChangedEventHandler? PropertyChanged;
-    public override string ToString() => $"{name}: {Text}";
-}
 
 // De container: downloads blijven versleuteld binnen FreeW3 tot je ze exporteert.
 public partial class MainWindow
@@ -28,6 +19,7 @@ public partial class MainWindow
     private FileStore Files => _files ??= new FileStore(DataFolder);
     private readonly ObservableCollection<ActiveDownload> _active = new();
     private readonly DispatcherTimer _downloadBarTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly DispatcherTimer _activeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     /// <summary>Hier staan leesbare kopieën zolang een ander programma ze nodig heeft. Bij het starten en sluiten gaat alles eruit weg.</summary>
     private static string WorkFolder => Path.Combine(DataFolder, "werk");
@@ -42,52 +34,102 @@ public partial class MainWindow
 
     private void KeepInside(CoreWebView2DownloadStartingEventArgs args)
     {
-        var download = args.DownloadOperation;
         var name = FileKinds.CleanName(Path.GetFileName(args.ResultFilePath));
-        var from = Uri.TryCreate(download.Uri, UriKind.Absolute, out var uri) ? uri.Host : "";
+        var from = Uri.TryCreate(args.DownloadOperation.Uri, UriKind.Absolute, out var uri) ? uri.Host : "";
         var folder = Path.Combine(WorkFolder, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         var file = Path.Combine(folder, "download");
         args.ResultFilePath = file;
         args.Handled = true; // Onze eigen lijst in plaats van het venstertje van Edge.
-        var active = new ActiveDownload(name, download.Cancel);
-        _active.Add(active);
-        ShowFileCount();
-        StatusText.Text = $"Downloading: {name}";
-        var shown = Stopwatch.StartNew();
-        download.BytesReceivedChanged += (_, _) =>
+        Track(args.DownloadOperation, name, async (active, stop) =>
         {
-            if (shown.ElapsedMilliseconds < 300) return;
-            shown.Restart();
-            long total = (long)(download.TotalBytesToReceive ?? 0), have = download.BytesReceived;
-            active.Text = total > 0 ? $"{100 * have / total}% of {FileKinds.SizeText(total)}" : FileKinds.SizeText(have);
-        };
-        download.StateChanged += async (_, _) =>
-        {
-            if (download.State == CoreWebView2DownloadState.InProgress) return;
-            try
+            active.Enter(TransferPhase.Encrypting);
+            StoredFile stored;
+            await using (var data = File.OpenRead(file))
             {
-                if (download.State == CoreWebView2DownloadState.Completed)
-                {
-                    active.Text = "encrypting…";
-                    StoredFile stored;
-                    await using (var data = File.OpenRead(file)) stored = await Files.AddAsync(data, name, from);
-                    ShowDownloaded(stored);
-                    // De motor houdt zelf ook een lijst van downloads bij, met de namen leesbaar op schijf.
-                    if (AnyCore is { } core) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DownloadHistory);
-                }
-                else StatusText.Text = download.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled ? $"Download stopped: {name}" : $"Could not download: {name} ({Explain(download.InterruptReason)})";
+                long size = data.Length;
+                await using var counted = new CountingStream(data, have => Dispatcher.InvokeAsync(() => active.Report(have, size)));
+                stored = await Files.AddAsync(counted, name, from, stop);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Could not save: {name}. {ex.Message}"; }
-            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { } // De motor stopte net.
-            finally
-            {
-                PutAway(file);
-                _active.Remove(active);
-                ShowFileCount();
-            }
-        };
+            ShowDownloaded(stored);
+            // De motor houdt zelf ook een lijst van downloads bij, met de namen leesbaar op schijf.
+            if (AnyCore is { } core) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DownloadHistory);
+        }, () => PutAway(file));
     }
+
+    /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>
+    /// <param name="completed">Wat er gebeurt als alles binnen is.</param>
+    /// <param name="cleanup">Loopt altijd, ook na een fout.</param>
+    private void Track(CoreWebView2DownloadOperation download, string name, Func<ActiveDownload, CancellationToken, Task> completed, Action? cleanup = null)
+    {
+        var stop = new CancellationTokenSource();
+        bool over = false;
+        static void Engine(Action act) { try { act(); } catch (Exception ex) when (ex is InvalidOperationException or COMException) { } } // De motor stopte net.
+        // De motor meldt het niet altijd als een gepauzeerde of afgebroken download gestopt wordt. Daarom hier zelf afronden.
+        ActiveDownload active = null!;
+        active = new ActiveDownload(name, () => { stop.Cancel(); Engine(download.Cancel); End($"Download stopped: {name}"); }, () => Engine(download.Pause), () => Engine(download.Resume));
+        active.EngineGone = () => End("A download stopped because the browser engine restarted.");
+        BeginActive(active);
+        StatusText.Text = $"Downloading: {name}";
+        download.BytesReceivedChanged += (_, _) => { if (!over) active.Report(download.BytesReceived, (long)(download.TotalBytesToReceive ?? 0)); };
+        download.StateChanged += (_, _) =>
+        {
+            if (over) return;
+            var reason = download.InterruptReason;
+            if (download.State == CoreWebView2DownloadState.InProgress) active.Enter(TransferPhase.Busy);
+            else if (download.State == CoreWebView2DownloadState.Completed) _ = FinishAsync();
+            else if (reason == CoreWebView2DownloadInterruptReason.UserPaused) active.Enter(TransferPhase.Paused);
+            else if (reason == CoreWebView2DownloadInterruptReason.UserCanceled) End($"Download stopped: {name}");
+            else if (download.CanResume && reason.ToString() is var why && (why.StartsWith("Network") || why.StartsWith("Server"))) { active.Enter(TransferPhase.Lost); StatusText.Text = $"Connection lost: {name}. Press Resume to continue."; ShowActive(); }
+            else End($"Could not download: {name} ({Explain(reason)})", failed: true);
+        };
+
+        void End(string text, bool failed = false)
+        {
+            if (over) return;
+            over = true;
+            StatusText.Text = text;
+            if (failed) ShowDownloadMessage(text, null);
+            Close();
+        }
+
+        async Task FinishAsync()
+        {
+            over = true;
+            try { await completed(active, stop.Token); }
+            catch (OperationCanceledException) { StatusText.Text = $"Download stopped: {name}"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Could not save: {name}. {ex.Message}"; ShowDownloadMessage(StatusText.Text, null); }
+            catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+            finally { Close(); }
+        }
+
+        void Close()
+        {
+            EndActive(active);
+            cleanup?.Invoke();
+            stop.Dispose();
+        }
+    }
+
+    // ---- Wat er loopt ----
+
+    private void BeginActive(ActiveDownload active)
+    {
+        _active.Add(active);
+        ShowActive();
+        _activeTimer.Start();
+    }
+
+    private void EndActive(ActiveDownload active)
+    {
+        _active.Remove(active);
+        if (_active.Count == 0) { _activeTimer.Stop(); ActiveBar.Visibility = Visibility.Collapsed; }
+        ShowFileCount();
+    }
+
+    private void ShowActive() { ActiveBar.Visibility = Visibility.Visible; ShowFileCount(); }
+    private void ActiveClose_Click(object sender, RoutedEventArgs e) => ActiveBar.Visibility = Visibility.Collapsed; // Loopt gewoon verder; te zien bij Files.
+    private void WatchActive() { foreach (var active in _active) active.Tick(); ShowFileCount(); }
 
     private static string Explain(CoreWebView2DownloadInterruptReason reason) => reason switch
     {
@@ -100,20 +142,47 @@ public partial class MainWindow
     private void ShowDownloaded(StoredFile file)
     {
         StatusText.Text = $"Downloaded into FreeW3: {file.Name}";
-        DownloadText.Text = $"{file.Name} is stored encrypted in FreeW3.";
-        DownloadOpenButton.Tag = file;
-        DownloadBar.Visibility = Visibility.Visible;
-        _downloadBarTimer.Stop();
-        _downloadBarTimer.Start();
+        ShowDownloadMessage($"{file.Name} is stored encrypted in FreeW3.", file);
     }
 
-    private async void DownloadOpen_Click(object sender, RoutedEventArgs e) { HideDownloadBar(); if (DownloadOpenButton.Tag is StoredFile file) await OpenStoredAsync(file); }
+    /// <param name="done">Het bestand in de container, het pad op de pc, of null na een fout.</param>
+    private void ShowDownloadMessage(string text, object? done)
+    {
+        DownloadText.Text = text;
+        DownloadOpenButton.Tag = done;
+        DownloadOpenButton.Content = done is string ? "Show in folder" : "Open";
+        DownloadOpenButton.Visibility = done is null ? Visibility.Collapsed : Visibility.Visible;
+        DownloadFilesButton.Visibility = done is StoredFile ? Visibility.Visible : Visibility.Collapsed;
+        DownloadBar.Visibility = Visibility.Visible;
+        _downloadBarTimer.Stop();
+        if (done is not null) _downloadBarTimer.Start(); // Een fout blijft staan tot je hem sluit.
+    }
+
+    private async void DownloadOpen_Click(object sender, RoutedEventArgs e) { HideDownloadBar(); if (DownloadOpenButton.Tag is StoredFile file) await OpenStoredAsync(file); else if (DownloadOpenButton.Tag is string path) ShowInFolder(path); }
+
+    /// <summary>Alleen aanwijzen in de Verkenner; FreeW3 start nooit zelf een download.</summary>
+    private void ShowInFolder(string path)
+    {
+        if (!File.Exists(path)) { StatusText.Text = $"The file is no longer there: {Path.GetFileName(path)}"; return; }
+        try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"/select,\"{path}\"") { UseShellExecute = false })?.Dispose(); }
+        catch (Win32Exception ex) { StatusText.Text = $"Could not open the folder: {ex.Message}"; }
+    }
+
     private async void DownloadFiles_Click(object sender, RoutedEventArgs e) { HideDownloadBar(); await ShowFilesAsync(); }
     private void DownloadClose_Click(object sender, RoutedEventArgs e) => HideDownloadBar();
     private void HideDownloadBar() { _downloadBarTimer.Stop(); DownloadBar.Visibility = Visibility.Collapsed; }
     private async void Files_Click(object sender, RoutedEventArgs e) => await ShowFilesAsync();
 
-    private void ShowFileCount() => FilesBadge.Text = _active.Count > 0 ? _active.Count.ToString() : "";
+    private void ShowFileCount()
+    {
+        var part = ActiveDownload.Together(_active);
+        FilesBadge.Text = _active.Count == 0 ? "" : part is { } p ? $"{Math.Floor(p):0}%" : _active.Count.ToString();
+        FilesButton.ToolTip = _active.Count == 0 ? "Files (Ctrl+J)" : $"Files (Ctrl+J): {(_active.Count == 1 ? $"{_active[0]}" : $"{_active.Count} downloads")}";
+        // Ook op de knop in de taakbalk.
+        TaskbarItemInfo ??= new();
+        TaskbarItemInfo.ProgressState = _active.Count == 0 ? TaskbarItemProgressState.None : _active.All(a => a.Phase is TransferPhase.Paused or TransferPhase.Lost) ? TaskbarItemProgressState.Paused : part is null ? TaskbarItemProgressState.Indeterminate : TaskbarItemProgressState.Normal;
+        TaskbarItemInfo.ProgressValue = (part ?? 0) / 100;
+    }
 
     private async Task ShowFilesAsync()
     {

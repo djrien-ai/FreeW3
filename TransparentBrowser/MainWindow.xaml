@@ -1,6 +1,7 @@
 <Window x:Class="TransparentBrowser.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:TransparentBrowser"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         Icon="app.ico" Title="FreeW3 Browser beta v1" Height="850" Width="1400" MinWidth="860" MinHeight="400" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
@@ -84,7 +85,7 @@
         </DataTemplate>
     </Window.Resources>
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="10,4,10,2"
+        <Border x:Name="TopArea" DockPanel.Dock="Top" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="10,4,10,2"
                 AllowDrop="True" PreviewDragOver="ToolBar_DragOver" PreviewDragLeave="ToolBar_DragLeave" PreviewDrop="ToolBar_Drop">
             <StackPanel>
                 <DockPanel x:Name="TabBar" LastChildFill="False" Margin="0,0,0,6" SizeChanged="TabBar_SizeChanged"
@@ -259,7 +260,7 @@
                 </DockPanel>
             </StackPanel>
         </Border>
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6">
+        <Border x:Name="BottomArea" DockPanel.Dock="Bottom" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6">
             <TextBlock x:Name="StatusText" Text="Initializing…" TextTrimming="CharacterEllipsis"/>
         </Border>
         <Grid x:Name="ContentGrid">
@@ -269,7 +270,8 @@
                 <ColumnDefinition x:Name="TrafficColumn" Width="460"/>
             </Grid.ColumnDefinitions>
             <DockPanel Grid.Column="0">
-                <Border x:Name="BasicsBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                <StackPanel x:Name="BarsArea" DockPanel.Dock="Top">
+                <Border x:Name="BasicsBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         Background="{DynamicResource LayerFillColorDefaultBrush}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="2,0,0,0" VerticalAlignment="Top" Click="BasicsClose_Click"
@@ -281,22 +283,34 @@
                         <TextBlock x:Name="BasicsText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
-                <Border x:Name="DownloadBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                <Border x:Name="ActiveBar" Visibility="Collapsed" Margin="10,8" Padding="12,5" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="4,3,0,0" VerticalAlignment="Top" Click="ActiveClose_Click" ToolTip="Hide. The download continues; you see it in Files." AutomationProperties.Name="Hide downloads"/>
+                        <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="ActiveList" Focusable="False">
+                                <ItemsControl.ItemTemplate><DataTemplate><local:DownloadRow/></DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border x:Name="DownloadBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
                         Background="{DynamicResource LayerFillColorDefaultBrush}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0" Click="DownloadClose_Click" AutomationProperties.Name="Close message"/>
-                        <Button DockPanel.Dock="Right" Content="All files" Height="28" Padding="10,0" Margin="8,0,0,0" Click="DownloadFiles_Click"/>
+                        <Button DockPanel.Dock="Right" Content="All files" x:Name="DownloadFilesButton" Height="28" Padding="10,0" Margin="8,0,0,0" Click="DownloadFiles_Click"/>
                         <Button x:Name="DownloadOpenButton" DockPanel.Dock="Right" Content="Open" Height="28" Padding="10,0" Margin="8,0,0,0" Click="DownloadOpen_Click"/>
                         <TextBlock x:Name="DownloadText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
-                <Border x:Name="DocBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                <Border x:Name="DocBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         Background="{DynamicResource LayerFillColorDefaultBrush}">
                     <DockPanel>
                         <StackPanel x:Name="DocButtons" DockPanel.Dock="Right" Orientation="Horizontal"/>
                         <TextBlock x:Name="DocText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
+                </StackPanel>
                 <Grid x:Name="BrowserHost"/>
             </DockPanel>
             <GridSplitter x:Name="TrafficSplitter" Grid.Column="1" Width="7" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"

@@ -57,7 +57,6 @@ public partial class FilesPage : UserControl
     private async void Export_Click(object sender, RoutedEventArgs e) => await _do.Export(Chosen);
     private async void Import_Click(object sender, RoutedEventArgs e) => await _do.Import(null);
     private async void Outside_Click(object sender, RoutedEventArgs e) { if (Chosen is [var file]) await _do.Outside(file); }
-    private void Cancel_Click(object sender, RoutedEventArgs e) => ((ActiveDownload)((FrameworkElement)sender).DataContext).Cancel();
 
     private async void List_DoubleClick(object sender, MouseButtonEventArgs e)
     {
