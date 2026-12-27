@@ -662,13 +662,28 @@ await Secrets.UnsealAsync(root);
 Check("Profiel: komt volledig terug, zonder cache en resten", File.ReadAllText(Path.Combine(root, "WebView2/EBWebView/Default/Network/Cookies")) == "koekje" && File.Exists(Path.Combine(root, "Extensions/ext/manifest.json")) && File.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Leeg é/x"))
     && !Directory.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Cache")) && !File.Exists(Path.Combine(root, "WebView2/half")) && !Secrets.HasArchive(root));
 // Tweede exemplaar: na een stroompanne mag niets verloren zijn.
-bool Fails(Action action) { try { action(); return false; } catch (Exception ex) when (ex is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException) { return true; } }
+bool Fails(Action action) { try { action(); return false; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.Cryptography.CryptographicException) { return true; } }
 var indexFile = Path.Combine(root, "bestanden", "index.dat"); int Bins() => Directory.GetFiles(Path.Combine(root, "bestanden"), "*.bin").Length; bool Same(string f) => File.ReadAllBytes(f).AsSpan().SequenceEqual(File.ReadAllBytes(f + ".bak"));
 Check("Reserve: altijd gelijk, ook na een ander slot", Same(indexFile) && Same(lockFile));
 File.WriteAllBytes(indexFile, new byte[500]); Check("Reserve: beschadigde lijst komt terug", new FileStore(root).Files.Count == 2 && Same(indexFile) && Bins() == 2);
 File.Delete(indexFile); Check("Reserve: verdwenen lijst komt terug", new FileStore(root).Files.Count == 2 && Same(indexFile) && Bins() == 2);
 File.WriteAllText(lockFile, "{"); Check("Reserve: beschadigde kluis komt terug", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
 File.Delete(lockFile); Check("Reserve: verdwenen kluis komt terug", Vault.Exists(lockFile) && Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
+// Een beschadigde kop mag de goede nooit verdringen, ook niet als hij nog te lezen is.
+byte[] Dent(string slot) { var h = Vault.ReadHeader(lockFile); h.Slots.First(s => s.Kind == slot).Wrapped[20] ^= 1; return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(h); }
+var goodLock = File.ReadAllBytes(lockFile); File.WriteAllBytes(lockFile, Dent("gewoon"));
+Check("Reserve: kop met beschadigde sleutel opent met de goede", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && File.ReadAllBytes(lockFile).AsSpan().SequenceEqual(goodLock) && Same(lockFile));
+File.WriteAllBytes(lockFile, Dent("herstel")); Check("Reserve: beschadigde herstelcode valt op bij gewoon openen", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && File.ReadAllBytes(lockFile).AsSpan().SequenceEqual(goodLock));
+File.WriteAllBytes(lockFile, Dent("gewoon")); Check("Reserve: fout wachtwoord verandert niets", Vault.Open(lockFile, new("zomaar iets", null, null)) is null && File.ReadAllBytes(lockFile + ".bak").AsSpan().SequenceEqual(goodLock)); File.WriteAllBytes(lockFile, goodLock);
+var oldLock = Vault.ReadHeader(lockFile); oldLock.Check = []; File.WriteAllBytes(lockFile, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(oldLock)); File.Delete(lockFile + ".bak");
+Check("Reserve: kop van een vorige versie krijgt controle en tweede exemplaar", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Vault.ReadHeader(lockFile).Check.Length == 32 && Same(lockFile));
+// Een ander slot is pas klaar als ook het tweede exemplaar om is. Een map op die plaats laat het schrijven mislukken.
+File.Delete(lockFile + ".bak"); Directory.CreateDirectory(lockFile + ".bak"); var beforeKey = File.ReadAllBytes(lockFile);
+Check("Reserve: slot wijzigen mislukt helemaal of niet", Fails(() => Secrets.Vault!.Rekey(new VaultSlot { Lock = LockKind.Password }, new("derde wachtwoord", null, null), Vault.NewCode(), Low)) && File.ReadAllBytes(lockFile).AsSpan().SequenceEqual(beforeKey)); Directory.Delete(lockFile + ".bak"); Check("Reserve: daarna werkt het oude nog", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
+Secrets.Vault!.Rekey(new VaultSlot { Lock = LockKind.Password }, new("tweede wachtwoord", null, null), Vault.NewCode(), Low); File.Delete(indexFile + ".bak"); Directory.CreateDirectory(indexFile + ".bak");
+Check("Reserve: oude sleutel blijft tot ook het tweede exemplaar om is", Fails(() => Secrets.Convert(root)) && Secrets.Vault.HasOlder); Directory.Delete(indexFile + ".bak"); Secrets.Convert(root); Check("Reserve: daarna is alles om", !Secrets.Vault.HasOlder && Same(indexFile));
+Secrets.Vault.Rekey(new VaultSlot { Lock = LockKind.Password }, new("tweede wachtwoord", null, null), Vault.NewCode(), Low); File.Delete(indexFile); Secrets.Convert(root);
+Check("Reserve: alleen het tweede exemplaar over gaat mee naar het nieuwe slot", !Secrets.Vault.HasOlder && Same(indexFile) && Secrets.Vault.IsCurrent(File.ReadAllBytes(indexFile)) && new FileStore(root).Files.Count == 2);
 var goodIndex = File.ReadAllBytes(indexFile); File.WriteAllBytes(indexFile, new byte[500]); File.WriteAllBytes(indexFile + ".bak", new byte[500]);
 Check("Reserve: allebei stuk is een fout, en alles blijft staan", Fails(() => new FileStore(root)) && Bins() == 2 && File.ReadAllBytes(indexFile).Length == 500);
 File.Delete(indexFile); File.Delete(indexFile + ".bak"); var lost = new FileStore(root);

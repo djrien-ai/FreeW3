@@ -33,6 +33,9 @@ public sealed class VaultHeader
 
     /// <summary>Oudere hoofdsleutels, versleuteld met de nieuwste. Nodig tot alles opnieuw versleuteld is.</summary>
     public byte[] Older { get; set; } = [];
+
+    /// <summary>Bewijst dat de hele kop klopt. Leeg bij een kop van voor 0.21.1.</summary>
+    public byte[] Check { get; set; } = [];
 }
 
 /// <summary>De invoer bij het openen.</summary>
@@ -56,24 +59,54 @@ public sealed class Vault
 
     public static bool Exists(string file) => File.Exists(file) || File.Exists(Secrets.MirrorOf(file));
 
-    /// <summary>Zonder deze kop is niets meer te openen. Is hij weg of beschadigd, dan komt hij terug uit het tweede exemplaar.</summary>
-    public static VaultHeader ReadHeader(string file)
+    /// <summary>De kop, uit het eerste exemplaar dat te lezen is. Wijzigt niets op schijf: of hij echt klopt, blijkt pas bij het openen.</summary>
+    public static VaultHeader ReadHeader(string file) => Headers(file)[0].Header;
+
+    private static List<(VaultHeader Header, byte[] Data)> Headers(string file)
     {
         Exception? problem = null;
+        var found = new List<(VaultHeader Header, byte[] Data)>();
         foreach (var copy in new[] { file, Secrets.MirrorOf(file) })
         {
             if (!File.Exists(copy)) continue;
             var data = File.ReadAllBytes(copy);
-            try
-            {
-                if (JsonSerializer.Deserialize<VaultHeader>(data) is not { Slots.Count: > 0 } header) throw new InvalidDataException("The vault header is empty.");
-                if (copy == file) Secrets.Mirror(file, data); else Secrets.Replace(file, data);
-                return header;
-            }
+            if (found.Any(f => f.Data.AsSpan().SequenceEqual(data))) continue;
+            try { found.Add((JsonSerializer.Deserialize<VaultHeader>(data) is { Slots.Count: > 0 } header ? header : throw new InvalidDataException("The vault header is empty."), data)); }
             catch (Exception ex) when (ex is JsonException or InvalidDataException) { problem ??= ex; }
         }
-        throw problem ?? new FileNotFoundException("The vault header is missing.");
+        return found.Count > 0 ? found : throw problem ?? new FileNotFoundException("The vault header is missing.");
     }
+
+    /// <summary>Probeert beide exemplaren. Pas als de hele kop bewezen klopt, vervangt hij het andere: zo verdringt een beschadigde nooit een goede.</summary>
+    private static Vault? OpenEither(string file, string kind, VaultInput input)
+    {
+        Vault? unsure = null;
+        var all = Headers(file);
+        foreach (var (header, data) in all)
+        {
+            var vault = header.Slots.Where(s => s.Kind == kind).Select(slot => TryOpen(file, header, slot, KeyOf(slot, input))).FirstOrDefault(v => v is not null);
+            if (vault is null) continue;
+            if (header.Check.Length > 0 && CheckOf(header, vault._ring[vault._current]).AsSpan().SequenceEqual(header.Check))
+            {
+                try { if (!File.Exists(file) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(data)) Secrets.Replace(file, data); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"The lock was not repaired: {ex.GetType().Name}"); }
+                Secrets.Mirror(file, data);
+                return vault;
+            }
+            unsure ??= vault;
+        }
+        // Een kop van voor 0.21.1 heeft nog geen controlegetal. Zonder ander exemplaar dat iets anders zegt, krijgt hij er nu een.
+        if (unsure is { Header.Check.Length: 0 } && all.Count == 1)
+        {
+            try { unsure.WriteHeader(unsure.Header, unsure._ring[unsure._current]); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"No second copy of the lock: {ex.GetType().Name}"); }
+        }
+        return unsure;
+    }
+
+    /// <summary>Alleen te maken met de hoofdsleutel; dekt ook het deel van de herstelcode, dat bij gewoon openen niet gebruikt wordt.</summary>
+    private static byte[] CheckOf(VaultHeader header, byte[] master) => HMACSHA256.HashData(HKDF.Expand(HashAlgorithmName.SHA256, master, 32, "FreeW3 header"u8.ToArray()),
+        JsonSerializer.SerializeToUtf8Bytes(new VaultHeader { Version = header.Version, Slots = header.Slots, Older = header.Older }));
 
     /// <summary>Het tweede exemplaar eerst: anders zou het slot na een stroompanne terugkomen.</summary>
     public static void Delete(string file)
@@ -104,16 +137,10 @@ public sealed class Vault
 
     /// <returns>null als de invoer niet klopt.</returns>
     public static Vault? Open(string file, VaultInput input)
-    {
-        var header = ReadHeader(file);
-        return header.Slots.Where(s => s.Kind == "gewoon").Select(slot => TryOpen(file, header, slot, KeyOf(slot, input))).FirstOrDefault(v => v is not null);
-    }
+        => OpenEither(file, "gewoon", input);
 
     public static Vault? OpenWithCode(string file, string code)
-    {
-        var header = ReadHeader(file);
-        return header.Slots.Where(s => s.Kind == "herstel").Select(slot => TryOpen(file, header, slot, KeyOf(slot, new(CleanCode(code), null, null)))).FirstOrDefault(v => v is not null);
-    }
+        => OpenEither(file, "herstel", new(CleanCode(code), null, null));
 
     private static Vault? TryOpen(string file, VaultHeader header, VaultSlot slot, byte[]? key)
     {
@@ -138,7 +165,7 @@ public sealed class Vault
         recovery.Wrapped = Encrypt(KeyOf(recovery, new(CleanCode(code), null, null))!, master, "hoofdsleutel"u8);
         var older = _ring.Values.SelectMany(k => k).ToArray();
         var header = new VaultHeader { Slots = [slot, recovery], Older = older.Length == 0 ? [] : Encrypt(master, older, "oudere"u8) };
-        WriteHeader(header);
+        WriteHeader(header, master);
         Header = header;
         _ring[_current = IdOf(master)] = master;
     }
@@ -148,19 +175,22 @@ public sealed class Vault
     {
         if (Header.Older.Length == 0) return;
         var header = new VaultHeader { Slots = Header.Slots };
-        WriteHeader(header);
+        WriteHeader(header, _ring[_current]);
         Header = header;
         foreach (var id in _ring.Keys.Where(id => id != _current).ToList()) { CryptographicOperations.ZeroMemory(_ring[id]); _ring.Remove(id); }
     }
 
     public bool HasOlder => Header.Older.Length > 0;
 
-    private void WriteHeader(VaultHeader header)
+    private void WriteHeader(VaultHeader header, byte[] master)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        header.Check = CheckOf(header, master);
         var data = JsonSerializer.SerializeToUtf8Bytes(header);
-        Secrets.Replace(_file, data);
-        Secrets.Mirror(_file, data);
+        // Het tweede exemplaar eerst: mislukt dat, dan is er niets veranderd en werkt de oude sleutel gewoon verder.
+        Secrets.MirrorOrFail(_file, data);
+        try { Secrets.Replace(_file, data); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { if (File.Exists(_file)) Secrets.Mirror(_file, File.ReadAllBytes(_file)); else File.Delete(Secrets.MirrorOf(_file)); throw; }
     }
 
     private static byte[]? KeyOf(VaultSlot slot, VaultInput input)

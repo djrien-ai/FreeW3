@@ -29,8 +29,10 @@ public static class Secrets
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         Replace(path, data);
-        if (Path.GetFileName(path) is "index.dat" or "wachtwoorden.dat") Mirror(path, data);
+        if (IsDoubled(path)) Mirror(path, data);
     }
+
+    private static bool IsDoubled(string path) => Path.GetFileName(path) is "index.dat" or "wachtwoorden.dat";
 
     internal static void Replace(string path, byte[] data)
     {
@@ -43,8 +45,14 @@ public static class Secrets
     /// <summary>Het tweede exemplaar is altijd gelijk aan het eerste: zo blijven er geen sleutels van gewiste bestanden of van een oud slot achter.</summary>
     internal static void Mirror(string path, byte[] data)
     {
-        try { if (!File.Exists(MirrorOf(path)) || !File.ReadAllBytes(MirrorOf(path)).AsSpan().SequenceEqual(data)) Replace(MirrorOf(path), data); }
+        try { MirrorOrFail(path, data); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"No second copy of {Path.GetFileName(path)}: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>Bij een ander slot mag dit niet stil mislukken: het tweede exemplaar zou anders met de oude bescherming blijven liggen.</summary>
+    internal static void MirrorOrFail(string path, byte[] data)
+    {
+        if (!File.Exists(MirrorOf(path)) || !File.ReadAllBytes(MirrorOf(path)).AsSpan().SequenceEqual(data)) Replace(MirrorOf(path), data);
     }
 
     /// <summary>Leest een gevoelig bestand. Is het weg of beschadigd, dan komt het terug uit het tweede exemplaar.</summary>
@@ -76,7 +84,21 @@ public static class Secrets
     /// <summary>De losse bestanden met gegevens van jou. gevoelig: zonder slot houdt Windows ze versleuteld.</summary>
     private static IEnumerable<(string Path, bool Sensitive)> Files(string root) =>
         new (string, bool)[] { ("settings.json", false), ("permissions.json", false), ("geschiedenis.dat", true), ("downloads.dat", true), ("bestanden/index.dat", true), ("torrents/lijst.dat", true), ("ssh.dat", true), ("wachtwoorden.dat", true) }
-            .Select(f => (System.IO.Path.Combine(root, f.Item1), f.Item2)).Where(f => File.Exists(f.Item1));
+            .Select(f => (System.IO.Path.Combine(root, f.Item1), f.Item2)).Where(f => File.Exists(f.Item1) || IsDoubled(f.Item1) && File.Exists(MirrorOf(f.Item1)));
+
+    /// <summary>Het eerste exemplaar, of het tweede als dat weg of beschadigd is.</summary>
+    private static (byte[] Data, byte[] Plain) ReadEither(string path, bool sensitive)
+    {
+        CryptographicException? problem = null;
+        foreach (var file in IsDoubled(path) ? new[] { path, MirrorOf(path) } : [path])
+        {
+            if (!File.Exists(file)) continue;
+            var data = File.ReadAllBytes(file);
+            try { return (data, sensitive ? Unprotect(data) : Uncover(data)); }
+            catch (CryptographicException ex) { problem ??= ex; }
+        }
+        throw problem ?? new CryptographicException($"{Path.GetFileName(path)} is missing.");
+    }
 
     /// <summary>Versleutelt elk bestand met de nieuwste sleutel. Afgebroken? Dan gaat het bij de volgende start gewoon verder.</summary>
     /// <param name="open">true: het slot gaat eraf.</param>
@@ -84,10 +106,10 @@ public static class Secrets
     {
         foreach (var (path, sensitive) in Files(root))
         {
-            var data = File.ReadAllBytes(path);
-            if (!open && Vault!.IsCurrent(data)) continue;
-            var plain = sensitive ? Unprotect(data) : Uncover(data);
-            Write(path, open ? sensitive ? WindowsProtect(plain) : plain : Vault!.Protect(plain));
+            var (data, plain) = ReadEither(path, sensitive);
+            var fresh = open ? sensitive ? WindowsProtect(plain) : plain : Vault!.IsCurrent(data) ? data : Vault.Protect(plain);
+            if (!File.Exists(path) || !fresh.AsSpan().SequenceEqual(File.ReadAllBytes(path))) Replace(path, fresh);
+            if (IsDoubled(path)) MirrorOrFail(path, fresh); // Mislukt dit, dan blijven de oude sleutels en het slot nog bestaan.
         }
         if (open) return;
         // Van voor het slot, of beschadigd: die mogen niet leesbaar blijven liggen.
