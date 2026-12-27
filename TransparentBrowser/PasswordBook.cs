@@ -34,7 +34,7 @@ public sealed class PasswordBook
     public static PasswordBook Load(string path)
     {
         // Anders dan bij andere bestanden: een onleesbare kluis blijft staan en wordt nooit door een lege vervangen.
-        var book = File.Exists(path) ? JsonSerializer.Deserialize<PasswordBook>(Secrets.Unprotect(File.ReadAllBytes(path))) ?? new() : new();
+        var book = Secrets.Load<PasswordBook>(path, out _) ?? new();
         book._path = path;
         return book;
     }

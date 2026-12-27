@@ -31,7 +31,7 @@ public partial class PasswordPage : UserControl
     public void ShowList()
     {
         IntroText.Text = "Stored encrypted, only on this PC. You fill in on the site itself with the key button next to the address."
-            + (Secrets.Vault is null ? " Note: FreeW3 has no lock yet, so anyone using your Windows account can get at them. Set a lock in Settings." : "");
+            + (Secrets.Vault is null ? " Note: FreeW3 has no lock yet, so anyone using your Windows account, and any program running under it, can get at them. Set a lock in Settings." : "");
         var text = SearchBox.Text.Trim();
         List.ItemsSource = _book.Logins.Where(l => text.Length == 0 || $"{l.Host} {l.User} {l.Name}".Contains(text, StringComparison.CurrentCultureIgnoreCase)).Select(l => new LoginRow(l, _book.Advice(l))).ToList();
         ExportButton.IsEnabled = _book.Logins.Count > 0;

@@ -31,7 +31,7 @@ public partial class FilesPage : UserControl
     private void Fill()
     {
         NoteText.Text = (_settings.Container ? "Downloads arrive here, each encrypted separately. They only reach your PC after Export." : "The container is off: downloads go straight to your Downloads folder. Here you find what you imported yourself or downloaded earlier.")
-            + (Secrets.Vault is null ? " Without a lock, anyone using your Windows account can open FreeW3." : "");
+            + (Secrets.Vault is null ? " Without a lock, anyone using your Windows account, and any program running under it, can open these files." : "");
         var kept = Chosen.Select(f => f.Id).ToHashSet();
         var words = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var shown = _store.Files.Where(f => words.All(w => f.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase) || f.From.Contains(w, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(f => f.Added).ToList();

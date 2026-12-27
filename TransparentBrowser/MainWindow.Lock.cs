@@ -91,7 +91,7 @@ public partial class MainWindow
             Secrets.Convert(DataFolder);
             Log.Clear(); // Leesbare logs van vroeger.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageBox.Show(this, $"Not everything has been encrypted yet: {ex.Message}\n\nFreeW3 will try again at the next start.", "Lockdown", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageBox.Show(this, $"Not everything has been encrypted yet: {ex.Message}\n\nFreeW3 will try again at the next start.", "Lock", MessageBoxButton.OK, MessageBoxImage.Warning); }
         StartLock();
     }
 
@@ -103,7 +103,7 @@ public partial class MainWindow
             Secrets.Convert(DataFolder, open: true);
             DeviceKey.Forget(Secrets.Vault!.Slot.DeviceData);
             Secrets.Vault = null;
-            File.Delete(VaultFile);
+            Vault.Delete(VaultFile);
             Log.Clear();
             StatusText.Text = "The lock has been removed.";
         }

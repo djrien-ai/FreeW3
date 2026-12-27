@@ -27,9 +27,15 @@ public sealed class FileStore
     public FileStore(string root)
     {
         _folder = Path.Combine(root, "bestanden");
-        _files = File.Exists(Index) ? JsonSerializer.Deserialize<List<StoredFile>>(Secrets.Unprotect(File.ReadAllBytes(Index))) ?? [] : [];
-        // Resten van een afgebroken toevoeging.
-        if (Directory.Exists(_folder)) foreach (var file in Directory.GetFiles(_folder, "*.bin")) if (_files.All(f => f.Id != Path.GetFileNameWithoutExtension(file))) TryDelete(file);
+        _files = Secrets.Load<List<StoredFile>>(Index, out bool intact) ?? [];
+        // Resten van een afgebroken toevoeging. Was de lijst weg of beschadigd, dan kan het een echt bestand zijn: opzij zetten, nooit wissen.
+        if (Directory.Exists(_folder)) foreach (var file in Directory.GetFiles(_folder, "*.bin")) if (_files.All(f => f.Id != Path.GetFileNameWithoutExtension(file))) { if (intact) TryDelete(file); else SetAside(file); }
+    }
+
+    private void SetAside(string file)
+    {
+        try { File.Move(file, Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "unknown")).FullName, Path.GetFileName(file)), overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private string Index => Path.Combine(_folder, "index.dat");
@@ -49,7 +55,14 @@ public sealed class FileStore
         return file;
     }
 
-    public Stream Open(StoredFile file) => SealedFile.OpenRead(PathOf(file.Id), file.Key);
+    /// <summary>Een ingekort bestand valt al bij het openen op, niet pas bij het laatste stuk.</summary>
+    public Stream Open(StoredFile file)
+    {
+        var stream = SealedFile.OpenRead(PathOf(file.Id), file.Key);
+        if (stream.Length == file.Size) return stream;
+        stream.Dispose();
+        throw new InvalidDataException("The file is damaged or incomplete.");
+    }
 
     /// <summary>Nieuwe inhoud onder een nieuwe sleutel; het oude bestand gaat pas weg als het nieuwe er staat.</summary>
     public async Task ReplaceAsync(StoredFile file, Stream data)

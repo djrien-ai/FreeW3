@@ -54,8 +54,33 @@ public sealed class Vault
 
     private Vault(string file) => _file = file;
 
-    public static bool Exists(string file) => File.Exists(file);
-    public static VaultHeader ReadHeader(string file) => JsonSerializer.Deserialize<VaultHeader>(File.ReadAllBytes(file)) ?? throw new InvalidDataException("The vault header is empty.");
+    public static bool Exists(string file) => File.Exists(file) || File.Exists(Secrets.MirrorOf(file));
+
+    /// <summary>Zonder deze kop is niets meer te openen. Is hij weg of beschadigd, dan komt hij terug uit het tweede exemplaar.</summary>
+    public static VaultHeader ReadHeader(string file)
+    {
+        Exception? problem = null;
+        foreach (var copy in new[] { file, Secrets.MirrorOf(file) })
+        {
+            if (!File.Exists(copy)) continue;
+            var data = File.ReadAllBytes(copy);
+            try
+            {
+                if (JsonSerializer.Deserialize<VaultHeader>(data) is not { Slots.Count: > 0 } header) throw new InvalidDataException("The vault header is empty.");
+                if (copy == file) Secrets.Mirror(file, data); else Secrets.Replace(file, data);
+                return header;
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException) { problem ??= ex; }
+        }
+        throw problem ?? new FileNotFoundException("The vault header is missing.");
+    }
+
+    /// <summary>Het tweede exemplaar eerst: anders zou het slot na een stroompanne terugkomen.</summary>
+    public static void Delete(string file)
+    {
+        File.Delete(Secrets.MirrorOf(file));
+        File.Delete(file);
+    }
 
     public VaultHeader Header { get; private set; } = new();
     public VaultSlot Slot => Header.Slots.First(s => s.Kind == "gewoon");
@@ -133,8 +158,9 @@ public sealed class Vault
     private void WriteHeader(VaultHeader header)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        using (var stream = new FileStream(_file + ".nieuw", FileMode.Create, FileAccess.Write)) { stream.Write(JsonSerializer.SerializeToUtf8Bytes(header)); stream.Flush(true); }
-        File.Move(_file + ".nieuw", _file, overwrite: true);
+        var data = JsonSerializer.SerializeToUtf8Bytes(header);
+        Secrets.Replace(_file, data);
+        Secrets.Mirror(_file, data);
     }
 
     private static byte[]? KeyOf(VaultSlot slot, VaultInput input)

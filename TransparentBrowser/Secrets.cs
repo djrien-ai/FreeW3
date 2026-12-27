@@ -24,12 +24,51 @@ public static class Secrets
 
     private static byte[] Open(byte[] data) => (Vault ?? throw new CryptographicException("FreeW3 is locked.")).Unprotect(data);
 
-    /// <summary>Eerst een nieuw bestand, dan pas het oude vervangen.</summary>
+    /// <summary>Eerst een nieuw bestand, helemaal op schijf, dan pas het oude vervangen. Van wat niet verloren mag gaan, komt er een tweede exemplaar.</summary>
     public static void Write(string path, byte[] data)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path + ".tmp", data);
+        Replace(path, data);
+        if (Path.GetFileName(path) is "index.dat" or "wachtwoorden.dat") Mirror(path, data);
+    }
+
+    internal static void Replace(string path, byte[] data)
+    {
+        using (var stream = new FileStream(path + ".tmp", FileMode.Create, FileAccess.Write)) { stream.Write(data); stream.Flush(true); }
         File.Move(path + ".tmp", path, overwrite: true);
+    }
+
+    internal static string MirrorOf(string path) => path + ".bak";
+
+    /// <summary>Het tweede exemplaar is altijd gelijk aan het eerste: zo blijven er geen sleutels van gewiste bestanden of van een oud slot achter.</summary>
+    internal static void Mirror(string path, byte[] data)
+    {
+        try { if (!File.Exists(MirrorOf(path)) || !File.ReadAllBytes(MirrorOf(path)).AsSpan().SequenceEqual(data)) Replace(MirrorOf(path), data); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"No second copy of {Path.GetFileName(path)}: {ex.GetType().Name}"); }
+    }
+
+    /// <summary>Leest een gevoelig bestand. Is het weg of beschadigd, dan komt het terug uit het tweede exemplaar.</summary>
+    /// <param name="intact">false: het eerste exemplaar was er niet of was onbruikbaar.</param>
+    /// <returns>null als er geen van beide is. Zijn ze allebei onleesbaar, dan volgt een fout en blijft alles staan.</returns>
+    public static T? Load<T>(string path, out bool intact) where T : class
+    {
+        Exception? problem = null;
+        intact = false;
+        foreach (var file in new[] { path, MirrorOf(path) })
+        {
+            if (!File.Exists(file)) continue;
+            var data = File.ReadAllBytes(file);
+            try
+            {
+                if (System.Text.Json.JsonSerializer.Deserialize<T>(Unprotect(data)) is not { } result) throw new InvalidDataException("The file is empty.");
+                intact = file == path;
+                if (intact) Mirror(path, data);
+                else { Replace(path, data); Log.Warn(Log.Problem, $"{Path.GetFileName(path)} was restored from its second copy."); }
+                return result;
+            }
+            catch (Exception ex) when (ex is CryptographicException or System.Text.Json.JsonException or InvalidDataException) { problem ??= ex; }
+        }
+        return problem is null ? null : throw problem;
     }
 
     // ---- Alles omzetten na een ander slot ----

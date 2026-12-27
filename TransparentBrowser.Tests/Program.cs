@@ -635,7 +635,7 @@ byte[] All(Stream s) { using (s) { var m = new MemoryStream(); s.CopyTo(m); retu
 await bak.ReplaceAsync(one, new MemoryStream(Ascii("edited"))); bak.Rename(two, "film.mp4"); bak.Remove([twin]);
 File.WriteAllText(Path.Combine(root, "bestanden", "wees.bin"), "rest");
 var reopened = new FileStore(root);
-Check("Container: blijft na herstart, resten weg", reopened.Files.Count == 2 && System.Text.Encoding.ASCII.GetString(All(reopened.Open(reopened.Files[0]))) == "edited" && reopened.Files[1].Name == "film.mp4" && All(reopened.Open(reopened.Files[1])).AsSpan().SequenceEqual(big) && Directory.GetFiles(Path.Combine(root, "bestanden")).Length == 3);
+Check("Container: blijft na herstart, resten weg", reopened.Files.Count == 2 && System.Text.Encoding.ASCII.GetString(All(reopened.Open(reopened.Files[0]))) == "edited" && reopened.Files[1].Name == "film.mp4" && All(reopened.Open(reopened.Files[1])).AsSpan().SequenceEqual(big) && Directory.GetFiles(Path.Combine(root, "bestanden")).Length == 4);
 await reopened.ExportAsync(reopened.Files[1], Path.Combine(root, "uit.mp4")); Check("Container: exporteren geeft het originele bestand", File.ReadAllBytes(Path.Combine(root, "uit.mp4")).AsSpan().SequenceEqual(big)); File.Delete(Path.Combine(root, "uit.mp4"));
 
 // Slot erop, wisselen met herstelcode, en er weer af.
@@ -661,7 +661,27 @@ Zet("WebView2/half", "rest van een afgebroken keer");
 await Secrets.UnsealAsync(root);
 Check("Profiel: komt volledig terug, zonder cache en resten", File.ReadAllText(Path.Combine(root, "WebView2/EBWebView/Default/Network/Cookies")) == "koekje" && File.Exists(Path.Combine(root, "Extensions/ext/manifest.json")) && File.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Leeg é/x"))
     && !Directory.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Cache")) && !File.Exists(Path.Combine(root, "WebView2/half")) && !Secrets.HasArchive(root));
-Secrets.Convert(root, open: true); Secrets.Vault = null; File.Delete(lockFile);
+// Tweede exemplaar: na een stroompanne mag niets verloren zijn.
+bool Fails(Action action) { try { action(); return false; } catch (Exception ex) when (ex is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException) { return true; } }
+var indexFile = Path.Combine(root, "bestanden", "index.dat"); int Bins() => Directory.GetFiles(Path.Combine(root, "bestanden"), "*.bin").Length; bool Same(string f) => File.ReadAllBytes(f).AsSpan().SequenceEqual(File.ReadAllBytes(f + ".bak"));
+Check("Reserve: altijd gelijk, ook na een ander slot", Same(indexFile) && Same(lockFile));
+File.WriteAllBytes(indexFile, new byte[500]); Check("Reserve: beschadigde lijst komt terug", new FileStore(root).Files.Count == 2 && Same(indexFile) && Bins() == 2);
+File.Delete(indexFile); Check("Reserve: verdwenen lijst komt terug", new FileStore(root).Files.Count == 2 && Same(indexFile) && Bins() == 2);
+File.WriteAllText(lockFile, "{"); Check("Reserve: beschadigde kluis komt terug", Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
+File.Delete(lockFile); Check("Reserve: verdwenen kluis komt terug", Vault.Exists(lockFile) && Vault.Open(lockFile, new("tweede wachtwoord", null, null)) is not null && Same(lockFile));
+var goodIndex = File.ReadAllBytes(indexFile); File.WriteAllBytes(indexFile, new byte[500]); File.WriteAllBytes(indexFile + ".bak", new byte[500]);
+Check("Reserve: allebei stuk is een fout, en alles blijft staan", Fails(() => new FileStore(root)) && Bins() == 2 && File.ReadAllBytes(indexFile).Length == 500);
+File.Delete(indexFile); File.Delete(indexFile + ".bak"); var lost = new FileStore(root);
+Check("Reserve: zonder lijst worden bestanden opzij gezet, nooit gewist", lost.Files.Count == 0 && Bins() == 0 && Directory.GetFiles(Path.Combine(root, "bestanden", "unknown")).Length == 2);
+foreach (var f in Directory.GetFiles(Path.Combine(root, "bestanden", "unknown"))) File.Move(f, Path.Combine(root, "bestanden", Path.GetFileName(f))); File.WriteAllBytes(indexFile, goodIndex);
+var film = new FileStore(root).Files[1]; var filmFile = Path.Combine(root, "bestanden", film.Id + ".bin"); var whole = File.ReadAllBytes(filmFile); const int Block = (1 << 20) + 16;
+bool Torn(byte[] data) { File.WriteAllBytes(filmFile, data); return Fails(() => All(new FileStore(root).Open(film))); }
+Check("Blokken: verwisseld, weggelaten of afgekapt wordt geweigerd", whole.Length > 2 * Block && Torn([.. whole[Block..(2 * Block)], .. whole[..Block], .. whole[(2 * Block)..]]) && Torn([.. whole[..Block], .. whole[(2 * Block)..]]) && Torn(whole[..(2 * Block)]) && Torn(whole[..^1]) && !Torn(whole));
+File.WriteAllBytes(filmFile, whole[..(2 * Block)]); Check("Blokken: afkappen valt al bij het openen op", Fails(() => new FileStore(root).Open(film).Dispose())); File.WriteAllBytes(filmFile, whole);
+var small = Path.Combine(root, "bestanden", new FileStore(root).Files[0].Id + ".bin"); var smallData = File.ReadAllBytes(small); File.WriteAllBytes(small, whole); File.WriteAllBytes(filmFile, smallData);
+Check("Blokken: twee bestanden verwisseld wordt geweigerd", new FileStore(root).Files.All(f => Fails(() => All(new FileStore(root).Open(f))))); File.WriteAllBytes(small, smallData); File.WriteAllBytes(filmFile, whole);
+
+Secrets.Convert(root, open: true); Secrets.Vault = null; Vault.Delete(lockFile);
 Check("Slot eraf: alles weer gewoon", File.ReadAllText(settingsPath) == "{instelling}" && new FileStore(root).Files.Count == 2);
 Directory.Delete(root, true);
 // ---- IRC ----
