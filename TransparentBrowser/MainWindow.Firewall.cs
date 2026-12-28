@@ -9,41 +9,83 @@ using System.Windows.Threading;
 
 namespace TransparentBrowser;
 
-// De firewall: de schuif naast de knoppen, weigeren van verzoeken en het tabblad met regels.
+// De firewall: de schuif, weigeren van verzoeken en het tabblad met regels.
 public partial class MainWindow
 {
     private readonly List<FirewallHit> _firewallHits = [];
     private readonly DispatcherTimer _firewallTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
 
+    /// <summary>De schuif kan op twee plaatsen staan: in de Toolbox en op de balk.</summary>
+    private sealed record FirewallView(Border Area, Button Button, TextBlock Text, Slider Slider);
+    private readonly List<FirewallView> _firewallViews = [];
+    private bool _showingFirewall;
+
     private void StartFirewall()
     {
-        FirewallSlider.Value = (int)_settings.Firewall;
-        FirewallSlider.ValueChanged += (_, e) =>
-        {
-            // Wie van Normaal naar Slot schuift, passeert Streng; pas als je stilhoudt gaat de stand in.
-            FirewallText.Text = Firewall.Name((FirewallMode)(int)Math.Round(e.NewValue));
-            _firewallTimer.Stop();
-            _firewallTimer.Start();
-        };
         _firewallTimer.Tick += (_, _) =>
         {
             _firewallTimer.Stop();
-            var mode = (FirewallMode)(int)Math.Round(FirewallSlider.Value);
+            var mode = _firewallWish;
             if (mode == _settings.Firewall && _settings.FirewallCustom is null) { ShowFirewall(); return; }
             (_settings.Firewall, _settings.FirewallCustom) = (mode, null);
             FirewallChanged();
             StatusText.Text = Firewall.Describe(mode);
         };
-        ShowFirewall();
+    }
+
+    private FirewallMode _firewallWish;
+
+    private FirewallView MakeFirewallView()
+    {
+        var icon = new TextBlock { Text = "\uEA18", FontSize = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        var text = new TextBlock { MinWidth = 54, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Height = 26, Padding = new Thickness(6, 0, 6, 0), BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, new TextBlock { Text = "Firewall:", Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center }, text } }
+        };
+        var slider = new Slider
+        {
+            Width = 92, Minimum = 0, Maximum = 2, TickFrequency = 1, SmallChange = 1, LargeChange = 1, IsSnapToTickEnabled = true, IsMoveToPointEnabled = true,
+            VerticalAlignment = VerticalAlignment.Center, Value = (int)_settings.Firewall
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(button, "FirewallButton");
+        System.Windows.Automation.AutomationProperties.SetAutomationId(slider, "FirewallSlider");
+        System.Windows.Automation.AutomationProperties.SetName(slider, "Firewall level: Normal, Strict or Lockdown");
+        var area = new Border
+        {
+            Height = 32, Padding = new Thickness(4, 0, 10, 0), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { button, slider } }
+        };
+        area.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        area.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
+        slider.ValueChanged += (_, e) =>
+        {
+            if (_showingFirewall) return;
+            // Wie van Normaal naar Slot schuift, passeert Streng; pas als je stilhoudt gaat de stand in.
+            _firewallWish = (FirewallMode)(int)Math.Round(e.NewValue);
+            text.Text = Firewall.Name(_firewallWish);
+            _firewallTimer.Stop();
+            _firewallTimer.Start();
+        };
+        return new FirewallView(area, button, text, slider);
     }
 
     private void ShowFirewall()
     {
         int count = _tab?.Refused ?? 0;
-        FirewallText.Text = Firewall.Name(_settings) + (count > 0 ? $" ({count})" : "");
-        System.Windows.Automation.AutomationProperties.SetName(FirewallButton, $"Firewall: {FirewallText.Text}");
-        FirewallArea.ToolTip = Firewall.Describe(_settings);
-        if (!_firewallTimer.IsEnabled && (int)FirewallSlider.Value != (int)_settings.Firewall) { FirewallSlider.Value = (int)_settings.Firewall; _firewallTimer.Stop(); FirewallText.Text = Firewall.Name(_settings); } // Gewijzigd in het tabblad.
+        _showingFirewall = true;
+        try
+        {
+            foreach (var view in _firewallViews)
+            {
+                if (!_firewallTimer.IsEnabled) (view.Slider.Value, view.Text.Text) = ((int)_settings.Firewall, Firewall.Name(_settings) + (count > 0 ? $" ({count})" : ""));
+                System.Windows.Automation.AutomationProperties.SetName(view.Button, $"Firewall: {view.Text.Text}");
+                view.Area.ToolTip = Firewall.Describe(_settings);
+            }
+        }
+        finally { _showingFirewall = false; }
     }
 
     /// <summary>Slaat op en laadt de zichtbare pagina's opnieuw met de nieuwe regels.</summary>

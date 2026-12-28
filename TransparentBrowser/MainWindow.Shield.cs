@@ -1,6 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 
 namespace TransparentBrowser;
@@ -31,8 +32,33 @@ public partial class MainWindow
             if (tab.ShieldScriptId is { } old) core.RemoveScriptToExecuteOnDocumentCreated(old);
             tab.ShieldScriptId = null;
             if (script.Length > 0) tab.ShieldScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
+            await core.CallDevToolsProtocolMethodAsync("Target.setAutoAttach", script.Length > 0 ? WatchWorkers : """{"autoAttach":false,"waitForDebuggerOnStart":false,"flatten":true}""");
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException) { } // Het tabblad is al dicht.
+    }
+
+    // Een nieuwe worker wacht tot FreeW3 hem heeft gezien. Kaders horen erbij, want ook die kunnen workers starten.
+    private const string WatchWorkers = """{"autoAttach":true,"waitForDebuggerOnStart":true,"flatten":true,"filter":[{"type":"worker"},{"type":"shared_worker"},{"type":"service_worker"},{"type":"iframe"}]}""";
+
+    private void ShieldWorker(CoreWebView2 core, string json)
+    {
+        try
+        {
+            using var args = JsonDocument.Parse(json);
+            var session = args.RootElement.GetProperty("sessionId").GetString()!;
+            var type = args.RootElement.GetProperty("targetInfo").GetProperty("type").GetString() ?? "";
+            void Send(string method, string arguments) => core.CallDevToolsProtocolMethodForSessionAsync(session, method, arguments)
+                .ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // De worker kan al gestopt zijn.
+            // Niet op antwoord wachten: de motor voert alles in deze volgorde uit, en de laatste regel moet er hoe dan ook komen.
+            try
+            {
+                if (type.EndsWith("worker", StringComparison.Ordinal) && _shieldTemplate is not null && _settings.FingerprintShield && IsWebUri(core.Source))
+                    Send("Runtime.evaluate", JsonSerializer.Serialize(new { expression = Disguise.Script(_shieldTemplate, _shieldSecret, _settings.ShieldOffSites, PlainEdge, new Uri(core.Source).GetLeftPart(UriPartial.Authority)) }));
+                Send("Target.setAutoAttach", WatchWorkers);
+            }
+            finally { Send("Runtime.runIfWaitingForDebugger", "{}"); }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or JsonException or KeyNotFoundException) { } // Het tabblad is al dicht.
     }
 
     private void DisguiseRequest(CoreWebView2HttpRequestHeaders headers)

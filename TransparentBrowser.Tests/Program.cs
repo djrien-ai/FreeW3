@@ -108,7 +108,7 @@ try
     Check("Popupregel geldt alleen voor popups", Ad("https://pop.be/", type: RequestType.Popup) && !Ad("https://pop.be/"));
     Check("Uitzondering", !Ad("https://reclame.be/nodig.js") && Ad("https://reclame.be/nodig.js", "https://x.be/"));
     Check("Pagina op uitzonderingslijst", !Ad("https://reclame.be/x", "https://vrij.be/") && Css("https://vrij.be/", "banner") == "");
-    Check("Onbekende opties worden overgeslagen", !Ad("https://onbekend.be/x") && ads.SkippedCount == 2);
+    Check("Onbekende opties worden overgeslagen", !Ad("https://onbekend.be/x") && ads.SkippedCount == 1 && ads.Procedures("https://krant.be/") is ["div:has-text(Reclame)"] && ads.Procedures("https://x.be/").Count == 0);
     Check("Verbergen op klasse en id", Css("https://x.be/", "banner").Contains(".banner{display:none!important}") && Css("https://x.be/").Contains("#advertentie{"));
     Check("Verbergen per site en uitzondering", Css("https://krant.be/", "banner").Contains(".promo{") && !Css("https://krant.be/", "banner").Contains(".banner{"));
     Check("Verbergen behalve op site", Css("https://x.be/", "kader").Contains(".kader{") && !Css("https://mooi.be/", "kader").Contains(".kader{"));
@@ -125,7 +125,7 @@ try
     settings.VpnMode = VpnMode.Proxy;
     settings.Save();
     settings = BrowserSettings.Load(settingsFile);
-    Check("Instellingen blijven bewaard zonder dubbele lijsten", settings.VpnMode == VpnMode.Proxy && settings.FilterLists.Count == 3
+    Check("Instellingen blijven bewaard zonder dubbele lijsten", settings.VpnMode == VpnMode.Proxy && settings.FilterLists.Count == 8
         && settings.Favorites is [{ Title: "Krant" }] && settings.TrafficBounds is [1920, ..]
         && settings.IsSiteAllowed("https://www.krant.be/x") && !settings.IsSiteAllowed("https://geenkrant.be/"));
 
@@ -333,7 +333,7 @@ try
     // ---- 0.11 ----
     var fromTen = Path.Combine(dir, "tien.json"); File.WriteAllText(fromTen, """{"SettingsVersion":10,"PrivacyEnabled":true,"Start":{"Background":"foto","Title":"Transparent Browser","Motto":"Mijn eigen motto"}}""");
     var eleven = BrowserSettings.Load(fromTen);
-    Check("Overstap naar FreeW3 laat eigen keuzes staan", eleven is { PrivacyEnabled: true, SettingsVersion: 12, ProMode: false, BlockThirdPartyCookies: true, Theme: "freew3" } && eleven.Start is { Background: "foto" });
+    Check("Overstap naar FreeW3 laat eigen keuzes staan", eleven is { PrivacyEnabled: true, SettingsVersion: 13, ProMode: false, BlockThirdPartyCookies: true, Theme: "freew3" } && eleven.Start is { Background: "foto" });
     eleven.Start.Set("background", "freew3"); eleven.Save();
     Check("Overstap gebeurt maar één keer", BrowserSettings.Load(fromTen).Start.Background == "freew3");
 
@@ -804,6 +804,28 @@ Check("Afzondering: rustig programma", IsolationReport.Judge([@"C:\Program Files
 string SbUrl(string f) => $"https://github.com/sandboxie-plus/Sandboxie/releases/download/v1.19.2/{f}"; string SbJson(params string[] urls) => System.Text.Json.JsonSerializer.Serialize(new { assets = urls.Select(u => new { browser_download_url = u }) });
 Check("Afzondering: alleen de echte Sandboxie", Isolation.Newest(SbJson(SbUrl("Sandboxie-Plus-x64-v1.19.2.exe"), SbUrl("Sandboxie-Classic-x64-v5.74.2.exe"), SbUrl("sha256-checksums.txt"))) is ("5.74.2", _, _) && Isolation.Newest(SbJson("https://kwaad.be/Sandboxie-Classic-x64-v5.74.2.exe", SbUrl("sha256-checksums.txt"))) is null);
 Check("Viruscheck: antwoorden", VirusCheck.Of(0) == VirusResult.Clean && VirusCheck.Of(1) == VirusResult.Clean && VirusCheck.Of(32768) == VirusResult.Found && VirusCheck.Of(0x4001) == VirusResult.Found && VirusCheck.NameOf("Threat                  : Virus:DOS/EICAR_Test_File\r\nResources") == "Virus:DOS/EICAR_Test_File");
+
+// Scripts tegen hardnekkige reclame.
+var ubFolder = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "TransparentBrowser", "adblock"); ScriptLibrary.Shared = new ScriptLibrary(ubFolder);
+Check("Scripts: gegevens splitsen", ScriptIndex.Split(@"a, b\, c , 'd, e', ""f""x, ").SequenceEqual(["a", "b, c", "d, e", "\"f\"x", ""]) && ScriptIndex.Split("").Length == 0 && ScriptIndex.Split("nostif, /a|b/").SequenceEqual(["nostif", "/a|b/"]));
+Check("Scripts: voorwaarden", FilterConditions.Read("a\n!#if env_firefox\nb\n!#else\nc\n!#endif\n!#if !cap_html_filtering && env_chromium\nd\n!#endif\n!#if env_mobile || ext_ubol\ne\n!#endif").SequenceEqual(["a", "c", "d"]));
+var ub = FilterEngine.Load([("a.be,b.*##+js(set, x.y, true)\na.be##+js(trusted-set, z, '{\"value\": 1}')\nshop.a.be#@#+js(set, x.y, true)\nuit.be##+js(nowebrtc)\nuit.be#@#+js()\n##+js(nowebrtc)\nc.be##+js(bestaatniet)\n~d.b.nl,b.nl##+js(nobab2)", true), ("a.be##+js(trusted-set, q, 1)\na.be##.r:style(color: red !important)\na.be##.s:style(background: url(https://x.be))\na.be##.t:remove()", false)]);
+string Calls(string host) => string.Join(" ", ub.ScriptsFor($"https://{host}/").Select(r => string.Join(",", r)));
+Check("Scripts: per site", Calls("www.a.be") == "set-constant.js,x.y,true trusted-set-constant.js,z,{\"value\": 1}" && Calls("shop.a.be") == "trusted-set-constant.js,z,{\"value\": 1}" && Calls("x.b.nl") == "nobab2.js set-constant.js,x.y,true" && Calls("d.b.nl") == "set-constant.js,x.y,true" && Calls("uit.be") == "" && Calls("z.be") == "");
+Check("Scripts: stijl zonder ophalen", ub.HidingCss("https://a.be/", [], [], true) == ".r{color: red !important}\n" && ub.Procedures("https://a.be/") is [".t:remove()"]);
+var ubNet = FilterEngine.Load(["||ad.be/x.js$script,redirect=noopjs:10\n*$script,redirect-rule=noop.txt:1,to=ad.be\n||stat.be^\n||stat.be^$redirect-rule=1x1.gif,image\n||kwaad.be^$badfilter\n||kwaad.be^\n||post.be^$method=post\n||cdn.be^$denyallow=goed.cdn.be\n@@||vrij.be^$redirect-rule\n||vrij.be/a.js$redirect=noop.js\n||zelf.be^$strict3p"]);
+(bool, string?) Dec(string url, RequestType type = RequestType.Script, string method = "GET") { var d = ubNet.Decide(url, "https://p.be/", type, method); return (d.Block, d.Redirect); }
+Check("Vervangbestanden", Dec("https://ad.be/x.js") == (true, "noopjs") && Dec("https://ad.be/y.js") == (false, null) && Dec("https://stat.be/p", RequestType.Image) == (true, "1x1.gif") && Dec("https://stat.be/p") == (true, null) && Dec("https://vrij.be/a.js") == (true, null));
+Check("Nieuwe opties", !Dec("https://kwaad.be/").Item1 && !Dec("https://post.be/").Item1 && Dec("https://post.be/", method: "POST").Item1 && Dec("https://x.cdn.be/").Item1 && !Dec("https://goed.cdn.be/").Item1 && Dec("https://zelf.be/").Item1 && !ubNet.ShouldBlock("https://zelf.be/", "https://zelf.be/", RequestType.Script));
+Check("Vervangbestand: alleen onze eigen", ScriptLibrary.Shared.Replacement("noopjs", false) is { Type: "text/javascript; charset=utf-8" } && ScriptLibrary.Shared.Replacement("../scriptlets.json", true) is null && ScriptLibrary.Shared.Replacement("google-ima-dai.js", false) is null && ScriptLibrary.Shared.Replacement("google-ima-dai.js", true) is not null);
+if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse, met de echte lijsten.
+{
+    var ubClock = System.Diagnostics.Stopwatch.StartNew();
+    var real = FilterEngine.Load(Directory.GetFiles(assets, "*.txt").Where(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), "^(filters(-20..|-general)?|privacy|unbreak|quick-fixes|badware)\\.txt$")).Select(f => (File.ReadAllText(f), true)));
+    Console.WriteLine($"   echte lijsten: {ubClock.ElapsedMilliseconds} ms, net {real.NetworkCount}, verbergen {real.CosmeticCount}, scripts {real.ScriptCount}, overgeslagen {real.SkippedCount}");
+    foreach (var h in new[] { "www.youtube.com", "www.hln.be", "www.nieuwsblad.be", "www.twitch.tv" }) Console.WriteLine($"   {h}: {real.ScriptsFor($"https://{h}/").Count} scripts, {real.Procedures($"https://{h}/").Count} stappen");
+    File.WriteAllText("/tmp/yt.js", ScriptLibrary.Shared.Assemble(new[] { "www.youtube.com", "www.twitch.tv" }.ToDictionary(h => h, h => (IReadOnlyList<string[]>)real.ScriptsFor($"https://{h}/")), ["vrij.be"]));
+}
 
 // Vertalen.
 string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });

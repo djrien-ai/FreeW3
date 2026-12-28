@@ -16,8 +16,100 @@
   };
   host.addEventListener('message', e => {
     if (e.data && typeof e.data.tbCss === 'string' && e.data.tbCss) apply(e.data.tbCss);
+    if (e.data && Array.isArray(e.data.tbProc)) procedures(e.data.tbProc);
     if (e.data && typeof e.data.tbPick === 'string') pick(e.data.tbPick, e.data.frame || '');
   });
+
+  // ---- Regels die verder kijken dan css, zoals: verberg het blok waarin het woord Sponsored staat ----
+
+  const OPS = ['has-text', 'upward', 'remove', 'remove-attr', 'remove-class', 'matches-path', 'matches-css', 'matches-css-before', 'matches-css-after', 'matches-attr', 'min-text-length', 'xpath', 'style', 'has', 'not'];
+  // Splitst in gewone css en stappen. :has() en :not() blijven css, tenzij er een stap in zit.
+  const parse = text => {
+    const steps = [];
+    let plain = '', quote = '';
+    for (let i = 0; i < text.length;) {
+      const c = text[i];
+      if (c === '\\') { plain += text.slice(i, i + 2); i += 2; continue; }
+      if (quote) { if (c === quote) quote = ''; plain += c; i++; continue; }
+      if (c === '"' || c === "'") { quote = c; plain += c; i++; continue; }
+      const name = c === ':' && /^:([a-z-]+)\(/.exec(text.slice(i, i + 24))?.[1];
+      if (!name || !OPS.includes(name)) { plain += c; i++; continue; }
+      let depth = 1, j = i + name.length + 2;
+      for (; j < text.length && depth; j++) { if (text[j] === '\\') j++; else if (text[j] === '(') depth++; else if (text[j] === ')') depth--; }
+      const arg = text.slice(i + name.length + 2, j - 1);
+      if ((name === 'has' || name === 'not') && !OPS.some(o => o !== 'has' && o !== 'not' && arg.includes(`:${o}(`))) { plain += text.slice(i, j); i = j; continue; }
+      if (plain.trim() || !steps.length) steps.push(['css', plain]);
+      plain = '';
+      steps.push([name, name === 'has' || name === 'not' ? parse(arg) : arg]);
+      i = j;
+    }
+    if (plain.trim()) steps.push(['css', plain]);
+    return steps;
+  };
+  const pattern = text => { const m = /^\/(.*)\/([imsu]*)$/s.exec(text); return m ? new RegExp(m[1], m[2]) : { test: s => s.includes(text) }; };
+  const pseudo = (arg, which) => { const at = arg.indexOf(':'), key = arg.slice(0, at).trim(), want = pattern(arg.slice(at + 1).trim()); return el => want.test(getComputedStyle(el, which).getPropertyValue(key)); };
+  // Vanaf dit element verder zoeken: erin, of ernaast bij + en ~.
+  const below = (el, css) => {
+    if (!/^\s*[+~]/.test(css)) return [...el.querySelectorAll(`:scope ${css}`)];
+    return el.parentElement ? [...el.parentElement.querySelectorAll(`:scope > :nth-child(${[...el.parentElement.children].indexOf(el) + 1})${css}`)] : [];
+  };
+  // from: het element waar :has() of :not() over gaat. self: bij :not() gaat het om het element zelf.
+  const run = (steps, from, self) => {
+    let now = from ? [from] : null, begin = true;
+    for (const [name, arg] of steps) {
+      const keep = test => { now = (now ?? [...document.querySelectorAll('*')]).filter(test); };
+      if (name === 'css') {
+        const css = arg.trim();
+        if (!css) now ??= [document.documentElement];
+        else if (!now) now = [...document.querySelectorAll(css)];
+        else if (/^\s|^[>+~]/.test(arg) || from && begin && !self) now = [...new Set(now.flatMap(el => below(el, css)))];
+        else keep(el => el.matches(css));
+      }
+      else if (name === 'has-text') { const want = pattern(arg); keep(el => want.test(el.textContent)); }
+      else if (name === 'min-text-length') keep(el => el.textContent.length >= +arg);
+      else if (name === 'has') keep(el => run(arg, el).length > 0);
+      else if (name === 'not') keep(el => !run(arg, el, true).length);
+      else if (name === 'upward') now = [...new Set((now ?? []).map(el => { if (!/^\d+$/.test(arg)) return el.parentElement?.closest(arg); for (let n = +arg; el && n; n--) el = el.parentElement; return el; }).filter(Boolean))];
+      else if (name === 'matches-path') { if (!pattern(arg).test(location.pathname + location.search)) return []; now ??= [document.documentElement]; }
+      else if (name === 'matches-css') keep(pseudo(arg, null));
+      else if (name === 'matches-css-before') keep(pseudo(arg, '::before'));
+      else if (name === 'matches-css-after') keep(pseudo(arg, '::after'));
+      else if (name === 'matches-attr') { const m = /^"?(\/.*?\/[imsu]*|[^"=]+)"?(?:="?(.*?)"?)?$/s.exec(arg), key = pattern(m[1]), value = m[2] === undefined ? null : pattern(m[2]); keep(el => [...el.attributes].some(a => (m[1][0] === '/' ? key.test(a.name) : a.name === m[1]) && (!value || value.test(a.value)))); }
+      else if (name === 'xpath') { const found = []; for (const el of now ?? [document]) { const r = document.evaluate(arg, el, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null); for (let i = 0; i < r.snapshotLength; i++) if (r.snapshotItem(i).nodeType === 1) found.push(r.snapshotItem(i)); } now = [...new Set(found)]; }
+      if (!now?.length) return [];
+      begin = false;
+    }
+    return now ?? [];
+  };
+  let procs = [], waiting = 0;
+  const DO = ['remove', 'remove-attr', 'remove-class', 'style'];
+  const procedures = list => {
+    for (const text of list) try {
+      const steps = parse(text), last = steps.at(-1);
+      procs.push(DO.includes(last[0]) ? { steps: steps.slice(0, -1), act: last } : { steps, act: ['hide'] });
+    } catch { }
+    execute();
+    new MutationObserver(() => { waiting ||= setTimeout(execute, 120); }).observe(document, { childList: true, subtree: true, characterData: true });
+  };
+  const execute = () => {
+    waiting = 0;
+    const began = performance.now();
+    for (const p of procs) {
+      if (p.slow > 5) continue; // Een regel die telkens veel tijd vraagt, zou de pagina doen haperen.
+      const start = performance.now();
+      try {
+        for (const el of run(p.steps)) {
+          if (el === document.documentElement || el === document.body) { if (p.act[0] === 'hide' || p.act[0] === 'remove') continue; }
+          if (p.act[0] === 'hide') { if (el.style.getPropertyValue('display') !== 'none') el.style.setProperty('display', 'none', 'important'); }
+          else if (p.act[0] === 'remove') el.remove();
+          else if (p.act[0] === 'remove-attr') { const key = pattern(p.act[1]); for (const a of [...el.attributes]) if (p.act[1][0] === '/' ? key.test(a.name) : a.name === p.act[1]) el.removeAttribute(a.name); }
+          else if (p.act[0] === 'remove-class') { const key = pattern(p.act[1]); for (const c of [...el.classList]) if (p.act[1][0] === '/' ? key.test(c) : c === p.act[1]) el.classList.remove(c); }
+          else for (const part of p.act[1].split(';')) { const at = part.indexOf(':'); if (at > 0) { const [key, value] = [part.slice(0, at).trim(), part.slice(at + 1).replace('!important', '').trim()]; if (el.style.getPropertyValue(key) !== value) el.style.setProperty(key, value, 'important'); } }
+        }
+      } catch { p.slow = 9; }
+      if (performance.now() - start > 40) p.slow = (p.slow || 0) + 1;
+    }
+  };
 
   // "Reclame blokkeren" in het rechtermuismenu: een selector voor wat je aanwees.
   let pointed = null;

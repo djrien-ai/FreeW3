@@ -56,6 +56,12 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     public bool TakenOver { get; set; }
     /// <summary>Deze ene download doet de motor zelf.</summary>
     public string LeaveDownload { get; set; } = "";
+    /// <summary>Sites waarvoor scripts tegen reclame klaarstaan, de laatste achteraan.</summary>
+    public Dictionary<string, IReadOnlyList<string[]>> AdScripts { get; } = [];
+    public string AdScript { get; set; } = "";
+    public string? AdScriptId { get; set; }
+    /// <summary>Eén tegelijk: anders zou een oudere versie na een nieuwere kunnen komen.</summary>
+    public SemaphoreSlim AdGate { get; } = new(1, 1);
     /// <summary>De vertaling die op deze pagina loopt.</summary>
     public PageTranslation? Translation { get; set; }
     /// <summary>De navigatie werd een download: geen fout dus, en de pagina bleef staan.</summary>

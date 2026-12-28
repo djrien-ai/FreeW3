@@ -79,5 +79,7 @@ $p.Kill(); sleep 3; $p = Start-Process $exe -PassThru; sleep 25; Go 'http://loca
 Say '== firewall: toelaten vanaf de pagina'
 Say "adres: $(Address)"
 $p.Kill(); Stop-Job $srv; Remove-Job $srv -Force
-if ($global:Regels | ? { $_ -match '^  (kop|pagina|kader) .*WebView2' }) { Say 'FOUT de motor verraadt zich' }
-Klaar @('--- beschermd', '^  pagina  .*"webview":false', '^  kader  ', '--- nieuwe sessie, andere site')
+if ($global:Regels | ? { $_ -match '^  (kop|pagina|kader|worker) .*WebView2' }) { Say 'FOUT de motor verraadt zich' }
+$i = [Array]::IndexOf(@($global:Regels), '--- beschermd'); $deel = @($global:Regels)[($i + 1)..($i + 12)]
+$k = @('pagina','worker' | % { $w = $_; ($deel | ? { $_ -match "^  $w  .*""kernen"":(\d+)" } | select -First 1) -replace '^.*"kernen":(\d+).*$','$1' }); Say "kernen: pagina $($k[0]), worker $($k[1]), gelijk $($k[0] -and $k[0] -eq $k[1])"
+Klaar @('gelijk True', '--- beschermd', '^  pagina  .*"webview":false', '^  kader  ', '--- nieuwe sessie, andere site')

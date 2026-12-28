@@ -206,6 +206,7 @@ public partial class MainWindow
             if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
             LeaveTranslation(tab);
             DropRights(tab);
+            _ = ArmScriptsAsync(tab, core, args.Uri);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
@@ -270,6 +271,7 @@ public partial class MainWindow
         core.NewWindowRequested += (_, args) => OnNewWindow(tab, args);
         core.WindowCloseRequested += async (_, _) => { await System.Windows.Threading.Dispatcher.Yield(); await CloseTabAsync(tab); };
 
+        core.GetDevToolsProtocolEventReceiver("Target.attachedToTarget").DevToolsProtocolEventReceived += (_, args) => ShieldWorker(core, args.ParameterObjectAsJson);
         core.GetDevToolsProtocolEventReceiver("Network.responseReceived").DevToolsProtocolEventReceived += (_, args) => OnResponse(tab, args);
         if (_strictMode) await FollowPlacesAsync(core);
 
@@ -293,15 +295,15 @@ public partial class MainWindow
 
     private bool AdBlockActive(CoreWebView2 core) => _settings.AdBlockEnabled && !_settings.IsSiteAllowed(core.Source);
 
-    private bool IsAdvertisement(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url)
+    private (bool Block, string? Redirect, bool Trusted) IsAdvertisement(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e, string url)
     {
-        if (!AdBlockActive(core)) return false;
+        if (!AdBlockActive(core)) return default;
         // De pagina die je zelf opent wordt niet door de adblocker tegengehouden.
-        if (e.ResourceContext == CoreWebView2WebResourceContext.Document && WithoutFragment(url) == tab.MainNavigation) return false;
+        if (e.ResourceContext == CoreWebView2WebResourceContext.Document && WithoutFragment(url) == tab.MainNavigation) return default;
         var type = TypeOf(e);
         // In een iframe is de Referer het iframe zelf; zonder Referer telt de hoofdpagina.
         var referer = e.Request.Headers.Contains("Referer") ? e.Request.Headers.GetHeader("Referer") : "";
-        return _filters.ShouldBlock(url, IsWebUri(referer) ? referer : core.Source, type);
+        return _filters.Decide(url, IsWebUri(referer) ? referer : core.Source, type, e.Request.Method);
     }
 
     private static RequestType TypeOf(CoreWebView2WebResourceRequestedEventArgs e) => e.ResourceContext switch
@@ -333,6 +335,7 @@ public partial class MainWindow
             List<string> Names(string name) => root.GetProperty(name).EnumerateArray().Select(x => x.GetString() ?? "").ToList();
             var css = _filters.HidingCss(args.Source, Names("classes"), Names("ids"), root.GetProperty("first").GetBoolean());
             if (css.Length > 0) reply(JsonSerializer.Serialize(new { tbCss = css }));
+            if (root.GetProperty("first").GetBoolean() && _filters.Procedures(args.Source) is { Count: > 0 } rules) reply(JsonSerializer.Serialize(new { tbProc = rules }));
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {
@@ -679,11 +682,9 @@ public partial class MainWindow
         ShowMode();
         ShowFirewall();
         SetToggle(StepButton, "Step by step", _stepping);
-        StepButton.Visibility = NetworkButton.Visibility = ToolsButton.Visibility = CookieButton.Visibility = FirewallArea.Visibility = _strictMode ? Visibility.Visible : Visibility.Collapsed;
-        SetCaption(CookieButton, "Cookies");
+        StepButton.Visibility = _strictMode ? Visibility.Visible : Visibility.Collapsed;
         SetCaption(LockButton, "Lock");
-        SetCaption(NetworkButton, "Network");
-        SetCaption(ToolsButton, "Tools");
+        SetCaption(ToolsButton, "Toolbox");
         SetCaption(SiteResetButton, "Reset this site");
         SetCaption(EngineButton, _engineRestartNeeded ? "Update: restart" : _offer is not null ? $"Update: {_offer.Version}" : "Update");
         EngineButton.SetResourceReference(StyleProperty, _engineRestartNeeded || _offer is not null ? "AccentButtonStyle" : "DefaultButtonStyle");

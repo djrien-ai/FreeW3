@@ -10,6 +10,14 @@ public sealed class FilterListStore(string folder)
 {
     private static readonly TimeSpan MaxAge = TimeSpan.FromDays(4);
 
+    /// <summary>De lijsten van uBlock Origin zelf. Alleen die mogen ook de krachtigste scripts gebruiken.</summary>
+    public const string Ublock = "https://ublockorigin.github.io/uAssets/filters/";
+    public static readonly string[] UblockLists = [Ublock + "filters.min.txt", Ublock + "privacy.min.txt", Ublock + "unbreak.min.txt", Ublock + "quick-fixes.min.txt", Ublock + "badware.min.txt"];
+    private static bool Trusted(string url) => UblockLists.Contains(url);
+
+    /// <summary>Sites zoals YouTube veranderen snel; de lijst met spoedregels daarom vaker.</summary>
+    private static TimeSpan AgeOf(string url) => url.Contains("quick-fixes") ? TimeSpan.FromHours(12) : MaxAge;
+
     public string OwnFilters => Path.Combine(folder, "eigen-filters.txt");
 
     public string CachePath(string url) =>
@@ -19,7 +27,7 @@ public sealed class FilterListStore(string folder)
     {
         Directory.CreateDirectory(folder);
         if (!File.Exists(OwnFilters)) WriteOwn("! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
-        var texts = urls.Select(CachePath).Where(File.Exists).Select(File.ReadAllText).Append(ReadOwn()).ToList();
+        var texts = urls.Where(u => File.Exists(CachePath(u))).Select(u => (File.ReadAllText(CachePath(u)), Trusted(u))).Append((ReadOwn(), false)).ToList();
         return FilterEngine.Load(texts);
     }
 
@@ -54,7 +62,7 @@ public sealed class FilterListStore(string folder)
             var line = lines[i].Trim();
             if (line.Length == 0 || line[0] == '!') continue;
             var one = FilterEngine.Load([line]);
-            if (one.NetworkCount + one.CosmeticCount > 0) count++; else wrong.Add(i + 1);
+            if (one.NetworkCount + one.CosmeticCount + one.ScriptCount > 0) count++; else wrong.Add(i + 1);
         }
         return (count, wrong);
     }
@@ -76,7 +84,7 @@ public sealed class FilterListStore(string folder)
     }
 
     public bool NeedsUpdate(IEnumerable<string> urls) =>
-        urls.Any(u => !File.Exists(CachePath(u)) || DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(u)) > MaxAge);
+        urls.Any(u => !File.Exists(CachePath(u)) || DateTime.UtcNow - File.GetLastWriteTimeUtc(CachePath(u)) > AgeOf(u));
 
     /// <returns>Foutmeldingen; de oude lijst blijft staan als een download mislukt.</returns>
     public async Task<List<string>> UpdateAsync(IEnumerable<string> urls, HttpClient http, bool force = false)
@@ -91,7 +99,8 @@ public sealed class FilterListStore(string folder)
                 if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("only https is allowed");
                 var text = await http.GetStringAsync(url);
-                if (!text.TrimStart('\uFEFF', ' ', '\r', '\n').StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase))
+                var start = text.TrimStart('\uFEFF', ' ', '\r', '\n');
+                if (!start.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase) && !(Trusted(url) && start.StartsWith('!') && text.Length > 1000))
                     throw new InvalidDataException("not a filter list");
                 await File.WriteAllTextAsync(CachePath(url) + ".tmp", text);
                 File.Move(CachePath(url) + ".tmp", CachePath(url), overwrite: true);

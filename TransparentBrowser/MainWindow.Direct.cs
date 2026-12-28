@@ -25,6 +25,8 @@ public partial class MainWindow
             using var data = JsonDocument.Parse(json);
             var root = data.RootElement;
             id = root.GetProperty("requestId").GetString()!;
+            // De pagina wacht hier even: zo staan de scripts tegen reclame er zeker vóór die van de site.
+            if (!tab.ForTool) await ArmScriptsAsync(tab, core, root.GetProperty("request").GetProperty("url").GetString()!);
             if (_settings.Container && !tab.ForTool && root.TryGetProperty("responseStatusCode", out var status) && root.TryGetProperty("responseHeaders", out var list))
             {
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

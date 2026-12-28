@@ -34,7 +34,10 @@ public partial class MainWindow : Window
     {
         Theme.Apply(_settings.Theme);
         InitializeComponent();
+        Title = $"FreeW3 Browser beta {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
         StartLog();
+        try { ScriptLibrary.Shared = new ScriptLibrary(Path.Combine(AppContext.BaseDirectory, "adblock")); }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or KeyNotFoundException or UnauthorizedAccessException) { Log.Error(Log.Problem, $"The scripts of the ad blocker cannot be read: {ex.Message}"); }
         StartTrafficView();
         TabList.ItemsSource = _tabs;
         ShowButtons();
@@ -156,9 +159,9 @@ public partial class MainWindow : Window
 
         string ruleKey = PermissionStore.MakeKey(uri, method);
         bool allowedByUser = _permissions.TryGet(ruleKey, out var rule) && rule;
-        if (!allowedByUser && IsAdvertisement(tab, core, e, uriText))
+        if (!allowedByUser && IsAdvertisement(tab, core, e, uriText) is { Block: true } hit)
         {
-            Block(core, e, "Blocked by ad blocker");
+            if (!Replace(core, e, hit.Redirect, hit.Trusted)) Block(core, e, "Blocked by ad blocker");
             CountBlocked(tab);
             AddTraffic($"ADBLOCK  {method,-7} {shownUrl}", detail, _strictMode ? ReadHeaders(e.Request) : "");
             return;

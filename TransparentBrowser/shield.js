@@ -1,15 +1,17 @@
-// Draait in elke pagina vóór de scripts van de site. Maakt je pc minder herkenbaar:
+// Draait in elke pagina en in elke worker vóór de scripts van de site. Maakt je pc minder herkenbaar:
 // elke site krijgt per sessie een eigen, lichtjes andere vingerafdruk, en de motor stelt zich voor als gewone Edge.
 (() => {
-  const SECRET = __SECRET__, OFF = __OFF__, SECOND = new Set(__SECOND__), PLAIN = __PLAIN__;
-  if (!/^(https?|about|blob|data):$/.test(location.protocol) || location.host.endsWith('.transparentbrowser.internal')) return;
+  const SECRET = __SECRET__, OFF = __OFF__, SECOND = new Set(__SECOND__), PLAIN = __PLAIN__, TOP = __TOP__; // TOP: de site van het tabblad, alleen ingevuld in een worker.
+  const window = globalThis;
+  // Een worker wacht nog op zijn script: 'location' aanraken laat de motor daar vastlopen.
+  if (!TOP && (!/^(https?|about|blob|data):$/.test(location.protocol) || location.host.endsWith('.transparentbrowser.internal'))) return;
 
   // Alles vooraf vastnemen: een site kan de ingebouwde functies later vervangen.
   const { apply } = Reflect, { imul, floor, max } = Math, define = Object.defineProperty, describe = Object.getOwnPropertyDescriptor;
   const real = new WeakMap(), lookup = WeakMap.prototype.get.bind(real), remember = WeakMap.prototype.set.bind(real);
 
   // De naam van het tabblad telt, niet die van een ingebed kader: anders herkent een tracker je over sites heen.
-  const chain = location.ancestorOrigins, top = chain && chain.length ? chain[chain.length - 1] : location.origin;
+  const chain = !TOP && location.ancestorOrigins, top = TOP || (chain && chain.length ? chain[chain.length - 1] : location.origin);
   let host = '';
   try { host = new URL(top).hostname.toLowerCase(); } catch { }
   const labels = host.split('.');
@@ -90,7 +92,7 @@
   }
 
   // Voor het bewaren een kopie, zodat het zichtbare beeld nooit verandert.
-  const createElement = Document.prototype.createElement, getContext = window.HTMLCanvasElement && HTMLCanvasElement.prototype.getContext;
+  const createElement = window.Document && Document.prototype.createElement, getContext = window.HTMLCanvasElement && HTMLCanvasElement.prototype.getContext;
   const draw = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.drawImage, put = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.putImageData;
   const copy = canvas => {
     try {
@@ -166,6 +168,7 @@
   // Processor en geheugen: een gewone waarde, nooit meer dan je hebt (en minstens wat bijna iedereen heeft).
   const cores = navigator.hardwareConcurrency, memory = navigator.deviceMemory;
   const coresShown = pick(2, [4, 8, 12, 16].filter(n => n <= max(cores, 4))), memoryShown = memory && pick(3, [4, 8].filter(n => n <= max(memory, 4)));
-  getter(Navigator.prototype, 'hardwareConcurrency', (old, self) => (apply(old, self, []), coresShown));
-  getter(Navigator.prototype, 'deviceMemory', (old, self) => (apply(old, self, []), memoryShown));
+  const Nav = window.Navigator || window.WorkerNavigator;
+  getter(Nav.prototype, 'hardwareConcurrency', (old, self) => (apply(old, self, []), coresShown));
+  getter(Nav.prototype, 'deviceMemory', (old, self) => (apply(old, self, []), memoryShown));
 })();

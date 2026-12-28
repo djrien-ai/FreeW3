@@ -85,7 +85,8 @@ public sealed class BrowserSettings
     [
         "https://easylist.to/easylist/easylist.txt",
         "https://easylist.to/easylist/easyprivacy.txt",
-        "https://easylist-downloads.adblockplus.org/easylistdutch.txt"
+        "https://easylist-downloads.adblockplus.org/easylistdutch.txt",
+        .. FilterListStore.UblockLists
     ];
     public bool VpnEnabled { get; set; }
     public VpnMode VpnMode { get; set; } = VpnMode.WireGuard;
@@ -178,6 +179,9 @@ public sealed class BrowserSettings
         if (settings.SettingsVersion < 10) (settings.PrivacyEnabled, settings.SettingsVersion) = (false, 10);
         // 0.11 zette een donkere achtergrond; sinds 0.12 is de foto van Transparent Browser weer de standaard.
         if (settings.SettingsVersion < 12) (settings.Start.Background, settings.SettingsVersion) = (settings.Start.Background == "freew3" ? "foto" : settings.Start.Background, 12);
+        // De lijsten van uBlock Origin erbij, behalve voor wie zelf koos wat er in de lijst staat.
+        if (settings.SettingsVersion is >= 12 and < 13 && settings.FilterLists.Count == 3 && settings.FilterLists.All(l => l.Contains("easylist"))) settings.FilterLists.AddRange(FilterListStore.UblockLists);
+        if (settings.SettingsVersion == 12) settings.SettingsVersion = 13;
         // Tot 0.21.0 hadden de schakelaars van de motor Nederlandse namen.
         settings.EngineFlags = settings.EngineFlags.Select(TransparentBrowser.EngineFlags.Rename).Distinct().ToList();
         if (settings.HomePage == "https://duckduckgo.com/") settings.HomePage = StartPage.Url; // De startpagina van 0.4 en 0.5.
