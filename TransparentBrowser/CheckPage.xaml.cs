@@ -18,9 +18,11 @@ public partial class CheckPage : UserControl
     private string? _copy;
     private string _sum = "";
     private bool _running, _handling;
+    private Task _inspecting = Task.CompletedTask, _working = Task.CompletedTask;
 
     public StoredFile File => _tools.File;
-    public bool Running => _running;
+    /// <summary>Ook terwijl hij nog aan het starten of stoppen is.</summary>
+    public bool Running => _running || _handling;
 
     public CheckPage(CheckTools tools)
     {
@@ -31,7 +33,7 @@ public partial class CheckPage : UserControl
         LookupButton.IsEnabled = IsolateButton.IsEnabled = WindowsSandboxButton.IsEnabled = false;
         _watch.Tick += async (_, _) => await WatchAsync();
         IsVisibleChanged += (_, _) => { if (IsVisible) ShowIsolation(); };
-        Loaded += Inspect;
+        Loaded += Begin;
     }
 
     private static string WindowsSandbox => Path.Combine(Environment.SystemDirectory, "WindowsSandbox.exe");
@@ -47,9 +49,10 @@ public partial class CheckPage : UserControl
         panel.Children.Add(text);
     }
 
-    private async void Inspect(object sender, RoutedEventArgs e)
+    private void Begin(object sender, RoutedEventArgs e) { Loaded -= Begin; _inspecting = InspectAsync(); }
+
+    private async Task InspectAsync()
     {
-        Loaded -= Inspect;
         VerdictText.Text = "Looking inside…";
         try
         {
@@ -58,6 +61,7 @@ public partial class CheckPage : UserControl
             using (var data = _tools.Store.Open(File)) _sum = Convert.ToHexString(await SHA256.HashDataAsync(data, _closed.Token)).ToLowerInvariant();
             LookupButton.IsEnabled = true;
             var path = _copy = await _tools.Copy();
+            _closed.Token.ThrowIfCancellationRequested();
             var name = "";
             if (virus == VirusResult.Unknown) (virus, name) = await VirusCheck.FileAsync(path, _closed.Token);
             if (virus == VirusResult.Found) { Infected(name); return; }
@@ -95,20 +99,24 @@ public partial class CheckPage : UserControl
     private void Lookup_Click(object sender, RoutedEventArgs e) => _tools.OpenSite($"https://www.virustotal.com/gui/file/{_sum}");
     private async void Export_Click(object sender, RoutedEventArgs e) => await _tools.Export();
 
-    private async void Isolate_Click(object sender, RoutedEventArgs e)
+    private void Isolate_Click(object sender, RoutedEventArgs e)
     {
         if (_tools.Isolation.Program is null) { _tools.AddComponent(); return; }
-        if (_copy is not { } path || _handling) return;
+        if (_copy is { } path && !Running) _working = IsolateAsync(path);
+    }
+
+    private async Task IsolateAsync(string path)
+    {
         _handling = true;
         ReportList.Children.Clear();
         RunText.Text = "Preparing the isolation…";
         ShowIsolation();
         try
         {
-            await _tools.Isolation.RunAsync(path, _tools.Data, InternetBox.IsChecked == true);
+            await _tools.Isolation.RunAsync(path, _tools.Data, InternetBox.IsChecked == true, _closed.Token);
             _running = true;
             RunText.Text = $"It is running in isolation{(InternetBox.IsChecked == true ? "" : ", without internet")}. Its windows have a bright border. Go through the installation, then click Stop and show what it did.";
-            _watch.Start();
+            if (!_closed.IsCancellationRequested) _watch.Start();
         }
         catch (Exception ex) when (Known(ex)) { RunText.Text = $"Could not run it: {ex.Message}"; }
         finally { _handling = false; ShowIsolation(); }
@@ -121,11 +129,10 @@ public partial class CheckPage : UserControl
         catch (Exception ex) when (Known(ex)) { }
     }
 
-    private async void Finish_Click(object sender, RoutedEventArgs e) => await FinishAsync();
+    private void Finish_Click(object sender, RoutedEventArgs e) { if (_running && !_handling) _working = FinishAsync(); }
 
     private async Task FinishAsync()
     {
-        if (!_running || _handling) return;
         _handling = true;
         _watch.Stop();
         RunText.Text = "Stopping it and looking at what it did…";
@@ -169,6 +176,9 @@ public partial class CheckPage : UserControl
     public async Task CloseAsync()
     {
         _closed.Cancel();
+        _watch.Stop();
+        // Wat nog bezig was, eerst laten aflopen: anders start het programma of komt de kopie er pas na het opruimen.
+        await Task.WhenAll(_working, _inspecting);
         _watch.Stop();
         try { if (_running) { _running = false; await _tools.Isolation.CleanAsync(); } }
         catch (Exception ex) when (Known(ex)) { }

@@ -252,6 +252,7 @@ public partial class MainWindow
         core.SourceChanged += (_, args) =>
         {
             if (!args.IsNewDocument) RecordPage(tab, core); // Sites die van adres wisselen zonder een nieuwe pagina te laden.
+            StopOnline(tab, core.Source);
             tab.Float?.Refresh();
             if (tab != _tab) return;
             ShowAddress(core.Source);

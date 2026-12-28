@@ -75,6 +75,8 @@ public static partial class FavoriteCare
                     if (code is not (301 or 308)) lasting = false;
                     url = new Uri(url, next);
                     if (url.Scheme is not ("http" or "https")) return new(LinkState.Unsure, "Leads to something that is not a web page");
+                    // Een site mag ons niet laten aankloppen bij toestellen thuis. Wat je zelf bewaarde, mag wel.
+                    if (Firewall.IsLocal(url.Host) && !Firewall.IsLocal(new Uri(start).Host)) return new(LinkState.Unsure, "Leads to a device on your home network; not followed");
                     continue;
                 }
                 return Judge(new Uri(start), url, code, lasting);

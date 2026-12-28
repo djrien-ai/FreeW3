@@ -761,9 +761,9 @@ Check("Favorieten: zelfde pagina", FavoriteCare.Key("http://www.a.be/x/?utm_sour
 Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
 var webNet = new SmallWeb(); using (var webHttp = new HttpClient(webNet))
 {
-    var web = await FavoriteCare.CheckAsync(webHttp, ["https://goed.test/", "https://weg.test/x", "https://nee.test/", "http://oud.test/a", "https://even.test/a", "https://voor.test/diep/blad", "https://rond.test/", "https://bestaatniet.test/", "https://goed.test/logout"], new Progress<int>(_ => { }), default);
+    var web = await FavoriteCare.CheckAsync(webHttp, ["https://goed.test/", "https://weg.test/x", "https://nee.test/", "http://oud.test/a", "https://even.test/a", "https://voor.test/diep/blad", "https://rond.test/", "https://bestaatniet.test/", "https://goed.test/logout", "https://stout.test/", "http://192.168.1.1/"], new Progress<int>(_ => { }), default);
     Check("Favorieten: nagekeken", web["https://goed.test/"].State == LinkState.Works && web["https://weg.test/x"].State == LinkState.Gone && web["https://nee.test/"].State == LinkState.Unsure && web["http://oud.test/a"] is { State: LinkState.Moved, Target: "https://nieuw.test/b" } && web["https://even.test/a"].State == LinkState.Works
-        && web["https://voor.test/diep/blad"].State == LinkState.Unsure && web["https://rond.test/"].State == LinkState.Unsure && web["https://bestaatniet.test/"].State == LinkState.Gone && web["https://goed.test/logout"].State == LinkState.Unsure);
+        && web["https://voor.test/diep/blad"].State == LinkState.Unsure && web["https://rond.test/"].State == LinkState.Unsure && web["https://bestaatniet.test/"].State == LinkState.Gone && web["https://goed.test/logout"].State == LinkState.Unsure && web["https://stout.test/"].Text.Contains("home network") && web["http://192.168.1.1/"].State == LinkState.Works && !webNet.Home);
     Check("Favorieten: zonder internet is niets weg", (await FavoriteCare.CheckAsync(webHttp, ["https://bestaatniet.test/"], new Progress<int>(_ => { }), default)).Values.All(r => r.State == LinkState.Unsure));
 }
 Check("Favorieten: verhuisd naar een aanmeldpagina telt niet", FavoriteCare.Judge(new("https://a.be/x"), new("https://a.be/login?next=x"), 200, true).State == LinkState.Works && FavoriteCare.InactiveOf("Werk") == "Inactive/Werk" && FavoriteCare.InactiveOf("Inactive/Werk") == "Inactive/Werk");
@@ -777,7 +777,7 @@ using (var bmHttp = new HttpClient(bm))
     async Task<SyncPlan> Round(bool apply = true)
     {
         var server = new NextcloudBookmarks(bmHttp, bmLink); var plan = SyncBook.Plan(SyncBook.Of(bmHere), await server.ReadAsync(default), bmOld);
-        if (apply) { await server.ApplyAsync(plan, new Progress<int>(_ => { }), default); bmHere = SyncBook.Apply(bmHere, plan); bmOld = plan.After; }
+        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan); bmOld = plan.After; }
         return plan;
     }
     string Ginder(string url) { var m = bm.Marks.Values.Single(m => m.Url == url); string Path(int id) => bm.Folders.FirstOrDefault(f => f.Id == id) is { Id: > 0 } f ? (f.Parent > 0 ? Path(f.Parent) + "/" : "") + f.Title : ""; return m.Title + ":" + string.Join('|', m.Folders.Select(Path).Order()); }
@@ -791,6 +791,8 @@ using (var bmHttp = new HttpClient(bm))
     Check("Nextcloud: hier weg maar daar gewijzigd blijft", bmHere.Any(f => f.Title == "Daar gewijzigd") && bm.Marks.Values.Any(m => m.Title == "Daar gewijzigd"));
     bmHere = bmHere.Select(f => f.Url.Contains("dubbel") && f.Folder == "" ? f with { Folder = "Elders" } : f).ToList(); await Round(); Check("Nextcloud: verplaatst in een van twee mappen", Ginder("https://dubbel.be/a") == "Dubbel:Elders|Werk" && (await Round(false)).Empty);
     bm.OtherLock = true; bool busy = false; bmHere.Add(new("Later", "https://later.be")); try { await Round(); } catch (HttpRequestException ex) { busy = ex.Message.Contains("Another device"); } Check("Nextcloud: een ander toestel is bezig", busy && !bm.Marks.Values.Any(m => m.Title == "Later")); bm.OtherLock = false;
+    var spare = SyncBook.Spare(new([new("https://n.be", "N", [""])], [new("https://w.be", "Daar", [""])], [new("https://r.be", "R", [""]), new("https://r2.be", "R2", [""])], [], [], [], []), [new("https://w.be", "W", [""]), new("https://r.be", "R", [""]), new("https://r2.be", "R2", [""])], [new("https://w.be", "Zelf net gewijzigd", [""]), new("https://r.be", "R", ["Map"]), new("https://r2.be", "R2", [""])]);
+    Check("Nextcloud: wat je intussen zelf wijzigt, blijft", spare.AddHere.Count == 1 && spare.ChangeHere.Count == 0 && spare.RemoveHere.Single().Title == "R2");
     Check("Nextcloud: adres afgeleid", NextcloudBookmarks.BaseOf(bmLink.Address) == "https://cloud.test/sub" && NextcloudBookmarks.BaseOf("https://dav.test/map") is null);
 }
 

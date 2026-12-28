@@ -104,10 +104,11 @@ public sealed class Isolation(string root) : Component(root)
     }
 
     /// <param name="data">De map van FreeW3 zelf: daar mag het programma zeker niet bij.</param>
-    public async Task RunAsync(string path, string data, bool internet)
+    public async Task RunAsync(string path, string data, bool internet, CancellationToken stop)
     {
         await CleanAsync();
         await PrepareAsync(data, internet);
+        stop.ThrowIfCancellationRequested();
         bool msi = Path.GetExtension(path).Equals(".msi", StringComparison.OrdinalIgnoreCase);
         var start = new ProcessStartInfo(Start) { UseShellExecute = false };
         foreach (var part in msi ? new[] { $"/box:{Box}", "/silent", Path.Combine(Environment.SystemDirectory, "msiexec.exe"), "/i", path } : [$"/box:{Box}", "/silent", path]) start.ArgumentList.Add(part);

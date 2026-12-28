@@ -75,6 +75,14 @@ public static class SyncBook
         return plan;
     }
 
+    /// <summary>Wat jij intussen zelf wijzigde, blijft zoals het is; de volgende keer gaat het naar de andere kant.</summary>
+    public static SyncPlan Spare(SyncPlan plan, IEnumerable<SyncMark> then, IEnumerable<SyncMark> now)
+    {
+        var (old, current) = (then.ToDictionary(m => Key(m.Url)), now.ToDictionary(m => Key(m.Url)));
+        bool Untouched(SyncMark mark) => (old.GetValueOrDefault(Key(mark.Url)), current.GetValueOrDefault(Key(mark.Url))) is var (a, b) && (a is null ? b is null : b is not null && a.Same(b));
+        return plan with { AddHere = plan.AddHere.Where(Untouched).ToList(), ChangeHere = plan.ChangeHere.Where(Untouched).ToList(), RemoveHere = plan.RemoveHere.Where(Untouched).ToList() };
+    }
+
     /// <summary>Past de eigen lijst aan; de volgorde van wat blijft, verandert niet.</summary>
     public static List<Favorite> Apply(IReadOnlyList<Favorite> favorites, SyncPlan plan)
     {
@@ -186,12 +194,11 @@ public sealed class NextcloudBookmarks(HttpClient http, CloudLink link)
         return ids.Distinct().ToArray();
     }
 
-    /// <summary>Doet het werk ginder. Breekt het halverwege af, dan maakt een volgende keer het gewoon af.</summary>
-    public async Task ApplyAsync(SyncPlan plan, IProgress<int> progress, CancellationToken stop)
+    public async Task LockedAsync(Func<Task> work, CancellationToken stop)
     {
-        // Hetzelfde slot als Floccus: twee toestellen tegelijk zou dubbele mappen geven.
+        // Hetzelfde slot als Floccus. Het begint vóór het lezen: anders zou een ander toestel ertussen kunnen komen.
         (await SendAsync(HttpMethod.Post, "lock", null, stop)).Dispose();
-        try { await ChangeAsync(plan, progress, stop); }
+        try { await work(); }
         finally
         {
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20)); // Ook na Stop: anders kan niemand er nog bij.
@@ -200,7 +207,8 @@ public sealed class NextcloudBookmarks(HttpClient http, CloudLink link)
         }
     }
 
-    private async Task ChangeAsync(SyncPlan plan, IProgress<int> progress, CancellationToken stop)
+    /// <summary>Doet het werk ginder, alleen binnen LockedAsync. Breekt het halverwege af, dan maakt een volgende keer het gewoon af.</summary>
+    public async Task ApplyAsync(SyncPlan plan, IProgress<int> progress, CancellationToken stop)
     {
         int done = 0;
         foreach (var mark in plan.AddThere)

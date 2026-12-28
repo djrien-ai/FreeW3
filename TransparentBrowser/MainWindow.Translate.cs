@@ -19,6 +19,9 @@ public sealed class PageTranslation(string site, string from, string to, OnlineT
     public OnlineTranslator? Online => online;
     public CancellationTokenSource Stop { get; } = new();
     public int Context { get; set; }
+    /// <summary>De pagina waarvoor je ja zei. Sommige sites wisselen van pagina zonder nieuwe te laden.</summary>
+    public string Page { get; init; } = "";
+    public bool Left(string address) => online is not null && FavoriteCare.Key(address) != Page;
     public string Text { get; set; } = "Translating…";
     public bool Shown { get; set; }
 }
@@ -131,7 +134,7 @@ public partial class MainWindow
         if (tab.IsClosed || tab.Core != core || core.Source != url) return; // Je bent intussen ergens anders.
         if (_settings.TranslateTo != to) { _settings.TranslateTo = to; _settings.Save(); }
         await BackToOriginalAsync(tab);
-        await TranslateAsync(tab, core, new PageTranslation(new Uri(url).Host, from, to, online));
+        await TranslateAsync(tab, core, new PageTranslation(new Uri(url).Host, from, to, online) { Page = FavoriteCare.Key(url) });
     }
 
     private static bool TranslationFault(Exception ex) => ex is HttpRequestException or IOException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or OperationCanceledException or TimeoutException or UnauthorizedAccessException or COMException or ArgumentException;
@@ -219,6 +222,7 @@ public partial class MainWindow
             {
                 using var batch = JsonDocument.Parse(await RunInPageAsync(core, job.Context, "fw3.take(40, 6000)"));
                 stop.ThrowIfCancellationRequested();
+                if (job.Left(core.Source)) { StopOnline(tab, core.Source); return; }
                 var units = batch.RootElement.GetProperty("units").EnumerateArray().Select(u => (Key: u.GetProperty("k").GetInt32(), Html: u.GetProperty("h").GetString()!)).ToList();
                 if (units.Count == 0)
                 {
@@ -257,6 +261,15 @@ public partial class MainWindow
             try { await RunInPageAsync(core, job.Context, "fw3.restore()"); }
             catch (Exception ex) when (TranslationFault(ex)) { }
         ShowTranslation();
+    }
+
+    /// <summary>Ook zonder nieuwe pagina te laden, kan een site je ergens anders brengen. Een dienst krijgt dat nooit vanzelf.</summary>
+    private void StopOnline(BrowserTab tab, string address)
+    {
+        if (tab.Translation is not { } job || job.Stop.IsCancellationRequested || !job.Left(address)) return;
+        job.Stop.Cancel();
+        job.Text = $"You are on another page now. FreeW3 does not send it to {job.Online!.Name} by itself. Press Translate if you want that.";
+        if (tab == _tab) ShowTranslation();
     }
 
     /// <summary>Een andere pagina: de vertaling stopt, maar binnen dezelfde site lezen we verder in jouw taal.</summary>

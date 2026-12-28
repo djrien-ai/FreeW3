@@ -127,28 +127,32 @@ public partial class FavoritesPage
     private async void Apply(CloudLink link, SyncPlan seen) => await SyncAsync(link, "Syncing…", async (http, stop) =>
     {
         var server = new NextcloudBookmarks(http, link);
-        var there = await server.ReadAsync(stop);
-        var plan = SyncBook.Plan(SyncBook.Of(_settings.Favorites), there, Before(link));
-        if (plan.Text != seen.Text)
+        await server.LockedAsync(async () =>
         {
-            // Een ander toestel was je voor: opnieuw laten zien in plaats van iets anders te doen dan je goedkeurde.
+            var there = await server.ReadAsync(stop);
+            var here = SyncBook.Of(_settings.Favorites);
+            var plan = SyncBook.Plan(here, there, Before(link));
+            if (plan.Text != seen.Text)
+            {
+                // Een ander toestel was je voor: opnieuw laten zien in plaats van iets anders te doen dan je goedkeurde.
+                _busy = null;
+                Ask($"Something changed in the meantime. Now:\n{plan.Text}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
+                return;
+            }
+            if (plan.Touches)
+            {
+                var moment = DateTime.Now.ToString("yyyy-MM-dd HH.mm");
+                await _tools.Keep($"Favorites in FreeW3 before sync {moment}.html", FavoriteBook.ToHtml(_settings.Favorites));
+                await _tools.Keep($"Favorites in Nextcloud before sync {moment}.html", FavoriteBook.ToHtml(there.SelectMany(m => m.Folders.Select(f => new Favorite(m.Title, m.Url, f))).ToList()));
+            }
+            int all = Math.Max(1, plan.AddThere.Count + plan.ChangeThere.Count + plan.RemoveThere.Count);
+            await server.ApplyAsync(plan, new Progress<int>(n => CareProgress.Value = (double)n / all), stop);
+            var now = SyncBook.Apply(_settings.Favorites, SyncBook.Spare(plan, here, SyncBook.Of(_settings.Favorites)));
+            Change("Synced with Nextcloud.", () => { _settings.Favorites.Clear(); _settings.Favorites.AddRange(now); return []; });
+            Remember(link, plan);
             _busy = null;
-            Ask($"Something changed in the meantime. Now:\n{plan.Text}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
-            return;
-        }
-        if (plan.Touches)
-        {
-            var moment = DateTime.Now.ToString("yyyy-MM-dd HH.mm");
-            await _tools.Keep($"Favorites in FreeW3 before sync {moment}.html", FavoriteBook.ToHtml(_settings.Favorites));
-            await _tools.Keep($"Favorites in Nextcloud before sync {moment}.html", FavoriteBook.ToHtml(there.SelectMany(m => m.Folders.Select(f => new Favorite(m.Title, m.Url, f))).ToList()));
-        }
-        int all = Math.Max(1, plan.AddThere.Count + plan.ChangeThere.Count + plan.RemoveThere.Count);
-        await server.ApplyAsync(plan, new Progress<int>(n => CareProgress.Value = (double)n / all), stop);
-        var now = SyncBook.Apply(_settings.Favorites, plan);
-        _busy = null;
-        Change("Synced with Nextcloud.", () => { _settings.Favorites.Clear(); _settings.Favorites.AddRange(now); return []; });
-        Remember(link, plan);
-        EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");
+            EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");
+        }, stop);
     });
 
     private void Remember(CloudLink link, SyncPlan plan) => Secrets.Write(_tools.SyncFile, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(new SyncState(Server(link), plan.After))));

@@ -46,13 +46,15 @@ sealed class FakeBookmarks : HttpMessageHandler
 sealed class SmallWeb : HttpMessageHandler
 {
     public int Asked;
+    public bool Home;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
     {
         Asked++;
+        if (request.RequestUri!.Host == "127.0.0.1") Home = true;
         HttpResponseMessage To(int code, string where) { var r = new HttpResponseMessage((HttpStatusCode)code); r.Headers.Location = new Uri(where, UriKind.RelativeOrAbsolute); return r; }
         return Task.FromResult(request.RequestUri!.ToString() switch
         {
-            "https://goed.test/" => new(HttpStatusCode.OK), "https://weg.test/x" => new(HttpStatusCode.NotFound), "https://nee.test/" => new(HttpStatusCode.Forbidden),
+            "https://goed.test/" or "http://192.168.1.1/" => new(HttpStatusCode.OK), "https://stout.test/" => To(302, "http://127.0.0.1/uit"), "https://weg.test/x" => new(HttpStatusCode.NotFound), "https://nee.test/" => new(HttpStatusCode.Forbidden),
             "http://oud.test/a" => To(301, "https://nieuw.test/b"), "https://nieuw.test/b" => new(HttpStatusCode.OK), "https://even.test/a" => To(302, "https://nieuw.test/b"),
             "https://voor.test/diep/blad" => To(301, "/"), "https://voor.test/" => new(HttpStatusCode.OK), "https://rond.test/" => To(302, "https://rond.test/"),
             "https://bestaatniet.test/" => throw new HttpRequestException(HttpRequestError.NameResolutionError), _ => new(HttpStatusCode.InternalServerError)
