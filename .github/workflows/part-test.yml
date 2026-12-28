@@ -29,6 +29,7 @@ jobs:
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          if ($env:MESSAGE -match "kort") { $env:KORT = "1" }
           foreach ($m in [regex]::Matches($env:MESSAGE, '\[([a-z0-9]+)\]')) {
             $file = ".\test\$($m.Groups[1].Value).ps1"
             if (Test-Path $file) { & $file } else { Write-Host "UI| FOUT geen onderdeel $file" }
