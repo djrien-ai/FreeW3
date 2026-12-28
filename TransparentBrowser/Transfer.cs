@@ -67,6 +67,9 @@ public sealed class ActiveDownload(string name, Action cancel, Action? pause = n
     public string Source { get; init; } = "";
     public string Path { get; init; } = "";
 
+    /// <summary>Gaat naar de container. Dat blijft zo, ook als je dat intussen omzet.</summary>
+    public bool Inside { get; init; }
+
     /// <summary>Na een verbroken verbinding meldt de motor een hervatte download als een nieuwe. Dan neemt die het hier over.</summary>
     public Action? Replaced { get; set; }
     public bool Resuming { get; private set; }

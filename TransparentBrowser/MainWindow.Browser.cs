@@ -131,7 +131,7 @@ public partial class MainWindow
     /// <summary>Wist eerst wat niet mag blijven en sluit dan pas echt.</summary>
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_leaving && !_left && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
+        if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
         e.Cancel = true;
         if (_leaving) return;

@@ -15,8 +15,9 @@ public partial class MainWindow
 
     private void FollowDownload(BrowserTab tab, CoreWebView2DownloadStartingEventArgs args)
     {
-        if (_settings.Container) { KeepInside(tab, args); return; }
-        TakeOver(args.DownloadOperation.Uri);
+        var old = TakeOver(args.DownloadOperation.Uri);
+        if (old?.Inside ?? _settings.Container) { KeepInside(tab, args, old); return; }
+        if (old is not null) args.ResultFilePath = old.Path;
         var download = args.DownloadOperation;
         Track(tab, download, Path.GetFileName(args.ResultFilePath), args.ResultFilePath, (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); return Task.CompletedTask; });
 

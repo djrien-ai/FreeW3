@@ -47,6 +47,7 @@ public partial class MainWindow
         var quiet = Cores.Where(c => !c.IsMuted).ToList();
         foreach (var core in quiet) core.IsMuted = true;
         foreach (var window in windows) window.Hide();
+        bool closing = false;
         try
         {
             while (true)
@@ -55,19 +56,26 @@ public partial class MainWindow
                 screen.ShowDialog();
                 if (screen.Result is not null) { if (screen.WantsSwitch) Dispatcher.InvokeAsync(ChangeLock); break; }
                 // Weggeklikt zonder te openen: FreeW3 sluiten mag wel.
-                if (MessageBox.Show("FreeW3 stays locked. Do you want to close FreeW3 completely?", "FreeW3 is locked", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) continue;
-                Dispatcher.InvokeAsync(Close);
+                var lost = AllTabs.Any(t => t.Unsaved && !t.IsClosed) || _active.Count > 0 ? "\n\nThere are unsaved changes or running downloads. You will lose them." : "";
+                if (MessageBox.Show("FreeW3 stays locked. Do you want to close FreeW3 completely?" + lost, "FreeW3 is locked", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) continue;
+                closing = true;
                 break;
             }
         }
         finally
         {
-            foreach (var window in windows) window.Show();
-            foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
-            _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
-            _locked = false;
-            Activate();
+            // Bij het sluiten blijft alles op slot en uit beeld: er valt dan ook niets meer te vragen of te annuleren.
+            if (closing) Dispatcher.InvokeAsync(Close);
+            else
+            {
+                foreach (var window in windows) window.Show();
+                foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+                _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
+                _locked = false;
+                Activate();
+            }
         }
+        if (closing) return;
         foreach (var url in _waiting.ToList()) { _waiting.Remove(url); _ = OpenTabAsync(url); }
     }
 

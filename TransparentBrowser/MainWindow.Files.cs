@@ -40,9 +40,8 @@ public partial class MainWindow
         return old;
     }
 
-    private void KeepInside(BrowserTab tab, CoreWebView2DownloadStartingEventArgs args)
+    private void KeepInside(BrowserTab tab, CoreWebView2DownloadStartingEventArgs args, ActiveDownload? old)
     {
-        var old = TakeOver(args.DownloadOperation.Uri);
         var name = old?.Name ?? FileKinds.CleanName(Path.GetFileName(args.ResultFilePath));
         var from = Uri.TryCreate(args.DownloadOperation.Uri, UriKind.Absolute, out var uri) ? uri.Host : "";
         // Wat er al binnen is, staat bij een overgenomen download nog op zijn plaats.
@@ -76,7 +75,7 @@ public partial class MainWindow
         static void Engine(Action act) { try { act(); } catch (Exception ex) when (ex is InvalidOperationException or COMException) { } } // De motor stopte net.
         // De motor meldt het niet altijd als een gepauzeerde of afgebroken download gestopt wordt. Daarom hier zelf afronden.
         ActiveDownload active = null!;
-        active = new ActiveDownload(name, () => { stop.Cancel(); Engine(download.Cancel); End($"Download stopped: {name}"); }, () => Engine(download.Pause), () => Engine(download.Resume)) { Owner = tab, Source = download.Uri, Path = path };
+        active = new ActiveDownload(name, () => { stop.Cancel(); Engine(download.Cancel); End($"Download stopped: {name}"); }, () => Engine(download.Pause), () => Engine(download.Resume)) { Owner = tab, Source = download.Uri, Path = path, Inside = cleanup is not null };
         active.EngineGone = () => End("A download stopped because the browser engine restarted.");
         active.Replaced = () => { over = true; EndActive(active, dispose: false); stop.Dispose(); }; // Zonder opruimen: het bestand loopt verder.
         BeginActive(active);
@@ -358,6 +357,8 @@ public partial class MainWindow
 
     private static void PutAway(string path)
     {
+        // Wist een hele map: dat mag alleen met een eigen map in onze werkmap.
+        if (Path.GetDirectoryName(Path.GetDirectoryName(path)) is not { } above || !string.Equals(above, WorkFolder, StringComparison.OrdinalIgnoreCase)) return;
         try { File.Delete(path); Directory.Delete(Path.GetDirectoryName(path)!, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Bij het sluiten nog eens.
     }

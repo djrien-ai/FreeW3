@@ -16,7 +16,7 @@ public partial class MainWindow
     private BrowserTab? _tab;                     // Het zichtbare tabblad.
     private WebView2? _browser => _tab?.View;
 
-    private IEnumerable<CoreWebView2> Cores => AllTabs.Select(t => t.Core).OfType<CoreWebView2>();
+    private IEnumerable<CoreWebView2> Cores => AllTabs.Concat(_lingering).Select(t => t.Core).OfType<CoreWebView2>();
 
     /// <summary>De motor via een pagina; bij voorkeur de zichtbare. Alle pagina's delen één profiel.</summary>
     private CoreWebView2? AnyCore => _tab?.Core ?? Cores.FirstOrDefault();
