@@ -21,8 +21,10 @@ class Local extends TranslatorBacking {
   }
 }
 
-const options = { cacheSize: 0, pivotLanguage: 'en', onerror: e => host.postMessage({ fault: String(e?.message ?? e) }) };
-const translator = new BatchTranslator({ ...options, workers: navigator.hardwareConcurrency >= 4 ? 2 : 1, batchSize: 8 }, new Local(options));
+const onerror = e => host.postMessage({ fault: String(e?.message ?? e) });
+const local = new Local({ cacheSize: 0, pivotLanguage: 'en' }); // Dit gaat zo naar de worker: een functie kan daar niet in mee.
+local.onerror = onerror;
+const translator = new BatchTranslator({ onerror, workers: navigator.hardwareConcurrency >= 4 ? 2 : 1, batchSize: 8 }, local);
 
 host.addEventListener('message', async ({ data: { id, from, to, texts } }) => {
   try {

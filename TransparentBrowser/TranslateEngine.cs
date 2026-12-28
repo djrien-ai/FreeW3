@@ -71,7 +71,7 @@ public sealed class TranslateEngine(Panel host, LanguageKit kit)
         using var data = JsonDocument.Parse(json);
         var root = data.RootElement;
         if (root.TryGetProperty("ready", out _)) { ready.TrySetResult(); return; }
-        if (root.TryGetProperty("fault", out var fault)) { Fail($"The translator reports: {fault.GetString()}"); return; }
+        if (root.TryGetProperty("fault", out var fault)) { Stop($"The translator reports: {fault.GetString()}"); return; } // Volgende keer een nieuwe, verse start.
         if (!_waiting.TryGetValue(root.GetProperty("id").GetInt32(), out var answer)) return;
         if (root.TryGetProperty("error", out var error)) answer.TrySetException(new InvalidDataException(error.GetString()));
         else answer.TrySetResult(root.GetProperty("texts").EnumerateArray().Select(t => t.GetString() ?? "").ToArray());
