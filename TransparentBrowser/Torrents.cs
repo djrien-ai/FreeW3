@@ -71,6 +71,7 @@ public sealed class Torrents : IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly HashSet<string> _finishing = [], _asked = [], _extended = [];
     private readonly Dictionary<string, (long Down, long Up)> _counted = [];
+    private readonly HashSet<string> _halting = [];
     private readonly Dictionary<string, Queue<(long Down, long Up)>> _speeds = [];
     private readonly TorrentOptions _options;
     private ClientEngine? _engine;
@@ -290,11 +291,7 @@ public sealed class Torrents : IDisposable
             try
             {
                 if (run && (manager.State is TorrentState.Stopped or TorrentState.Paused)) await manager.StartAsync();
-                else if (!run && manager.State is not (TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error))
-                {
-                    Count(0); // Na een nieuwe start telt de motor weer vanaf nul.
-                    await manager.StopAsync(TimeSpan.FromSeconds(3));
-                }
+                else if (!run && manager.State is not (TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error)) await HaltAsync(manager);
             }
             catch (Exception ex) when (ex is TorrentException or InvalidOperationException or OperationCanceledException) { }
         }
@@ -360,7 +357,20 @@ public sealed class Torrents : IDisposable
         finally { _gate.Release(); }
     }
 
-    private async Task HaltAsync(TorrentManager manager) { Count(0); if (manager.State != TorrentState.Stopped) await manager.StopAsync(TimeSpan.FromSeconds(3)); }
+    /// <summary>De motor zet zijn tellers op nul zodra een torrent stilstaat: vlak ervoor tellen, en daarna opnieuw vanaf nul.</summary>
+    private async Task HaltAsync(TorrentManager manager)
+    {
+        if (manager.State == TorrentState.Stopped) return;
+        var id = _running.FirstOrDefault(r => r.Value == manager).Key;
+        Count(0);
+        if (id is not null) _halting.Add(id); // Niet tellen terwijl de teller terugspringt.
+        try
+        {
+            await manager.StopAsync(TimeSpan.FromSeconds(3));
+            if (id is not null && manager.State == TorrentState.Stopped) _counted.Remove(id);
+        }
+        finally { if (id is not null) _halting.Remove(id); }
+    }
 
     /// <summary>Kiest per bestand: niet, laag, gewoon of hoog.</summary>
     public async Task PrioritiseAsync(string id, IReadOnlyDictionary<int, int> priorities)
@@ -583,7 +593,7 @@ public sealed class Torrents : IDisposable
     {
         foreach (var saved in _saved)
         {
-            if (!_running.TryGetValue(saved.Id, out var m)) continue;
+            if (_halting.Contains(saved.Id) || !_running.TryGetValue(saved.Id, out var m)) continue;
             var (down, up) = _counted.GetValueOrDefault(saved.Id);
             var now = (m.Monitor.DataBytesReceived, m.Monitor.DataBytesSent);
             if (now.DataBytesReceived < down || now.DataBytesSent < up) (down, up) = (0, 0); // De motor telt na een nieuwe start weer vanaf nul.
