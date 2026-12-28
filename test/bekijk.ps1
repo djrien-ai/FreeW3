@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -73,3 +75,4 @@ $lijst = 'a.heic','a.tif','a.nef','a.stl','a.3mf','a.gcode','a.rar','a.7z','a.ta
   $t2 = ($A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text))) | % { $_.Current.Name } | ? { $_ -match '\d+ × \d|\d+ of \d+ files|cannot|100%' } | select -Unique) -join ' ; '; Say "$f : $t2"; Shot "bk-$($f -replace '\W','')" }
 foreach ($n in 'Open tekst.txt','Open sub/b.txt') { $k = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $n))) | ? { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | select -First 1; if ($k) { $q = $k.Current.BoundingRectangle; Say "  knop op $q"; Muis ($q.X + $q.Width / 2) ($q.Y + $q.Height / 2); sleep 1; Shot 'bk-net'; sleep 6; Say "  bestanden: $((Get-ChildItem "$data\bestanden" -Filter *.bin -ErrorAction SilentlyContinue | measure).Count)"; Say "$n : $(Status) | $(Titels)"; Shot "bk-uit$($n.Length)" } else { Say "FOUT geen knop $n" } }
 Say "leesbaar op schijf: $([bool](Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Length -lt 200 } | Select-String -SimpleMatch 'hallo' -List))"; $p.Kill(); $q = Get-Process provjobd* -ErrorAction SilentlyContinue | select -First 1; Say "provjobd van GitHub zelf: $($q.StartTime) $($q.Path) $((Get-AuthenticodeSignature $q.Path).SignerCertificate.Subject)"
+Klaar @('a\.stl : .*12 triangles', 'a\.3mf : .*12 triangles', 'a\.nef : .*600 × 900', 'a\.heic : .*600 × 400', 'a\.rar : 2 of 2', 'a\.7z : 2 of 2', 'Open tekst\.txt : .*tekst\.txt$', 'leesbaar op schijf: False')

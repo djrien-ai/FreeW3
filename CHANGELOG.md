@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.22.0
-- **Fingerprint protection:** every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. You can turn it off per site.
+- **Fingerprint protection:** every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. You can turn it off per site. Background scripts (workers) are not covered yet.
 - **Get a free VPN:** help in three steps. FreeW3 recognizes the downloaded WireGuard file and stores it encrypted.
 - **Tor Browser** as an optional component, with **Open in Tor Browser** for a page or link.
 - **Own filters** are now edited in a tab and work right away.

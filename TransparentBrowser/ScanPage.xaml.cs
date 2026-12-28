@@ -22,6 +22,10 @@ public partial class ScanPage : UserControl
     public bool Busy => _stop is not null;
     public void Stop() => _stop?.Cancel();
 
+    /// <summary>De VPN verandert: de download stopt. Eens de scanner loopt, gebruikt FreeW3 het netwerk niet meer.</summary>
+    public void StopDownload() { if (!_scanning) Stop(); }
+    private bool _scanning;
+
     private async void Scan_Click(object sender, RoutedEventArgs e)
     {
         if (_http() is not { } http) { ScanState.Text = "The VPN is on but not connected, so nothing can be downloaded."; return; }
@@ -35,7 +39,7 @@ public partial class ScanPage : UserControl
             {
                 if (_stop is null) return;
                 ScanState.Text = t;
-                if (t.StartsWith("Scanning")) ScanCancelButton.Visibility = Visibility.Collapsed;
+                if (_scanning = t.StartsWith("Scanning")) ScanCancelButton.Visibility = Visibility.Collapsed;
             }), _stop.Token);
             _stop = null;
             ScanState.Text = text + outcome switch { ScanOutcome.Found => " Do not set a password or lock yet. A scanner can also be wrong; the scan outside Windows gives a second opinion and can remove it.", _ => "" };
@@ -43,7 +47,7 @@ public partial class ScanPage : UserControl
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { ScanState.Text = "Not scanned: you did not give Windows permission."; }
         catch (OperationCanceledException) { ScanState.Text = "Stopped."; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or Win32Exception) { ScanState.Text = $"Could not scan: {ex.Message}"; }
-        finally { _stop = null; http.Dispose(); ScanButton.IsEnabled = true; ScanCancelButton.Visibility = Visibility.Collapsed; }
+        finally { _stop = null; _scanning = false; http.Dispose(); ScanButton.IsEnabled = true; ScanCancelButton.Visibility = Visibility.Collapsed; }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Stop();

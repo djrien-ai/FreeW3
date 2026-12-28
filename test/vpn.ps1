@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -58,3 +60,4 @@ Click (Id (Main) 'FilesButton'); sleep 2; Say "kopie in Files: $([bool](Nm (Main
 Click (Id (Main) 'VpnButton'); sleep 1; Say "knop: $((El $A::RootElement $A::AutomationIdProperty 'VpnText').Current.Name -replace "`n",' / ')"; Shot 'vp-na'
 if (Test-Path "$env:ProgramFiles\FreeW3\wireproxy.exe") { Click (El $A::RootElement $A::AutomationIdProperty 'VpnToggleButton'); sleep 12; Say "aan: $(Status)"; Say "wireproxy: $((Get-Process wireproxy -ErrorAction SilentlyContinue | measure).Count); sleutel op schijf: $([bool](Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Length -lt 100kb } | Select-String -SimpleMatch 'yAnz5' -List))" } else { Say 'geen wireproxy in deze bouw' }
 $p.Kill(); Stop-Job $srv; Remove-Job $srv -Force
+Klaar @('hulpvenster: True', 'herkend: True', 'versleuteld bewaard: True leesbaar: False', 'instellingen: False', 'kopie in Files: False')

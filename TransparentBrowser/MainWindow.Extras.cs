@@ -89,8 +89,15 @@ public partial class MainWindow
     }
 
     /// <summary>De weg naar buiten is veranderd: wat nog langs de oude ging, stopt.</summary>
+    private void StopDirect()
+    {
+        _signInStop?.Cancel();
+        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); }
+    }
+
     private async Task RouteChangedAsync()
     {
+        StopDirect();
         foreach (var page in AllTabs.Select(t => t.Inner).OfType<IrcPage>()) if (page.Connected) page.Stop("the VPN has changed. Connect again.");
         foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.ViaVpn) page.Stop("The VPN has changed. Connect again.");
         await RestartTorrentsAsync();

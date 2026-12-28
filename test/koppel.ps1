@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -75,3 +77,4 @@ Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Click (Id $w 'BackupButton')
 Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; Click (Id $w 'ScanPcButton'); sleep 3; Shot 'ko-scan'; Click (Id (Main) 'ScanButton'); $vorig = ''
 for ($i = 0; $i -lt 1500; $i++) { sleep 1; $s2 = (Id (Main) 'ScanState').Current.Name; if ($i % 60 -eq 0 -and $s2 -ne $vorig) { Say "  $s2"; $vorig = $s2 }; if ($s2 -notmatch 'Downloading|Checking|Scanning|^$') { break } }; Say "scan: $s2"; Shot 'ko-klaar'
 Say "verslag: $(((Get-Content C:\Windows\debug\msert.log -ErrorAction SilentlyContinue | select -Last 25) | ? { $_.Trim() }) -join ' / ')"; Say "scanner weg: $(-not (Get-ChildItem "$data\onderdelen" -Filter 'scan-*' -ErrorAction SilentlyContinue))"; $p.Kill()
+Klaar @('zonder slot: True', 'formulier open: False', 'bestand op schijf: False', 'scanner weg: True', '^scan: (Nothing found|Found)')

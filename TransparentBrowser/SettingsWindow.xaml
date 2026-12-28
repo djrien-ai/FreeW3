@@ -38,7 +38,7 @@
                 <TextBlock Text="Websites" Style="{StaticResource Head}"/>
                 <StackPanel x:Name="Toggles"/>
                 <CheckBox x:Name="ThirdPartyBox" Content="Block third-party cookies" ToolTip="You make exceptions per site with the Cookies button."/>
-                <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. If a site does not work, turn it off there: right-click the Privacy button."/>
+                <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every page sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. Background scripts (workers) still see the real values. If a site does not work, turn it off there: right-click the Privacy button."/>
                 <CheckBox x:Name="SignalsBox" Content="Ask sites not to track you" ToolTip="Sends 'Do Not Track' and 'Global Privacy Control'. Few browsers do, so it also makes you easier to recognize."/>
                 <TextBlock Text="Display and downloads" Style="{StaticResource Head}"/>
                 <DockPanel Margin="0,0,0,3">

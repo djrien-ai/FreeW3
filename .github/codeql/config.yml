@@ -7,3 +7,6 @@ paths-ignore:
   - TransparentBrowser/editor/monaco
   - TransparentBrowser/terminal/xterm.js
   - TransparentBrowser/terminal/addon-fit.js
+  - TransparentBrowser/editor/three
+  - TransparentBrowser/editor/archief
+  - TransparentBrowser/editor/foto

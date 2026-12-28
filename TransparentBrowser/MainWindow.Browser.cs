@@ -472,6 +472,7 @@ public partial class MainWindow
 
     private Task SwitchVpnAsync(bool enable) => RunExclusiveAsync(async () =>
     {
+        StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
         await StopBrowserAsync();
         _settings.VpnEnabled = enable;
         _settings.Save();

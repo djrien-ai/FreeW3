@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -80,3 +82,4 @@ Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 3
 Say '== stil bijwerken onthoudt de keuzes'; (Get-Content installer\Product.wxs -Raw) -replace 'Version="\d+\.\d+\.\d+"', 'Version="0.98.0"' | Set-Content installer\Proef.wxs; wix build .\installer\Proef.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="$bron" -d IconFile="$PWD\TransparentBrowser\app.ico" -o "$env:TEMP\nieuw.msi" | Out-Null
 $i = Start-Process msiexec "/i `"$env:TEMP\nieuw.msi`" /passive /norestart" -Wait -PassThru; $g = Get-ItemProperty 'HKLM:\Software\FreeW3\Setup'; Say "code $($i.ExitCode); register: $($g.Mode) $($g.Shortcuts); bureaublad: $([bool](Get-ChildItem "$env:PUBLIC\Desktop","$env:USERPROFILE\Desktop" -Filter FreeW3.lnk)); vanzelf gestart: $([bool](Get-Process FreeW3 -ErrorAction SilentlyContinue))"
 $i = Start-Process msiexec "/x `"$env:TEMP\nieuw.msi`" /qn" -Wait -PassThru; Say "verwijderd: $($i.ExitCode); rest: $(Test-Path "$env:ProgramFiles\FreeW3") $(Test-Path 'HKLM:\Software\FreeW3\Setup') $([bool](Get-ChildItem "$env:PUBLIC\Desktop","$env:USERPROFILE\Desktop" -Filter FreeW3.lnk))"; Move-Item $bron "$env:ProgramFiles\FreeW3"
+Klaar @('register: relaxed 1x1 yes1', 'bureaublad: True; startmenu: True', 'tabbladen: Help \| Check this PC', 'soepel: container False, Windows-apps True, adblock True', 'code 0; register: relaxed 1x1; bureaublad: True', 'verwijderd: 0; rest: False False False')

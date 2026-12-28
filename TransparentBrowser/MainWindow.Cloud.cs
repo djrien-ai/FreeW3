@@ -13,6 +13,7 @@ public partial class MainWindow
     private CloudBook? _cloud;
     private CloudBook Cloud => _cloud ??= new CloudBook(CloudFilePath);
     private (CloudSignIn Ask, BrowserTab Tab)? _signIn;
+    private CancellationTokenSource? _signInStop;
 
     /// <summary>Geen vaste tijd voor alles samen: een back-up kan groot zijn.</summary>
     private HttpClient? CloudHttp()
@@ -65,7 +66,7 @@ public partial class MainWindow
             try
             {
                 using var http = CloudHttp() ?? throw new InvalidOperationException("The VPN is not connected.");
-                using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                using var stop = _signInStop = new CancellationTokenSource(TimeSpan.FromMinutes(1));
                 var link = await ask.FinishAsync(http, code, stop.Token);
                 if (!MayConnect()) problem = "Not connected.";
                 else
@@ -76,7 +77,8 @@ public partial class MainWindow
                     problem = $"Connected with {link.Name}.";
                 }
             }
-            catch (Exception ex) when (ConnectionsPage.Known(ex)) { problem = $"Not connected: {ex.Message}"; }
+            catch (Exception ex) when (ConnectionsPage.Known(ex)) { problem = ex is OperationCanceledException ? "Not connected: it was stopped or took too long." : $"Not connected: {ex.Message}"; }
+            finally { _signInStop = null; }
         await ShowConnectionsAsync(problem);
     }
 }

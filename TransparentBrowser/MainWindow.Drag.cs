@@ -187,6 +187,7 @@ public partial class MainWindow
         if (window.Docking || _closing) return;
         _floats.Remove(window);
         ShowDockAll();
+        RememberClosed(window.Tab);
         try { await DisposeTabAsync(window.Tab); }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
     }

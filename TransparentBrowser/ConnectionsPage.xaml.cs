@@ -107,6 +107,7 @@ public partial class ConnectionsPage : UserControl
 
     private async void DavConnect_Click(object sender, RoutedEventArgs e)
     {
+        if (!_do.Allowed()) { CloseDav(); return; } // Sinds het formulier openging, kan het slot weg zijn of Privacy aan.
         var (address, user, password) = (DavAddress.Text.Trim(), DavUser.Text.Trim(), DavPassword.Password);
         if (CloudClient.DavProblem(address) is { } problem) { CloudState.Text = problem; return; }
         if (user.Length == 0 || password.Length == 0 || user.Contains(':')) { CloudState.Text = "Fill in your user name and app password."; return; }
@@ -114,6 +115,7 @@ public partial class ConnectionsPage : UserControl
         {
             var link = new CloudLink { Kind = CloudKind.WebDav, Account = user, Secret = password, Since = DateTime.Now, Address = CloudClient.DavAddress(address, user) };
             await new CloudClient(http, link, _do.Apps).AccountAsync(stop);
+            if (!_do.Allowed()) return "Not connected.";
             _do.Book().Links.RemoveAll(l => l.Kind == CloudKind.WebDav);
             _do.Book().Links.Add(link);
             _do.Book().Save();

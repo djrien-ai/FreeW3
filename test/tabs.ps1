@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -62,3 +64,4 @@ $ruw = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes("$data\tabbladen.
 $p = Start-Process $exe -PassThru; sleep 25; Say "na herstart: $(Titel)"; Shot 'ta-herstart'
 $p.Kill(); sleep 2; $p = Start-Process $exe -PassThru; sleep 25; Say "na een crash: $(Titel)"
 $p.Kill(); Stop-Job $srv; Remove-Job $srv -Force
+Klaar @('na sluiten: een$', 'terug: een \| twee$', 'standaard niets op schijf: True', 'vraag: .*wants to send you notifications', 'melding granted', 'geweigerd: .*denied', 'onthouden: .*denied', 'regel: .*Notifications.*false', 'adres leesbaar op schijf: False', 'na herstart: een \| twee', 'na een crash: een \| twee')

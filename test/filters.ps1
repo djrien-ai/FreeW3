@@ -11,7 +11,9 @@ public static class M { [DllImport("user32.dll")] public static extern bool SetC
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
 $exe = "$env:ProgramFiles\FreeW3\FreeW3.exe"
 $data = "$env:LOCALAPPDATA\FreeW3"
-function Say($t) { Write-Host "UI| $t" }
+$global:Regels = New-Object Collections.ArrayList
+function Say($t) { Write-Host "UI| $t"; [void]$global:Regels.Add("$t") }
+function Klaar([string[]]$moet) { $mis = @($moet | ? { $m = $_; -not ($global:Regels | ? { $_ -match $m }) }) + @($global:Regels | ? { $_ -like 'FOUT*' }); if ($mis) { $mis | % { Write-Host "UI| NIET IN ORDE: $_" }; exit 1 }; Write-Host 'UI| in orde'; exit 0 }
 function Win($title) { foreach ($w in $A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($w.Current.Name -like $title) { return $w } } }
 function Main { Win 'FreeW3 *' }
 function El($root, $prop, $value) { $root.FindFirst($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($prop, $value))) }
@@ -53,3 +55,4 @@ Val (Main) 'FiltersBox' "! mijn regels`r`nlocalhost##.proefreclame`r`ndit##`r`n"
 Click (Id (Main) 'SaveFiltersButton'); sleep 4; Say (Id (Main) 'FilterState').Current.Name; Say "bestand: $((Get-Content "$data\filters\eigen-filters.txt") -join ' / ')"
 (Id (Main) 'AddressBox').SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('^t'); sleep 4; Go 'http://localhost:8595/?2'; sleep 5; Say "na: $((Titel) -join ' | ')"; Shot 'fi-na'
 $p.Kill(); Stop-Job $srv; Remove-Job $srv -Force
+Klaar @('tabblad: .*Own filters; kladblok: 0', 'Saved\. 1 filter\..*line 3', 'na: .*verborgen$')

@@ -32,6 +32,17 @@ public sealed class FilterListStore(string folder)
         Secrets.Write(OwnFilters, Secrets.Cover(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\n"))));
     }
 
+    /// <summary>Neemt over wat er intussen elders bij kwam of wegging, zonder aan de rest van jouw tekst te raken.</summary>
+    public static string Merge(string before, string elsewhere, string mine)
+    {
+        static List<string> Lines(string text) => text.ReplaceLineEndings("\n").Split('\n').ToList();
+        var (old, now, text) = (Lines(before), Lines(elsewhere), Lines(mine));
+        foreach (var gone in old.Except(now).Where(l => l.Length > 0)) text.Remove(gone);
+        var fresh = now.Except(old).Except(text).Where(l => l.Length > 0).ToList();
+        if (fresh.Count == 0) return string.Join('\n', text);
+        return string.Join('\n', text).TrimEnd('\n') + "\n" + string.Join('\n', fresh) + "\n";
+    }
+
     /// <returns>Hoeveel regels gelden, en de nummers van regels die geen filter zijn.</returns>
     public static (int Count, List<int> Wrong) Check(string text)
     {

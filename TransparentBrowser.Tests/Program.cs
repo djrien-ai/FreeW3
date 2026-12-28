@@ -682,6 +682,7 @@ Check("Eigen filters: voorbeeld bij de eerste start", ofLists.LoadCached([]).Net
 ofLists.WriteOwn("||reclame.be^\r\nsite.be##.advertentie\r\n"); Check("Eigen filters: bewaard en geldig", ofLists.ReadOwn() == "||reclame.be^\nsite.be##.advertentie\n" && ofLists.LoadCached([]) is { NetworkCount: 1, CosmeticCount: 1 });
 ofLists.Remember("||nog.be^"); Check("Eigen filters: rechtermuisknop voegt toe en haalt weg", ofLists.ReadOwn().EndsWith("\n||nog.be^\n") && ofLists.Forget("||nog.be^") && !ofLists.ReadOwn().Contains("nog.be") && !ofLists.Forget("||nooit.be^"));
 Check("Eigen filters: foute regels aangewezen", FilterListStore.Check("! uitleg\n||a.be^\n\nb.be##\nc.be##.x") is { Count: 2, Wrong: [4] });
+Check("Eigen filters: wijziging elders blijft bij bewaren", FilterListStore.Merge("a\nb\n", "a\nb\nnieuw\n", "a\nmijn\nb\n") == "a\nmijn\nb\nnieuw\n" && FilterListStore.Merge("a\nb\n", "a\n", "a\nmijn\nb\n") == "a\nmijn\n" && FilterListStore.Merge("a\n", "a\nx\n", "x\na") == "x\na");
 Directory.Delete(ofFolder, true);
 
 // Tabbladen van de vorige keer, en toestemmingen.

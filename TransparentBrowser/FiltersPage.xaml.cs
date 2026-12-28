@@ -26,8 +26,18 @@ public partial class FiltersPage : UserControl
 
     private bool Changed => FiltersBox.Text.ReplaceLineEndings("\n") != _stored;
 
-    /// <summary>Er kwam een regel bij via de rechtermuisknop. Waar je zelf mee bezig bent, blijft staan.</summary>
-    public void Refresh() { if (!Changed) Reload(); }
+    /// <summary>Er kwam een regel bij of ging er een weg via de rechtermuisknop. Waar je zelf mee bezig bent, blijft staan.</summary>
+    public void Refresh()
+    {
+        if (!Changed) { Reload(); return; }
+        var now = _lists.ReadOwn().ReplaceLineEndings("\n");
+        if (now == _stored) return;
+        int at = FiltersBox.CaretIndex;
+        FiltersBox.Text = FilterListStore.Merge(_stored, now, FiltersBox.Text);
+        FiltersBox.CaretIndex = Math.Min(at, FiltersBox.Text.Length);
+        _stored = now;
+        Show();
+    }
 
     private void Reload()
     {
@@ -54,7 +64,7 @@ public partial class FiltersPage : UserControl
     private async Task SaveAsync()
     {
         if (!Changed) return;
-        try { _lists.WriteOwn(FiltersBox.Text); }
+        try { Refresh(); _lists.WriteOwn(FiltersBox.Text); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { FilterState.Text = $"Could not save: {ex.Message}"; return; }
         _stored = FiltersBox.Text.ReplaceLineEndings("\n");
         await _saved();
