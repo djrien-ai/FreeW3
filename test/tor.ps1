@@ -44,7 +44,7 @@ function Dlg($name, $n = 20) { for ($i=0; $i -lt $n; $i++) { $d = El $A::RootEle
 function DWin($name, $n = 20) { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window))); for ($i=0; $i -lt $n; $i++) { $d = $A::RootElement.FindFirst($T::Descendants, $c); if ($d) { return $d }; sleep -m 500 } }
 
 
-Say '== tor browser'
+Say '== tor browser'; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue # Een vorige test kan de VPN aan laten staan.
 $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6
 function PrivMenu { $r = (Id (Main) 'PrivacyButton').Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X + 20), [int]($r.Y + 10)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 1 }
 PrivMenu; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 3; Say "nog niet toegevoegd: $(Status)"
