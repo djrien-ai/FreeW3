@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -22,10 +22,12 @@ public sealed class WireGuardTunnel : IDisposable
     private WireGuardTunnel(Process process, string config, IntPtr job, VpnRoute route) =>
         (_process, _config, _job, Route) = (process, config, job, route);
 
-    public static async Task<WireGuardTunnel> StartAsync(string executable, string wireGuardConfig, string folder)
+    /// <param name="inside">De inhoud van een bestand dat FreeW3 zelf bewaart; anders telt het pad.</param>
+    /// <param name="folder">Hier staat de configuratie tot wireproxy ze gelezen heeft.</param>
+    public static async Task<WireGuardTunnel> StartAsync(string executable, string wireGuardConfig, string? inside, string folder)
     {
         if (!File.Exists(executable)) throw new FileNotFoundException("wireproxy.exe is missing next to the browser.", executable);
-        if (VpnRoute.ValidateWireGuard(wireGuardConfig) is { } problem) throw new InvalidDataException(problem);
+        if ((inside is null ? VpnRoute.ValidateWireGuard(wireGuardConfig) : VpnRoute.ValidateWireGuardText(inside)) is { } problem) throw new InvalidDataException(problem);
 
         int port;
         using (var probe = new TcpListener(IPAddress.Loopback, 0))
@@ -33,21 +35,22 @@ public sealed class WireGuardTunnel : IDisposable
             probe.Start();
             port = ((IPEndPoint)probe.LocalEndpoint).Port;
         }
-        // Verwijst naar het originele bestand, zodat de privésleutel niet gekopieerd wordt.
+        // Een eigen bestand: verwijst naar het originele bestand, zodat de privésleutel niet gekopieerd wordt.
         Directory.CreateDirectory(folder);
         var config = Path.Combine(folder, "wireproxy.conf");
-        await File.WriteAllTextAsync(config,
-            $"WGConfig = {Path.GetFullPath(wireGuardConfig)}\n\n[Socks5]\nBindAddress = 127.0.0.1:{port}\n");
-
+        WireGuardTunnel? tunnel = null;
         var process = new Process
         {
             StartInfo = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "-s", "-c", config } },
             EnableRaisingEvents = true
         };
-        process.Start();
-        var tunnel = new WireGuardTunnel(process, config, TieToThisProcess(process), new VpnRoute("socks5", "127.0.0.1", port));
         try
         {
+            await File.WriteAllTextAsync(config,
+                inside is not null ? WireGuardFile.ForProxy(inside, port) : $"WGConfig = {Path.GetFullPath(wireGuardConfig)}\n\n[Socks5]\nBindAddress = 127.0.0.1:{port}\n");
+
+            process.Start();
+            tunnel = new WireGuardTunnel(process, config, TieToThisProcess(process), new VpnRoute("socks5", "127.0.0.1", port));
             for (var deadline = DateTime.UtcNow.AddSeconds(10); ;)
             {
                 if (process.HasExited) throw new InvalidOperationException("WireGuard could not start. Check the configuration file.");
@@ -62,12 +65,17 @@ public sealed class WireGuardTunnel : IDisposable
         }
         catch
         {
-            tunnel.Dispose();
+            // Ook als wireproxy niet eens start: de sleutel mag niet blijven liggen.
+            if (tunnel is not null) tunnel.Dispose(); else process.Dispose();
+            if (inside is not null) Forget(config);
             throw;
         }
+        if (inside is not null) Forget(config); // Er staat een sleutel in; bij het sluiten volgt een tweede poging.
         process.Exited += (_, _) => tunnel.Stopped?.Invoke();
         return tunnel;
     }
+
+    private static void Forget(string config) { try { File.Delete(config); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
 
     public void Dispose()
     {

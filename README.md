@@ -18,16 +18,18 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops.
 - **Firewall** per site, type and port, which keeps websites away from your home network
 - **Encrypted downloads** and a **lock** with password, USB key and recovery code
-- **Password vault** and **encrypted backups**
+- **Password vault** and **encrypted backups**, also to your own Nextcloud, Google Drive or OneDrive
+- **Fingerprint protection** and permissions per site
 - **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
-- You can add LibreOffice and VLC yourself
+- Opens photos, archives and 3D models itself
+- You can add LibreOffice, VLC and Tor Browser yourself
 - **Help** that explains every part (F1)
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## Limitations
 - The engine is Microsoft's. It uses SmartScreen to ask whether addresses are dangerous; you can turn that off.
-- FreeW3 does not make you anonymous. Sites can still recognize your browser.
+- FreeW3 does not make you anonymous. The fingerprint protection makes recognizing you harder, not impossible. For anonymity, use Tor Browser.
 - The firewall does not see every connection: WebSockets to other sites and traffic from some background scripts are missing.
 - Your virus scanner cannot look inside the encrypted downloads. It only checks a file when you export it.
 - Nothing protects you on a PC that is already infected while FreeW3 is open.
@@ -37,7 +39,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 Report a bug in [Issues](../../issues). Do not include passwords, addresses or log files with personal data. Please do not report a vulnerability in public; see [SECURITY.md](SECURITY.md).
 
 ## Building it yourself
-You need Windows, the .NET 10 SDK and, for the MSI, WiX Toolset 5.0.2.
+You need Windows, the .NET 10 SDK and, for the MSI, WiX Toolset 5.0.2 with WixToolset.UI.wixext 5.0.2.
 
 ```powershell
 dotnet run --project .\TransparentBrowser.Tests\TransparentBrowser.Tests.csproj   # tests

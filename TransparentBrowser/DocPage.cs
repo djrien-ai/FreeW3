@@ -57,7 +57,7 @@ public static class DocPage
         Documents[document.Id] = document;
         var page = document.Kind switch
         {
-            FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
+            FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Model => "editor/model.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
         };
         return $"https://{Host}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
     }

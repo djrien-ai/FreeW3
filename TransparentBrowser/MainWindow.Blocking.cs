@@ -67,10 +67,11 @@ public partial class MainWindow
             _filters.AddOwn(rule);
             if (!_settings.PrivacyEnabled) _lists.Remember(rule); // In privacy komt de naam van de site nergens op schijf.
             _ownBlocks.Push(rule);
+            foreach (var tab in AllTabs) (tab.Inner as FiltersPage)?.Refresh();
             StatusText.Text = "Blocked. To undo: right-click the Adblock button.";
             if (rule.StartsWith("||")) core.Reload();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not save: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Could not save: {ex.Message}"; }
     }
 
     private async void UndoBlock_Click(object sender, RoutedEventArgs e)
@@ -79,6 +80,7 @@ public partial class MainWindow
         try
         {
             _lists.Forget(rule);
+            foreach (var tab in AllTabs) (tab.Inner as FiltersPage)?.Refresh();
             var kept = _ownBlocks.ToList();
             var filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
             if (_settings.PrivacyEnabled) foreach (var own in kept) filters.AddOwn(own);
@@ -86,6 +88,6 @@ public partial class MainWindow
             _browser?.CoreWebView2?.Reload();
             StatusText.Text = "The block has been removed.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not undo: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Could not undo: {ex.Message}"; }
     }
 }

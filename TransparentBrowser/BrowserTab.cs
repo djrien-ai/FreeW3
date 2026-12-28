@@ -18,7 +18,7 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Een hulpmiddel of de geschiedenis in plaats van een website; dat overleeft een herstart van de motor.</summary>
     public System.Windows.FrameworkElement? Inner { get; init; }
     public ToolPage? Page => Inner as ToolPage;
-    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", PasswordPage => "\uE8D7", SshPage => "\uE756", ConfigPage => "\uE9E9", _ => "" });
+    public string Glyph => Page?.Tool.Icon ?? (Inner switch { HistoryPage => "\uE81C", CookiePage => "\uE8EC", FavoritesPage => "\uE728", FirewallPage => "\uEA18", ComponentsPage => "\uE74C", FilesPage => "\uE8B7", PlayerPage => "\uE768", TorrentPage => "\uE896", IrcPage => "\uE8BD", PasswordPage => "\uE8D7", SshPage => "\uE756", ConfigPage => "\uE9E9", FiltersPage => "\uE71C", RightsPage => "\uE8D7", ScanPage => "\uE9D9", ConnectionsPage => "\uE753", _ => "" });
 
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }
@@ -47,6 +47,9 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Het script dat open verbindingen naar het thuisnetwerk weigert.</summary>
     public string SocketScript { get; set; } = "";
     public string? SocketScriptId { get; set; }
+    /// <summary>Het script tegen herkenning.</summary>
+    public string ShieldScript { get; set; } = "";
+    public string? ShieldScriptId { get; set; }
     /// <summary>In de pdf-lezer gewijzigd en nog niet bewaard.</summary>
     public bool Unsaved { get; set; }
     /// <summary>De navigatie is afgebroken omdat onze eigen lezer het bestand opent.</summary>

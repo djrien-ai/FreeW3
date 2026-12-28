@@ -46,7 +46,9 @@ public partial class SettingsWindow : Window
         Fill(settings.Edge);
         SuggestBox.IsChecked = settings.SearchSuggestions;
         ThirdPartyBox.IsChecked = settings.BlockThirdPartyCookies;
+        (ShieldBox.IsChecked, SignalsBox.IsChecked) = (settings.FingerprintShield, settings.PrivacySignals);
         BasicsBox.IsChecked = settings.IctBasics;
+        RestoreBox.IsChecked = settings.RestoreTabs;
         BackupText.Text = "Everything in one encrypted file, also for moving to another PC. " + (settings.LastBackup == default ? "You have not made a backup yet. If this PC breaks, you lose your files in FreeW3." : $"Last backup: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
         ContainerBox.IsChecked = settings.Container;
@@ -58,7 +60,6 @@ public partial class SettingsWindow : Window
             : "There is no lock. Choose a password, a USB key or a PIN; everything is then encrypted. If you forget it and also lose the recovery code, your data is gone: there is no back door.";
         LockSetButton.Content = locked ? "Choose another lock" : "Set lock";
         LockRemoveButton.Visibility = LockOptions.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-        LogFolderButton.Visibility = EventsButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
         ThemeBox.SelectedIndex = Math.Max(0, Array.IndexOf(BrowserSettings.Themes, settings.Theme));
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
             if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
@@ -102,6 +103,8 @@ public partial class SettingsWindow : Window
     public string After { get; private set; } = "";
     private void LockSet_Click(object sender, RoutedEventArgs e) { After = "slot"; Close(); }
     private void LockRemove_Click(object sender, RoutedEventArgs e) { After = "slotaf"; Close(); }
+    private void Connections_Click(object sender, RoutedEventArgs e) { After = "koppel"; Close(); }
+    private void ScanPc_Click(object sender, RoutedEventArgs e) { After = "scan"; Close(); }
     private void Backup_Click(object sender, RoutedEventArgs e) { After = "backup"; Close(); }
     private void Restore_Click(object sender, RoutedEventArgs e) { After = "herstel"; Close(); }
     private void Config_Click(object sender, RoutedEventArgs e) { After = "config"; Close(); }
@@ -126,8 +129,6 @@ public partial class SettingsWindow : Window
     private void Basics_Click(object sender, RoutedEventArgs e) { Page = StartPage.Basics; Close(); }
 
     private void Default_Click(object sender, RoutedEventArgs e) => Try(MainWindow.ChooseDefaultBrowser);
-    private void LogFolder_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenLogFolder);
-    private void Events_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenEventViewer);
     private void LogClear_Click(object sender, RoutedEventArgs e) => MessageText.Text = $"{Log.Clear()} log files erased. What is already in the Windows Event Viewer stays there.";
 
     private void Try(Action open)
@@ -163,7 +164,9 @@ public partial class SettingsWindow : Window
         _settings.HomePage = home!;
         _settings.Edge = options;
         _settings.BlockThirdPartyCookies = ThirdPartyBox.IsChecked == true;
+        (_settings.FingerprintShield, _settings.PrivacySignals) = (ShieldBox.IsChecked == true, SignalsBox.IsChecked == true);
         _settings.IctBasics = BasicsBox.IsChecked == true;
+        _settings.RestoreTabs = RestoreBox.IsChecked == true;
         _settings.Logging = LogBox.IsChecked == true;
         (_settings.Container, _settings.WindowsApps, _settings.LockOnUsbRemoval, _settings.LockAfterMinutes) = (ContainerBox.IsChecked == true, WindowsAppsBox.IsChecked == true, UsbLockBox.IsChecked == true, idle);
         _settings.Theme = BrowserSettings.Themes[ThemeBox.SelectedIndex];

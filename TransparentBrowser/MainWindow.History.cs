@@ -19,7 +19,7 @@ public partial class MainWindow
     private void StartHistory()
     {
         _history.Prune(_settings.HistoryDays, DateTime.Now);
-        _historyTimer.Tick += (_, _) => SaveHistory();
+        _historyTimer.Tick += (_, _) => { SaveHistory(); SaveTabs(); };
         _historyTimer.Start();
     }
 
@@ -104,6 +104,7 @@ public partial class MainWindow
     private async void HistoryRemoved(bool pages)
     {
         foreach (var tab in AllTabs) if (tab.Visit is { } visit && !_history.Entries.Contains(visit)) tab.Visit = null;
+        if (pages) ForgetClosed();
         if (!pages || AnyCore is not { } core) return;
         try { await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.BrowsingHistory); }
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { }

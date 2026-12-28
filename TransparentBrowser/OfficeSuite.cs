@@ -20,15 +20,22 @@ public abstract class Component(string root)
     public string? Version => File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : null;
     public abstract string? Program { get; }
 
+    /// <summary>Het programma houdt zichzelf bij; wij vervangen het dan niet.</summary>
+    public virtual bool UpdatesItself => false;
+
     protected abstract Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop);
 
     /// <summary>Pakt uit in de opgegeven, lege map.</summary>
     protected abstract Task UnpackAsync(string package, string folder, CancellationToken stop);
 
-    public async Task<string> NewestAsync(HttpClient http, CancellationToken stop) => (await LatestAsync(http, stop)).Version;
+    /// <summary>Sommige servers (VideoLAN) weigeren wie niet zegt welk programma het is.</summary>
+    private static void Introduce(HttpClient http) { if (http.DefaultRequestHeaders.UserAgent.Count == 0) http.DefaultRequestHeaders.UserAgent.ParseAdd("FreeW3"); }
+
+    public async Task<string> NewestAsync(HttpClient http, CancellationToken stop) { Introduce(http); return (await LatestAsync(http, stop)).Version; }
 
     public async Task InstallAsync(HttpClient http, IProgress<(string Text, double Part)> progress, CancellationToken stop)
     {
+        Introduce(http);
         progress.Report(("Looking for the latest version…", 0));
         var (version, url, sha) = await LatestAsync(http, stop);
         var work = Path.Combine(root, "onderdelen", $"{Name}-{Guid.NewGuid():N}");
@@ -101,6 +108,20 @@ public abstract class Component(string root)
             shown.Restart();
             progress.Report(($"Downloading version {version}: {done >> 20} of {(total > 0 ? total >> 20 : "?")} MB", total > 0 ? (double)done / total : 0));
         }
+    }
+
+    protected static async Task RunAsync(string program, string arguments, TimeSpan limit, CancellationToken stop)
+    {
+        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true })!;
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        both.CancelAfter(limit);
+        try { await process.WaitForExitAsync(both.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("That took too long.");
+        }
+        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
     }
 
     public void Remove()
@@ -181,18 +202,4 @@ public sealed class OfficeSuite(string root) : Component(root)
     /// <summary>Opent het bestand om te bewerken, in een eigen venster.</summary>
     public void Edit(string file) =>
         Process.Start(new ProcessStartInfo(Program!, $"-env:UserInstallation={Profile("bewerken")} --norestore \"{file}\"") { UseShellExecute = false })?.Dispose();
-
-    private static async Task RunAsync(string program, string arguments, TimeSpan limit, CancellationToken stop)
-    {
-        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true })!;
-        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        both.CancelAfter(limit);
-        try { await process.WaitForExitAsync(both.Token); }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("That took too long.");
-        }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
-    }
 }

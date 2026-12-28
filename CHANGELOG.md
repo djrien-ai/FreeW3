@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.0
+- **Fingerprint protection:** every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. You can turn it off per site. Background scripts (workers) are not covered yet.
+- **Get a free VPN:** help in three steps. FreeW3 recognizes the downloaded WireGuard file and stores it encrypted.
+- **Tor Browser** as an optional component, with **Open in Tor Browser** for a page or link.
+- **Own filters** are now edited in a tab and work right away.
+- **Reopen closed tabs** with Ctrl+Shift+T or a right-click on the plus. In Settings you can have FreeW3 start with the tabs of last time.
+- **Site permissions:** camera, microphone, location, notifications and more are asked in a bar, with one list to change them.
+- **More files open in FreeW3:** 7z, rar, tar and gz, photos (heic, tiff and the previews in raw files) and 3D models (stl, 3mf, obj, ply, glb, gcode).
+- **Backup to Google Drive, OneDrive or your own Nextcloud/WebDAV server** from the new Connections tab. A backup is encrypted before it leaves your PC, and FreeW3 only sees its own files there. A connection needs a lock.
+- **Check this PC:** a fresh scanner from Microsoft, or a scan outside Windows.
+- **Installer:** choose shortcuts and Secure or Relaxed, and start FreeW3 or read the introduction at the end.
+- Fixed: adding VLC failed, because its server refused FreeW3.
+- "Do Not Track" and "Global Privacy Control" are now a setting and off by default, because they make you easier to recognize.
+
 ## 0.21.1
 **This is beta v1.**
 

@@ -139,7 +139,7 @@ public sealed class FileStore
     }
 }
 
-public enum FileKind { Unknown, Pdf, Office, Image, Media, Text, Page, Zip, Torrent, Program }
+public enum FileKind { Unknown, Pdf, Office, Image, Media, Text, Page, Zip, Model, Torrent, Program }
 
 public static class FileKinds
 {
@@ -151,12 +151,13 @@ public static class FileKinds
         void Add(FileKind kind, string types) { foreach (var type in types.Split(' ')) kinds["." + type] = kind; }
         Add(FileKind.Pdf, "pdf");
         Add(FileKind.Office, "doc docx docm dot dotx odt ott rtf xls xlsx xlsm ods ots ppt pptx pptm pps ppsx odp otp");
-        Add(FileKind.Image, "png jpg jpeg jfif gif webp bmp ico avif svg");
+        Add(FileKind.Image, "png jpg jpeg jfif gif webp bmp ico avif svg heic heif tif tiff dng cr2 cr3 nef nrw arw orf rw2 raf pef srw");
         Add(FileKind.Media, "mp4 m4v webm mov mkv avi wmv flv mpg mpeg ts m2ts 3gp ogv mp3 m4a aac ogg oga opus wav flac wma mka");
         Add(FileKind.Text, "txt md log csv tsv json jsonc xml yaml yml toml ini cfg conf env properties reg srt vtt sql css scss less js mjs cjs jsx tsx py rb pl lua php java kt c h cpp hpp cs vb go rs swift r ps1 psm1 psd1 bat cmd sh bash zsh vbs wsf dockerfile gitignore tex diff patch eml ics vcf nfo asm bas");
         Add(FileKind.Page, "htm html xhtml mhtml");
         Add(FileKind.Torrent, "torrent");
-        Add(FileKind.Zip, "zip nupkg vsix apk epub");
+        Add(FileKind.Zip, "zip nupkg vsix apk epub 7z rar tar gz tgz bz2 tbz2 xz txz");
+        Add(FileKind.Model, "stl 3mf obj ply glb gcode");
         Add(FileKind.Program, "exe msi msix msixbundle appx appxbundle dll sys scr com cpl pif jar jse hta lnk url iso img vhd vhdx gadget msc application appref-ms chm xll");
         return kinds;
     }
@@ -178,7 +179,7 @@ public static class FileKinds
 
     public static string TextOf(FileKind kind) => kind switch
     {
-        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Image", FileKind.Media => "Video or music", FileKind.Text => "Text", FileKind.Page => "Web page", FileKind.Zip => "Archive", FileKind.Torrent => "Torrent", FileKind.Program => "Program", _ => "Unknown"
+        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Image", FileKind.Media => "Video or music", FileKind.Text => "Text", FileKind.Page => "Web page", FileKind.Zip => "Archive", FileKind.Model => "3D model", FileKind.Torrent => "Torrent", FileKind.Program => "Program", _ => "Unknown"
     };
 
     public static string SizeText(long size) => size < 1000 ? $"{size} B" : size < 1_000_000 ? $"{size / 1000.0:0.#} kB" : size < 1_000_000_000 ? $"{size / 1e6:0.#} MB" : $"{size / 1e9:0.##} GB";

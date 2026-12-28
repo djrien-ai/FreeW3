@@ -123,7 +123,9 @@
                     </ListBox>
                     <Button x:Name="DockAllButton" Content="Windows back" Height="32" Margin="0,0,4,0" DockPanel.Dock="Right" Visibility="Collapsed" Click="DockAll_Click"
                             ToolTip="Puts all separate windows back as tabs"/>
-                    <Button Content="&#xE710;" Style="{StaticResource Icon}" Height="32" Click="NewTab_Click" ToolTip="New tab (Ctrl+T)" AutomationProperties.Name="New tab"/>
+                    <Button Content="&#xE710;" Style="{StaticResource Icon}" Height="32" Click="NewTab_Click" ToolTip="New tab (Ctrl+T). Right-click: tabs you closed." AutomationProperties.Name="New tab">
+                        <Button.ContextMenu><ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}" FontSize="14" Opened="NewTabMenu_Opened"/></Button.ContextMenu>
+                    </Button>
                 </DockPanel>
                 <DockPanel>
                     <Button x:Name="BackButton" Content="&#xE72B;" Style="{StaticResource Icon}" IsEnabled="False" Click="Back_Click"
@@ -196,7 +198,10 @@
                     <Button x:Name="PrivacyButton" Tag="&#xE72E;" Margin="6,0,0,6" Click="PrivacyButton_Click"
                             ToolTip="Private mode: cookies and history disappear on exit, trackers are blocked strictly. Right-click: erase now.">
                         <Button.ContextMenu>
-                            <ContextMenu>
+                            <ContextMenu Opened="PrivacyMenu_Opened">
+                                <MenuItem x:Name="ShieldSiteItem" Header="Turn off fingerprint protection on this site" IsCheckable="True" Click="ShieldSite_Click"/>
+                                <MenuItem x:Name="TorPageItem" Header="Open this page in Tor Browser" Click="TorPage_Click"/>
+                                <MenuItem Header="Site permissions" Click="Rights_Click"/>
                                 <MenuItem Header="Erase cookies, cache and history" Click="ClearData_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
@@ -237,6 +242,7 @@
                             <TextBlock x:Name="VpnText" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <Button x:Name="VpnToggleButton" HorizontalAlignment="Stretch" Click="VpnToggle_Click"/>
                             <Button x:Name="VpnSettingsButton" Content="VPN settings" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="VpnSettings_Click"/>
+                            <Button x:Name="FreeVpnButton" Content="Get a free VPN" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="FreeVpn_Click"/>
                         </StackPanel>
                     </Border>
                 </Popup>
@@ -271,6 +277,16 @@
             </Grid.ColumnDefinitions>
             <DockPanel Grid.Column="0">
                 <StackPanel x:Name="BarsArea" DockPanel.Dock="Top">
+                <Border x:Name="RightsBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0" Click="RightsClose_Click" ToolTip="Not now" AutomationProperties.Name="Not now"/>
+                        <Button x:Name="RightsBlockButton" DockPanel.Dock="Right" Content="Block" Height="28" Padding="10,0" Margin="8,0,0,0" Click="RightsBlock_Click" ToolTip="FreeW3 no longer asks for this site"/>
+                        <Button x:Name="RightsAlwaysButton" DockPanel.Dock="Right" Content="Always allow" Height="28" Padding="10,0" Margin="8,0,0,0" Click="RightsAlways_Click"/>
+                        <Button x:Name="RightsOnceButton" DockPanel.Dock="Right" Content="Allow now" Height="28" Padding="10,0" Margin="8,0,0,0" Click="RightsOnce_Click"/>
+                        <TextBlock x:Name="RightsText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </Border>
                 <Border x:Name="BasicsBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                         Background="{DynamicResource LayerFillColorDefaultBrush}">
                     <DockPanel>

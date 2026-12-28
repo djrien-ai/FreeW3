@@ -186,7 +186,7 @@ public static class Firewall
             <h1>{{(insecure ? $"{host} is not encrypted" : $"{host} is not on your list")}}</h1>
             <p>{{(insecure ? "The firewall is set to Strict or Lockdown and denies pages without HTTPS. Others on your network could read along." : "The firewall is set to Lockdown. Only sites you add yourself open.")}}</p>
             {{(insecure ? $"<a class=\"b p\" href=\"{Safe(secure)}\">Open with HTTPS</a><button class=\"b\" id=\"ok\">Open without HTTPS anyway</button>" : "<button class=\"b p\" id=\"ok\">Add to my list</button>")}}
-            </main><script nonce="{{code}}">document.getElementById('ok').onclick=()=>chrome.webview.postMessage({firewall:'{{code}}'});</script></body></html>
+            </main><script nonce="{{code}}">document.getElementById('ok').onclick=()=>{location.href='{{StartPage.Allow}}{{code}}'};</script></body></html>
             """;
     }
 

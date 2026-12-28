@@ -174,16 +174,17 @@ public partial class MainWindow
         catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { } // Het tabblad is al dicht.
     }
 
-    /// <summary>De knop op de uitlegpagina. Alleen die pagina kent de code; een website kan zichzelf dus niet toelaten.</summary>
-    private void OnFirewallMessage(BrowserTab tab, CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs args)
+    /// <summary>De knop op de uitlegpagina gaat naar een eigen adres. Alleen die pagina kent de code; een website kan zichzelf dus niet toelaten.</summary>
+    private bool AllowsFromPage(BrowserTab tab, CoreWebView2 core, CoreWebView2NavigationStartingEventArgs args)
     {
-        if (tab.FirewallCode.Length == 0 || args.WebMessageAsJson.Length > 200) return;
-        try
-        {
-            using var json = JsonDocument.Parse(args.WebMessageAsJson);
-            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("firewall", out var code) || code.GetString() != tab.FirewallCode) return;
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return; }
+        if (!args.Uri.StartsWith(StartPage.Allow, StringComparison.Ordinal)) return false;
+        args.Cancel = true;
+        if (tab.FirewallCode.Length > 0 && args.Uri == StartPage.Allow + tab.FirewallCode) AllowPage(tab, core);
+        return true;
+    }
+
+    private void AllowPage(BrowserTab tab, CoreWebView2 core)
+    {
         if (!Uri.TryCreate(tab.MainNavigation, UriKind.Absolute, out var uri)) return;
         var target = Firewall.TargetOf(uri.IdnHost);
         _settings.TrustSite(target, tab.FirewallReason);

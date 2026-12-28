@@ -38,6 +38,8 @@
                 <TextBlock Text="Websites" Style="{StaticResource Head}"/>
                 <StackPanel x:Name="Toggles"/>
                 <CheckBox x:Name="ThirdPartyBox" Content="Block third-party cookies" ToolTip="You make exceptions per site with the Cookies button."/>
+                <CheckBox x:Name="ShieldBox" Content="Fingerprint protection" ToolTip="Every page sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. Background scripts (workers) still see the real values. If a site does not work, turn it off there: right-click the Privacy button."/>
+                <CheckBox x:Name="SignalsBox" Content="Ask sites not to track you" ToolTip="Sends 'Do Not Track' and 'Global Privacy Control'. Few browsers do, so it also makes you easier to recognize."/>
                 <TextBlock Text="Display and downloads" Style="{StaticResource Head}"/>
                 <DockPanel Margin="0,0,0,3">
                     <TextBlock Text="FreeW3 appearance" Width="190" VerticalAlignment="Center"/>
@@ -45,6 +47,7 @@
                         <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Same as Windows"/><ComboBoxItem Content="Light"/>
                     </ComboBox>
                 </DockPanel>
+                <CheckBox x:Name="RestoreBox" Content="At startup, open the tabs of last time" ToolTip="The list is stored encrypted. Not in Privacy, and not if you erase everything on exit."/>
                 <CheckBox x:Name="BasicsBox" Content="IT basics: show short tips above the page" Margin="0,0,0,6"/>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -80,7 +83,11 @@
                 <WrapPanel>
                     <Button x:Name="BackupButton" Content="Make backup" Margin="0,0,8,8" Click="Backup_Click"/>
                     <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
+                    <Button x:Name="ConnectionsButton" Content="Connections: Google Drive, OneDrive, Nextcloud" Margin="0,0,8,8" Click="Connections_Click"/>
                 </WrapPanel>
+                <TextBlock Text="Malware" Style="{StaticResource Head}"/>
+                <TextBlock Style="{StaticResource Note}" Text="Have this PC checked with a fresh scanner from Microsoft, or outside Windows."/>
+                <Button x:Name="ScanPcButton" Content="Check this PC" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ScanPc_Click"/>
                 <TextBlock Text="Container" Style="{StaticResource Head}"/>
                 <TextBlock Style="{StaticResource Note}" Text="Downloads stay encrypted inside FreeW3 and open in FreeW3 itself. They only reach your PC when you export them. While downloading, the file is briefly unencrypted in FreeW3's folder."/>
                 <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>
@@ -92,12 +99,10 @@
                 <TextBlock Style="{StaticResource Note}" Text="Windows does not let a program set this itself. The button opens the right screen; choose FreeW3 there for HTTP, HTTPS, .html and, if you like, .pdf. Links from other programs then open here in a tab."/>
                 <Button x:Name="DefaultButton" Content="Choose default browser" HorizontalAlignment="Left" Click="Default_Click"/>
                 <TextBlock Text="Log" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Also in the Windows Event Viewer, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
+                <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Windows also keeps it, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
                 <CheckBox x:Name="LogBox" Content="Keep a log" Margin="0,0,0,6"/>
                 <WrapPanel>
                     <Button x:Name="LogViewButton" Content="View log" Margin="0,0,8,8" Click="LogView_Click"/>
-                    <Button x:Name="LogFolderButton" Content="Open folder" Margin="0,0,8,8" Click="LogFolder_Click"/>
-                    <Button x:Name="EventsButton" Content="Windows Event Viewer" Margin="0,0,8,8" Click="Events_Click"/>
                     <Button x:Name="LogClearButton" Content="Erase log files" Margin="0,0,8,8" Click="LogClear_Click"/>
                 </WrapPanel>
                 <TextBlock Text="About" Style="{StaticResource Head}"/>

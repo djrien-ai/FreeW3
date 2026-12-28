@@ -10,16 +10,20 @@
         <RadioButton x:Name="WireGuardOption" Content="WireGuard file (.conf) from your VPN provider"/>
         <DockPanel Margin="20,6,0,14">
             <Button DockPanel.Dock="Right" Content="Choose…" Width="90" Margin="8,0,0,0" Click="Browse_Click"/>
-            <TextBox x:Name="ConfigBox" VerticalContentAlignment="Center"/>
+            <TextBox x:Name="ConfigBox" VerticalContentAlignment="Center" IsReadOnly="True"/>
         </DockPanel>
+        <TextBlock Text="FreeW3 keeps its own encrypted copy, because the file contains your private key. You may delete the original." TextWrapping="Wrap" Margin="20,-8,0,14" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         <RadioButton x:Name="ProxyOption" Content="SOCKS5 or HTTP proxy"/>
         <TextBox x:Name="ProxyBox" Margin="20,6,0,4" VerticalContentAlignment="Center"/>
         <TextBlock Text="For example socks5://proxy.example.com:1080. A proxy does not encrypt by itself; WireGuard does."
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="20,0,0,14" TextWrapping="Wrap"/>
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DockPanel>
+            <Button x:Name="FreeButton" Content="Get a free VPN…" HorizontalAlignment="Left" Click="Free_Click"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Cancel" Width="110" Margin="0,0,8,0" IsCancel="True"/>
             <Button Content="Save" Width="110" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" Click="Save_Click"/>
         </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>

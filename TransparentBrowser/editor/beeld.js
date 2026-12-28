@@ -1,12 +1,14 @@
 import { $, source, info, save, changed, fail, send } from './fw3.js';
+import { special, pages } from './foto.js';
 const Max = 100e6; // Meer beeldpunten kan de motor niet betrouwbaar tekenen.
 try {
   const { name } = await info(), canvas = $('doek'), box = $('vak');
   document.title = $('naam').textContent = $('naam').title = name;
-  const picture = new Image(); picture.src = source;
-  try { await picture.decode(); } catch { throw new Error('FreeW3 cannot read this image format.'); }
+  let picture, sheets = null;
+  if (special(name)) { $('gegevens').textContent = 'Reading…'; sheets = await pages(name); picture = await sheets[0](); }
+  else { picture = new Image(); picture.src = source; try { await picture.decode(); } catch { throw new Error('FreeW3 cannot read this image format.'); } }
   // Een svg zonder maten krijgt er zelf een.
-  const start = { w: picture.naturalWidth || 1024, h: picture.naturalHeight || 1024 };
+  const start = { w: picture.naturalWidth || picture.width || 1024, h: picture.naturalHeight || picture.height || 1024 };
   if (start.w * start.h > Max) throw new Error('This image is too large to edit here.');
   let now = document.createElement('canvas'); now.width = start.w; now.height = start.h; now.getContext('2d').drawImage(picture, 0, 0, start.w, start.h);
   const past = []; let scale = 0, clean = now;
@@ -75,5 +77,12 @@ try {
     // Altijd als nieuw bestand: opnieuw samenpersen kost kwaliteit, en het origineel blijft zo bestaan.
     if (blob && await save(new Uint8Array(await blob.arrayBuffer()), name.replace(/\.[^.]*$/, '') + '-edited.' + end, false)) { clean = kept; draw(); }
   };
+  if (sheets?.length > 1) {
+    const pick = $('blad'); pick.hidden = false; pick.append(...sheets.map((_, i) => new Option(`Page ${i + 1} of ${sheets.length}`, i)));
+    pick.onchange = async () => {
+      const keep = pick.dataset.nu ?? '0'; if (now !== clean && !confirm('Your changes to this page will be lost.')) { pick.value = keep; return; }
+      try { now = clean = await sheets[pick.value](); past.length = 0; scale = 0; pick.dataset.nu = pick.value; draw(); } catch (error) { pick.value = keep; alert(error.message); }
+    };
+  }
   draw(); window.klaar = true;
 } catch (error) { fail(error); }

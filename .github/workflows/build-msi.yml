@@ -42,6 +42,17 @@ jobs:
       - name: Run logic tests
         run: dotnet run --project .\TransparentBrowser.Tests\TransparentBrowser.Tests.csproj -c Release
 
+      # Google noemt dit bij programma's op een pc geen echt geheim; het hoort alleen niet in de broncode.
+      - name: Add the Google client secret
+        shell: pwsh
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          $file = "TransparentBrowser\cloud.json"; $apps = Get-Content $file -Raw | ConvertFrom-Json
+          if ($apps.googleId -and -not $env:GOOGLE_CLIENT_SECRET) { $apps.googleId = "" } # Zonder geheim werkt aanmelden niet; toon het dan ook niet.
+          if ($apps.googleId) { $apps.googleSecret = $env:GOOGLE_CLIENT_SECRET }
+          $apps | ConvertTo-Json | Set-Content $file
+
       - name: Restore and publish self-contained app
         run: dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o .\publish
 
@@ -73,10 +84,12 @@ jobs:
           if (-not (Test-Path publish\THIRD-PARTY-LICENSES.txt)) { throw "Third-party licenses missing" }
 
       - name: Install WiX Toolset
-        run: dotnet tool install --global wix --version 5.0.2
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
 
       - name: Build MSI
-        run: wix build .\installer\Product.wxs -arch x64 -d PublishDir="${{ github.workspace }}\publish" -d IconFile="${{ github.workspace }}\TransparentBrowser\app.ico" -o ".\${{ env.MSI_NAME }}.msi"
+        run: wix build .\installer\Product.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="${{ github.workspace }}\publish" -d IconFile="${{ github.workspace }}\TransparentBrowser\app.ico" -o ".\${{ env.MSI_NAME }}.msi"
 
       - name: Test install and uninstall
         shell: pwsh

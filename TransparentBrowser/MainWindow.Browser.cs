@@ -25,6 +25,14 @@ public partial class MainWindow
         ShowFavoritesBar();
         ResumeMode();
         ShowEngine();
+        bool check = false;
+        if (_settings.IsNew)
+        {
+            var choice = SetupChoice.Read();
+            choice.Apply(_settings);
+            check = choice.Check;
+            _settings.Save();
+        }
         await RunExclusiveAsync(async () =>
         {
             _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
@@ -33,6 +41,7 @@ public partial class MainWindow
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
         });
+        if (check) await OpenScanAsync();
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
@@ -45,6 +54,7 @@ public partial class MainWindow
     /// <summary>Start de motor en heropent de tabbladen van voor de herstart, of de startpagina.</summary>
     private async Task StartBrowserAsync()
     {
+        ReadTabs();
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
             _tabs.Add(new BrowserTab(_waiting[0]) { Title = new Uri(_waiting[0]) is { IsFile: false } site ? site.Host : System.IO.Path.GetFileName(new Uri(_waiting[0]).LocalPath) });
@@ -85,6 +95,7 @@ public partial class MainWindow
     {
         // Standaard schrijft WebView2 naast de .exe; in Program Files mag dat niet.
         var folder = Path.Combine(DataFolder, "WebView2");
+        _shieldSecret = Disguise.NewSecret();
         var options = new CoreWebView2EnvironmentOptions
         {
             AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route)} {EngineFlags.Arguments(_settings)}".Trim(),
@@ -132,6 +143,7 @@ public partial class MainWindow
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
+        SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
         e.Cancel = true;
         if (_leaving) return;
@@ -186,8 +198,10 @@ public partial class MainWindow
         core.WebResourceRequested += (_, args) => Core_WebResourceRequested(tab, core, args);
         core.NavigationStarting += (_, args) =>
         {
-            if (TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
+            _ = ShieldAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
             tab.Unsaved = tab.NeedsVlc = false;
             tab.Videos.Clear();
@@ -200,7 +214,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -222,6 +236,7 @@ public partial class MainWindow
             if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"
                 : args.IsSuccess ? $"Loaded: {core.Source}" : $"Navigation error: {args.WebErrorStatus}";
         };
+        core.PermissionRequested += (_, args) => OnPermission(tab, core, args);
         core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
         core.ContainsFullScreenElementChanged += (_, _) => PageFullScreen(tab, core);
@@ -251,7 +266,6 @@ public partial class MainWindow
 
         core.WebMessageReceived += (_, args) => OnStartMessage(tab, args);
         core.WebMessageReceived += (_, args) => OnDocumentMessage(tab, args);
-        core.WebMessageReceived += (_, args) => OnFirewallMessage(tab, core, args);
         core.WebMessageReceived += (_, args) => OnHideMessage(core, args, core.PostWebMessageAsJson);
         core.FrameCreated += (_, args) =>
         {
@@ -262,6 +276,7 @@ public partial class MainWindow
         using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("hide.js")!;
         using var reader = new StreamReader(stream);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(await reader.ReadToEndAsync());
+        await ShieldAsync(tab, core);
     }
 
     // ---- Adblocker ----
@@ -360,10 +375,20 @@ public partial class MainWindow
     private async void UpdateLists_Click(object sender, RoutedEventArgs e) =>
         await RunExclusiveAsync(() => UpdateFilterListsAsync(force: true));
 
-    private void OwnFilters_Click(object sender, RoutedEventArgs e)
+    private async Task OpenScanAsync()
     {
-        Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { _lists.OwnFilters } });
-        StatusText.Text = "Your own filters take effect after 'Update filter lists now' or a restart.";
+        if (AllTabs.FirstOrDefault(t => t.Inner is ScanPage) is { } open) { await ShowTabAsync(open); return; }
+        await OpenInnerAsync(new ScanPage(DataFolder, () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route)), "Check this PC");
+    }
+
+    private async void OwnFilters_Click(object sender, RoutedEventArgs e)
+    {
+        if (AllTabs.FirstOrDefault(t => t.Inner is FiltersPage) is { } open) { await ShowTabAsync(open); return; }
+        FiltersPage page;
+        try { page = new FiltersPage(_lists, async () => _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Your filters cannot be read: {ex.Message}"; return; }
+        page.Edited += changed => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Unsaved = changed; };
+        await OpenInnerAsync(page, "Own filters");
     }
 
     // ---- VPN, alleen voor deze browser ----
@@ -380,8 +405,9 @@ public partial class MainWindow
                 _route = VpnRoute.Parse(_settings.ProxyAddress);
             else
             {
+                string? inside = !WireGuardFile.IsInside(_settings.WireGuardConfig) ? null : WireGuardFile.Load(DataFolder) ?? throw new InvalidDataException("The stored WireGuard file is gone. Choose it again in VPN settings.");
                 _tunnel = await WireGuardTunnel.StartAsync(Path.Combine(AppContext.BaseDirectory, "wireproxy.exe"),
-                    _settings.WireGuardConfig, Path.Combine(DataFolder, "vpn"));
+                    _settings.WireGuardConfig, inside, inside is null ? Path.Combine(DataFolder, "vpn") : WorkFolder);
                 _tunnel.Stopped += () => Dispatcher.InvokeAsync(() =>
                 {
                     Log.Error(Log.VpnLost, "The VPN connection was lost. Nothing is loaded anymore.");
@@ -412,11 +438,12 @@ public partial class MainWindow
     private void VpnButton_Click(object sender, RoutedEventArgs e)
     {
         bool proxy = _settings.VpnMode == VpnMode.Proxy;
-        var target = proxy ? _settings.ProxyAddress : Path.GetFileName(_settings.WireGuardConfig);
+        var target = proxy ? _settings.ProxyAddress : WireGuardFile.IsInside(_settings.WireGuardConfig) ? _settings.WireGuardName : Path.GetFileName(_settings.WireGuardConfig);
         VpnText.Text = (_settings.VpnEnabled ? _route is null ? "The VPN is on but not connected. Nothing is loaded." : "The VPN is on, for this browser only." : "The VPN is off.")
             + (target.Length > 0 ? $"\n{(proxy ? "Proxy" : "WireGuard")}: {target}" : "\nNo VPN has been set up yet.");
         VpnToggleButton.Content = _settings.VpnEnabled ? "Turn off" : "Turn on";
         VpnToggleButton.SetResourceReference(StyleProperty, _settings.VpnEnabled ? "DefaultButtonStyle" : "AccentButtonStyle");
+        FreeVpnButton.Visibility = target.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         VpnPopup.IsOpen = true;
     }
 
@@ -425,18 +452,27 @@ public partial class MainWindow
         VpnPopup.IsOpen = false;
         bool enable = !_settings.VpnEnabled;
         bool configured = _settings.VpnMode == VpnMode.Proxy ? _settings.ProxyAddress.Length > 0 : _settings.WireGuardConfig.Length > 0;
-        if (enable && !configured && new VpnWindow(_settings) { Owner = this }.ShowDialog() != true) return;
+        if (enable && !configured && !AskVpn()) return;
         await SwitchVpnAsync(enable);
     }
 
     private async void VpnSettings_Click(object sender, RoutedEventArgs e)
     {
         VpnPopup.IsOpen = false;
-        if (new VpnWindow(_settings) { Owner = this }.ShowDialog() == true && _settings.VpnEnabled) await SwitchVpnAsync(true);
+        if (AskVpn() && _settings.VpnEnabled) await SwitchVpnAsync(true);
+    }
+
+    private bool AskVpn()
+    {
+        var window = new VpnWindow(_settings, DataFolder) { Owner = this };
+        bool saved = window.ShowDialog() == true;
+        if (window.Free) ShowFreeVpn();
+        return saved;
     }
 
     private Task SwitchVpnAsync(bool enable) => RunExclusiveAsync(async () =>
     {
+        StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
         await StopBrowserAsync();
         _settings.VpnEnabled = enable;
         _settings.Save();
@@ -482,6 +518,8 @@ public partial class MainWindow
         _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
         HideDownloadBar(); // Daar kan nog een naam uit de privésessie staan.
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
+        _closed.RemoveAll(t => t.Private);
+        _privateRights.Clear();
         _traffic.Clear();
         for (int i = 0; i < _beforePrivate.Count; i++)
             _tabs.Insert(i, new BrowserTab(_beforePrivate[i]) { Title = StartPage.Is(_beforePrivate[i]) ? StartPage.TitleOf(_beforePrivate[i]) : new Uri(_beforePrivate[i]).Host });
@@ -513,6 +551,7 @@ public partial class MainWindow
         {
             await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
             _history.Remove(_history.Entries.ToList());
+            ForgetClosed();
             foreach (var tab in AllTabs) tab.Visit = null;
             _history.Save();
             RefreshHistory();

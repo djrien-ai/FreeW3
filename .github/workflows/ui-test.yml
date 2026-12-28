@@ -72,12 +72,31 @@ jobs:
       - if: ${{ (contains(github.event.head_commit.message, '[config]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel2', matrix.deel) }}
         shell: powershell
         run: .\test\config.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\schild.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\filters.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\tabs.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\bekijk.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\vpn.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\tor.ps1
       # Twee versies met een proefsleutel: de oude werkt zichzelf bij naar de nieuwe.
       - if: ${{ contains(github.event.head_commit.message, '[beta]') || matrix.deel == 'deel3' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
           $env:FREEW3_PROEF = '1'; $k = powershell -NoProfile -ExecutionPolicy Bypass -Command "`$s = .\tools\sleutel-maken.ps1; `$s.prive; `$s.publiek"
           $env:SIGNING_KEY = $k[0]; $publiek = $k[1]
           $bewaard = Get-Content TransparentBrowser\update.json -Raw; $wxs = Get-Content installer\Product.wxs -Raw
@@ -86,7 +105,7 @@ jobs:
           foreach ($v in '0.97.0','0.98.0') {
             dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -p:Version=$v -o ".\update-proef\p$v" | Select-Object -Last 1
             $wxs -replace 'Version="\d+\.\d+\.\d+"', "Version=`"$v`"" | Set-Content installer\Proef.wxs
-            wix build .\installer\Proef.wxs -arch x64 -d PublishDir="$PWD\update-proef\p$v" -d IconFile="$PWD\TransparentBrowser\app.ico" -o ".\update-proef\$v.msi"
+            wix build .\installer\Proef.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="$PWD\update-proef\p$v" -d IconFile="$PWD\TransparentBrowser\app.ico" -o ".\update-proef\$v.msi"
             if ($LASTEXITCODE) { throw "wix $v" }
           }
           Move-Item update-proef\0.97.0.msi update-proef\oud.msi
@@ -102,7 +121,8 @@ jobs:
         run: |
           dotnet publish .\TransparentBrowser\TransparentBrowser.csproj -c Release -r win-x64 --self-contained true -o .\publish
           dotnet tool install --global wix --version 5.0.2
-          wix build .\installer\Product.wxs -arch x64 -d PublishDir="$PWD\publish" -d IconFile="$PWD\TransparentBrowser\app.ico" -o .\FreeW3-test.msi
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+          wix build .\installer\Product.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="$PWD\publish" -d IconFile="$PWD\TransparentBrowser\app.ico" -o .\FreeW3-test.msi
       - if: ${{ (!(contains(github.event.head_commit.message, '[document]') || contains(github.event.head_commit.message, '[container]') || contains(github.event.head_commit.message, '[extra]')) && !contains(github.event.head_commit.message, '[favorieten]') && !contains(github.event.head_commit.message, '[wissen]')) && contains('alles deel4', matrix.deel) }}
         shell: powershell
         run: .\test\standaard.ps1

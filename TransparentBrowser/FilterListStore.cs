@@ -18,27 +18,60 @@ public sealed class FilterListStore(string folder)
     public FilterEngine LoadCached(IEnumerable<string> urls)
     {
         Directory.CreateDirectory(folder);
-        if (!File.Exists(OwnFilters))
-            File.WriteAllText(OwnFilters, "! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
-        var texts = urls.Select(CachePath).Append(OwnFilters).Where(File.Exists).Select(File.ReadAllText).ToList();
+        if (!File.Exists(OwnFilters)) WriteOwn("! Your own filters, one per line. Example:\n! ||ads.example.com^\n! example.com##.banner\n");
+        var texts = urls.Select(CachePath).Where(File.Exists).Select(File.ReadAllText).Append(ReadOwn()).ToList();
         return FilterEngine.Load(texts);
+    }
+
+    /// <summary>Er staan namen van sites in; met een slot is dit bestand dus versleuteld.</summary>
+    public string ReadOwn() => File.Exists(OwnFilters) ? Encoding.UTF8.GetString(Secrets.Uncover(File.ReadAllBytes(OwnFilters))).TrimStart('\uFEFF') : "";
+
+    public void WriteOwn(string text)
+    {
+        Directory.CreateDirectory(folder);
+        Secrets.Write(OwnFilters, Secrets.Cover(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\n"))));
+    }
+
+    /// <summary>Neemt over wat er intussen elders bij kwam of wegging, zonder aan de rest van jouw tekst te raken.</summary>
+    public static string Merge(string before, string elsewhere, string mine)
+    {
+        static List<string> Lines(string text) => text.ReplaceLineEndings("\n").Split('\n').ToList();
+        var (old, now, text) = (Lines(before), Lines(elsewhere), Lines(mine));
+        foreach (var gone in old.Except(now).Where(l => l.Length > 0)) text.Remove(gone);
+        var fresh = now.Except(old).Except(text).Where(l => l.Length > 0).ToList();
+        if (fresh.Count == 0) return string.Join('\n', text);
+        return string.Join('\n', text).TrimEnd('\n') + "\n" + string.Join('\n', fresh) + "\n";
+    }
+
+    /// <returns>Hoeveel regels gelden, en de nummers van regels die geen filter zijn.</returns>
+    public static (int Count, List<int> Wrong) Check(string text)
+    {
+        int count = 0;
+        var wrong = new List<int>();
+        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            if (line.Length == 0 || line[0] == '!') continue;
+            var one = FilterEngine.Load([line]);
+            if (one.NetworkCount + one.CosmeticCount > 0) count++; else wrong.Add(i + 1);
+        }
+        return (count, wrong);
     }
 
     /// <summary>Een regel uit het rechtermuismenu; geldt ook na een herstart.</summary>
     public void Remember(string rule)
     {
-        var text = File.Exists(OwnFilters) ? File.ReadAllText(OwnFilters) : "";
-        File.WriteAllText(OwnFilters, $"{text.TrimEnd()}\n{rule}\n".TrimStart());
+        WriteOwn($"{ReadOwn().TrimEnd()}\n{rule}\n".TrimStart());
     }
 
     public bool Forget(string rule)
     {
-        if (!File.Exists(OwnFilters)) return false;
-        var lines = File.ReadAllLines(OwnFilters).ToList();
+        var lines = ReadOwn().Split('\n').ToList();
         int at = lines.LastIndexOf(rule);
         if (at < 0) return false;
         lines.RemoveAt(at);
-        File.WriteAllLines(OwnFilters, lines);
+        WriteOwn(string.Join('\n', lines));
         return true;
     }
 

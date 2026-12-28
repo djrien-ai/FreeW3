@@ -16,6 +16,14 @@
     <Compile Include="..\TransparentBrowser\Secrets.cs" />
     <Compile Include="..\TransparentBrowser\FileStore.cs" />
     <Compile Include="..\TransparentBrowser\Transfer.cs" />
+    <Compile Include="..\TransparentBrowser\Disguise.cs" />
+    <Compile Include="..\TransparentBrowser\KeptTabs.cs" />
+    <Compile Include="..\TransparentBrowser\CloudLinks.cs" />
+    <Compile Include="..\TransparentBrowser\SafetyScan.cs" />
+    <Compile Include="..\TransparentBrowser\SetupChoice.cs" />
+    <Compile Include="..\TransparentBrowser\SiteRights.cs" />
+    <Compile Include="..\TransparentBrowser\TorSuite.cs" />
+    <Compile Include="..\TransparentBrowser\WireGuardFile.cs" />
     <Compile Include="..\TransparentBrowser\Backup.cs" />
     <Compile Include="..\TransparentBrowser\Updater.cs" />
     <Compile Include="..\TransparentBrowser\DeviceKey.cs" />

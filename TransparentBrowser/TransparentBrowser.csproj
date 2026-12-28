@@ -8,7 +8,7 @@
     <RootNamespace>TransparentBrowser</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <Version>0.21.1</Version>
+    <Version>0.22.0</Version>
     <AssemblyName>FreeW3</AssemblyName>
     <Product>FreeW3</Product>
     <AssemblyTitle>FreeW3</AssemblyTitle>
@@ -29,5 +29,7 @@
     <Content Include="terminal\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="pdfjs\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="hide.js" LogicalName="hide.js" />
+    <EmbeddedResource Include="cloud.json" LogicalName="cloud.json" />
+    <EmbeddedResource Include="shield.js" LogicalName="shield.js" />
   </ItemGroup>
 </Project>

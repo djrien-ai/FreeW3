@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>3D model</title><link rel="stylesheet" href="fw3.css"></head>
+<body>
+<div class="balk"><b id="naam"></b><span id="maten" class="stil"></span><span class="vul"></span>
+  <label id="hoogte">Cut at height <input id="snede" type="range" min="0" max="1000" value="1000" aria-label="Cut at height"></label>
+  <button id="draad" aria-pressed="false">Wireframe</button><button id="draai" aria-pressed="false">Turn</button><button id="recht">Reset view</button></div>
+<main id="vak"></main>
+<style>#vak{overflow:hidden}#vak canvas{display:block}label{display:flex;gap:8px;align-items:center}#snede{accent-color:#00e5ff}</style>
+<script type="module" src="model.js"></script>
+</body>
+</html>

@@ -661,6 +661,74 @@ Zet("WebView2/half", "rest van een afgebroken keer");
 await Secrets.UnsealAsync(root);
 Check("Profiel: komt volledig terug, zonder cache en resten", File.ReadAllText(Path.Combine(root, "WebView2/EBWebView/Default/Network/Cookies")) == "koekje" && File.Exists(Path.Combine(root, "Extensions/ext/manifest.json")) && File.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Leeg é/x"))
     && !Directory.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Cache")) && !File.Exists(Path.Combine(root, "WebView2/half")) && !Secrets.HasArchive(root));
+// WireGuard-bestand in FreeW3 zelf.
+var wgText = "[Interface]\r\n# Key for FreeW3\r\nPrivateKey = AAA=\r\nAddress = 10.2.0.2/32\r\nDNS = 10.2.0.1\r\nPostUp = calc.exe\r\n\r\n[Peer]\r\nPublicKey = BBB=\r\nAllowedIPs = 0.0.0.0/0\r\nEndpoint = 1.2.3.4:51820\r\n[Http]\r\nBindAddress = 0.0.0.0:80\r\n";
+MemoryStream Text(string t) => new(System.Text.Encoding.UTF8.GetBytes(t));
+Check("VPN-bestand: herkend", WireGuardFile.Recognise("proton-NL.conf", Text(wgText)) == wgText && WireGuardFile.Recognise("proton.txt", Text(wgText)) is null && WireGuardFile.Recognise("nginx.conf", Text("server { }")) is null && WireGuardFile.Recognise("groot.conf", Text(wgText + new string('#', 70_000))) is null);
+var forProxy = WireGuardFile.ForProxy(wgText, 4321);
+Check("VPN-bestand: geen opdrachten en geen andere poorten naar wireproxy", forProxy.Contains("PrivateKey = AAA=") && forProxy.Contains("Endpoint = 1.2.3.4:51820") && !forProxy.Contains("calc") && !forProxy.Contains("0.0.0.0:80") && forProxy.EndsWith("[Socks5]\nBindAddress = 127.0.0.1:4321\n"));
+var wgFolder = Directory.CreateTempSubdirectory("fw3wg").FullName;
+Check("VPN-bestand: nog niets", WireGuardFile.Load(wgFolder) is null); WireGuardFile.Save(wgFolder, wgText); Check("VPN-bestand: bewaard en terug", WireGuardFile.Load(wgFolder) == wgText); Directory.Delete(wgFolder, true);
+
+// Tor Browser.
+string Feed(string v, string u) => $$"""{"binary":"{{u}}","version":"{{v}}"}""";
+Check("Tor: versie en adres", TorSuite.Newest(Feed("16.0.4", "https://dist.torproject.org/torbrowser/16.0.4/tor-browser-windows-x86_64-portable-16.0.4.exe")) is ("16.0.4", _));
+Check("Tor: ander adres geweigerd", TorSuite.Newest(Feed("16.0.4", "https://example.com/torbrowser/16.0.4/tor-browser-windows-x86_64-portable-16.0.4.exe")) is null && TorSuite.Newest(Feed("16/../x", "x")) is null && TorSuite.Newest("[]") is null && TorSuite.Newest("nee") is null);
+Check("Tor: controlesom", TorSuite.SumOf($"{new string('a', 64)}  b.exe\n{new string('c', 64)}  a.exe\r\n", "a.exe") == new string('c', 64) && TorSuite.SumOf("x a.exe", "a.exe") is null);
+
+// Eigen filters in een tabblad.
+var ofFolder = Directory.CreateTempSubdirectory("fw3of").FullName; var ofLists = new FilterListStore(ofFolder);
+Check("Eigen filters: voorbeeld bij de eerste start", ofLists.LoadCached([]).NetworkCount == 0 && ofLists.ReadOwn().StartsWith("! Your own"));
+ofLists.WriteOwn("||reclame.be^\r\nsite.be##.advertentie\r\n"); Check("Eigen filters: bewaard en geldig", ofLists.ReadOwn() == "||reclame.be^\nsite.be##.advertentie\n" && ofLists.LoadCached([]) is { NetworkCount: 1, CosmeticCount: 1 });
+ofLists.Remember("||nog.be^"); Check("Eigen filters: rechtermuisknop voegt toe en haalt weg", ofLists.ReadOwn().EndsWith("\n||nog.be^\n") && ofLists.Forget("||nog.be^") && !ofLists.ReadOwn().Contains("nog.be") && !ofLists.Forget("||nooit.be^"));
+Check("Eigen filters: foute regels aangewezen", FilterListStore.Check("! uitleg\n||a.be^\n\nb.be##\nc.be##.x") is { Count: 2, Wrong: [4] });
+Check("Eigen filters: wijziging elders blijft bij bewaren", FilterListStore.Merge("a\nb\n", "a\nb\nnieuw\n", "a\nmijn\nb\n") == "a\nmijn\nb\nnieuw\n" && FilterListStore.Merge("a\nb\n", "a\n", "a\nmijn\nb\n") == "a\nmijn\n" && FilterListStore.Merge("a\n", "a\nx\n", "x\na") == "x\na");
+Directory.Delete(ofFolder, true);
+
+// Tabbladen van de vorige keer, en toestemmingen.
+var ktFile = Path.Combine(Path.GetTempPath(), "fw3tabs.dat");
+new KeptTabs([new("https://a.be/x", "A"), new("file:///c:/geheim", "B"), new("https://c.be/", "C")], 7).Write(ktFile);
+Check("Tabbladen: terug, zonder vreemde adressen", KeptTabs.Read(ktFile) is { Tabs: [{ Url: "https://a.be/x", Title: "A" }, { Url: "https://c.be/" }], Active: 1 });
+File.WriteAllBytes(ktFile, [1, 2, 3]); Check("Tabbladen: beschadigd is gewoon niets", KeptTabs.Read(ktFile) is null); File.Delete(ktFile);
+Check("Toestemming: per adres, ingebed apart", SiteRights.Key("https://a.be/x?y", "https://a.be/z", "Camera") == "https://a.be|Camera" && SiteRights.Key("https://b.be:8443/", "https://a.be/", "Geolocation") == "https://b.be:8443 in https://a.be|Geolocation" && SiteRights.Key("about:blank", "https://a.be/", "Camera") is null);
+
+// Keuzes uit het installatieprogramma, en de verse scanner.
+var scNew = new BrowserSettings(); SetupChoice.Of("relaxed", "yes1").Apply(scNew); var scSafe = new BrowserSettings(); SetupChoice.Of("iets", null).Apply(scSafe);
+Check("Installatie: soepel laat Windows-apps toe, de rest blijft", scNew is { Container: false, WindowsApps: true, AdBlockEnabled: true, FingerprintShield: true, BlockThirdPartyCookies: true } && SetupChoice.Of("relaxed", "yes1").Check);
+Check("Installatie: onbekend is veilig", scSafe is { Container: true, WindowsApps: false } && !SetupChoice.Of(null, "yes").Check);
+Check("Installatie: uitleg openen", OpenRequest.Parse(["--welcome"]) == StartPage.Help);
+Check("Scanner: alleen van Microsoft", SafetyScan.Trusted(new("https://definitionupdates.microsoft.com/x")) && !SafetyScan.Trusted(new("http://go.microsoft.com/")) && !SafetyScan.Trusted(new("https://microsoft.com.kwaad.be/")));
+var scLog = "Microsoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 21 10:00:00 2026\nThreat detected: Oud, x\n---\nMicrosoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 28 15:00:00 2026\n"; var scTime = new DateTime(2026, 12, 28, 14, 59, 50);
+Check("Scanner: verslag schoon", SafetyScan.Read(scLog + "Results Summary:\n----------------\nNo infection found.\n", scTime).Item1 == ScanOutcome.Clean);
+Check("Scanner: verslag met vondst", SafetyScan.Read(scLog + "Threat detected: Trojan:Win32/Proef, partially removed\n", scTime) is (ScanOutcome.Found, var scText) && scText.Contains("Trojan:Win32/Proef") && !scText.Contains("Oud"));
+Check("Scanner: echt verslag, met slotregel", SafetyScan.Read(scLog + "Quick Scan Results:\n-------------------\nThreat Detected: Trojan:Win32/Proef.I, not removed.\n  Action: NoAction, Result: 0x00000000\nResults Summary:\n----------------\nFound Trojan:Win32/Proef.I, not removed.\nMicrosoft Safety Scanner Finished On Mon Dec 28 15:07:00 2026\nReturn code: 7 (0x7)\n", scTime) is (ScanOutcome.Found, "Found: Trojan:Win32/Proef.I."));
+Check("Scanner: afgebroken of oud telt niet als schoon", SafetyScan.Read(scLog, scTime).Item1 == ScanOutcome.Unknown && SafetyScan.Read(scLog + "No infection found.", scTime.AddDays(1)).Item1 == ScanOutcome.Unknown && SafetyScan.Read("", scTime).Item1 == ScanOutcome.Unknown);
+
+// Koppelingen: aanmelden, en tegen een nagebootste dienst zetten, tonen, halen en wissen.
+var clApps = new CloudApps("gid", "gs", "mid"); var clAsk = new CloudSignIn(CloudKind.Google, clApps); var clState = System.Text.RegularExpressions.Regex.Match(clAsk.Address, "state=([^&]+)").Groups[1].Value;
+Check("Koppeling: zo weinig mogelijk toegang", clAsk.Address.Contains(Uri.EscapeDataString("https://www.googleapis.com/auth/drive.file") + "&") && clAsk.Address.Contains("code_challenge_method=S256") && new CloudSignIn(CloudKind.OneDrive, clApps).Address.Contains("Files.ReadWrite.AppFolder%20offline_access"));
+Check("Koppeling: alleen het antwoord op onze vraag telt", clAsk.Take("https://kwaad.be/?code=1") is null && clAsk.Take(clAsk.Return + "?code=abc&state=anders") is (null, not null) && clAsk.Take($"{clAsk.Return}?state={clState}&code=a%2Fb") is ("a/b", null) && clAsk.Take($"{clAsk.Return}?state={clState}&error=access_denied") is (null, "You did not give permission."));
+Check("Koppeling: server zonder https geweigerd", CloudClient.DavProblem("http://nas.local") is not null && CloudClient.DavProblem("https://jan:x@nas.be") is not null && CloudClient.DavProblem("https://cloud.be") is null && CloudClient.DavAddress("https://cloud.be", "jan b") == "https://cloud.be/remote.php/dav/files/jan%20b" && CloudClient.DavAddress("https://nas.be/dav/", "x") == "https://nas.be/dav");
+var clFolder = Directory.CreateTempSubdirectory("fw3cl").FullName; var clData = new byte[12_000_000]; Random.Shared.NextBytes(clData); File.WriteAllBytes(Path.Combine(clFolder, "in"), clData);
+foreach (var kind in Enum.GetValues<CloudKind>())
+{
+    var fake = new FakeCloud(); int renewed = 0; var link = new CloudLink { Kind = kind, Account = "jan", Secret = "oud", Address = "https://dav.test/map" };
+    using var http = new HttpClient(fake); var client = new CloudClient(http, link, clApps, () => renewed++); var none = new Progress<double>();
+    await client.UploadAsync(Path.Combine(clFolder, "in"), "a b.fw3back", none, default);
+    var list = await client.ListAsync(default); await client.DownloadAsync(list[0], Path.Combine(clFolder, "uit"), none, default);
+    Check($"Koppeling {kind}: heen en terug gelijk", list is [{ Name: "a b.fw3back", Size: 12_000_000 }] && File.ReadAllBytes(Path.Combine(clFolder, "uit")).AsSpan().SequenceEqual(clData));
+    Check($"Koppeling {kind}: sleutel nooit naar een ander adres", !fake.Leaked && (kind != CloudKind.OneDrive || link.Secret == "nieuw" && renewed == 1));
+    fake.Short = true; bool caught = false; try { await client.UploadAsync(Path.Combine(clFolder, "in"), "half.fw3back", none, default); } catch (InvalidDataException) { caught = true; } Check($"Koppeling {kind}: onvolledig is geen back-up", caught); fake.Short = false;
+    await client.DeleteAsync(list[0], default); Check($"Koppeling {kind}: gewist", (await client.ListAsync(default)).All(f => f.Name != "a b.fw3back"));
+}
+Directory.Delete(clFolder, true);
+
+// Voordoen als gewone Edge.
+Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
+Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
+var shield = Disguise.Script("__SECRET__|__OFF__|__PLAIN__|__SECOND__", "ab", ["a.be"], true);
+Check("Vingerafdruk: script ingevuld", shield.StartsWith("\"ab\"|[\"a.be\"]|true|[") && !shield.Contains("__") && Disguise.NewSecret() != Disguise.NewSecret() && Disguise.NewSecret().Length == 32);
+
 // Voortgang van downloads.
 var tick = TimeSpan.Zero; int pausedTimes = 0, resumedTimes = 0; string? heard = null;
 var load = new ActiveDownload("film.mp4", () => { }, () => pausedTimes++, () => resumedTimes++, () => tick); load.PropertyChanged += (_, _) => heard = load.Text;

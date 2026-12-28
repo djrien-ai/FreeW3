@@ -90,8 +90,18 @@ public sealed class BrowserSettings
     public bool VpnEnabled { get; set; }
     public VpnMode VpnMode { get; set; } = VpnMode.WireGuard;
     public string WireGuardConfig { get; set; } = "";
+    public string WireGuardName { get; set; } = ""; // Naam van het bestand dat FreeW3 zelf bewaart.
     public string ProxyAddress { get; set; } = "";
     public bool PrivacyEnabled { get; set; }
+    /// <summary>Elke site een eigen, lichtjes andere vingerafdruk, en voordoen als gewone Edge.</summary>
+    public bool FingerprintShield { get; set; } = true;
+    public List<string> ShieldOffSites { get; set; } = new();
+    /// <summary>DNT en Sec-GPC meesturen. Weinig browsers doen dat, dus het maakt je ook herkenbaarder.</summary>
+    public bool PrivacySignals { get; set; }
+    /// <summary>Camera, microfoon en zo: "adres|soort" met ja of nee.</summary>
+    public Dictionary<string, bool> SiteRights { get; set; } = new();
+    /// <summary>Bij het starten de tabbladen van de vorige keer openen.</summary>
+    public bool RestoreTabs { get; set; }
     public int SettingsVersion { get; set; }
     public string Theme { get; set; } = Themes[0];
     public static readonly string[] Themes = ["freew3", "windows", "licht"];
@@ -139,7 +149,11 @@ public sealed class BrowserSettings
     public bool ShowPlaces { get; set; } = true; // Land en provider in het netwerkpaneel.
     public string WakeAddress { get; set; } = "";
     public DateTime LastBackup { get; set; }
+    public string BackupPlace { get; set; } = "";
     public DateTime LastEngineCheckUtc { get; set; }
+
+    /// <summary>FreeW3 is hier nog nooit gebruikt.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsNew { get; private set; }
 
     private string _path = "";
 
@@ -154,6 +168,7 @@ public sealed class BrowserSettings
         {
             File.Move(path, path + ".beschadigd", overwrite: true);
         }
+        if (settings is null && !File.Exists(path) && !File.Exists(path + ".beschadigd")) (settings = new BrowserSettings()).IsNew = true;
         settings ??= new BrowserSettings();
         settings._path = path;
         if (!Enum.IsDefined(settings.Firewall)) settings.Firewall = FirewallMode.Normal;
@@ -188,6 +203,10 @@ public sealed class BrowserSettings
         var list = reason == FirewallReason.Insecure ? FirewallInsecure : FirewallSites;
         if (!list.Contains(site)) list.Add(site);
     }
+
+    public bool IsShieldOff(string? pageUrl) =>
+        Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)
+        && Domains.BestMatch(ShieldOffSites.ToArray(), uri.IdnHost.ToLowerInvariant()) > 0;
 
     public bool IsSiteAllowed(string? pageUrl) =>
         Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)

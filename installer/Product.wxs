@@ -2,13 +2,30 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FreeW3"
            Manufacturer="FreeW3"
-           Version="0.21.1"
+           Version="0.22.0"
            UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
     <SummaryInformation Description="FreeW3 Browser for Windows" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="AppIcon.ico" SourceFile="$(var.IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <!-- De keuzes van de vorige keer. Zonder vensters (bijwerken, /qn) gelden die ook; anders alleen het Startmenu en de veilige stand. -->
+    <Property Id="STARTMENU" Secure="yes" />
+    <Property Id="DESKTOPICON" Secure="yes" />
+    <Property Id="SECURITYMODE" Value="secure" Secure="yes" />
+    <Property Id="CHECKPC" Secure="yes" />
+    <Property Id="STARTNOW" Value="1" />
+    <Property Id="READINTRO" Value="1" />
+    <Property Id="OLDSHORTCUTS"><RegistrySearch Id="OldShortcuts" Root="HKLM" Key="Software\FreeW3\Setup" Name="Shortcuts" Type="raw" /></Property>
+    <Property Id="OLDMODE"><RegistrySearch Id="OldMode" Root="HKLM" Key="Software\FreeW3\Setup" Name="Mode" Type="raw" /></Property>
+    <SetProperty Action="KiesStartmenuVenster" Id="STARTMENU" Value="1" After="AppSearch" Sequence="ui" Condition="NOT OLDSHORTCUTS OR OLDSHORTCUTS &lt;&lt; &quot;1&quot;" />
+    <SetProperty Action="KiesBureaubladVenster" Id="DESKTOPICON" Value="1" After="KiesStartmenuVenster" Sequence="ui" Condition="OLDSHORTCUTS &gt;&gt; &quot;1&quot;" />
+    <SetProperty Action="KiesStandVenster" Id="SECURITYMODE" Value="[OLDMODE]" After="KiesBureaubladVenster" Sequence="ui" Condition="OLDMODE" />
+    <SetProperty Action="KiesStartmenuStil" Id="STARTMENU" Value="1" After="AppSearch" Sequence="execute" Condition="UILevel &lt; 5 AND NOT STARTMENU AND (NOT OLDSHORTCUTS OR OLDSHORTCUTS &lt;&lt; &quot;1&quot;)" />
+    <SetProperty Action="KiesBureaubladStil" Id="DESKTOPICON" Value="1" After="KiesStartmenuStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDSHORTCUTS &gt;&gt; &quot;1&quot;" />
+    <SetProperty Action="KiesStandStil" Id="SECURITYMODE" Value="[OLDMODE]" After="KiesBureaubladStil" Sequence="execute" Condition="UILevel &lt; 5 AND OLDMODE" />
+    <UIRef Id="FreeW3UI" />
 
     <!-- Bij verwijderen: opstarttaak weg en aangepaste MAC-adressen herstellen. Niet bij een upgrade. -->
     <CustomAction Id="ResetNetwork" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --network-reset"
@@ -24,6 +41,8 @@
     <Feature Id="MainFeature" Title="FreeW3" Level="1">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="SetupChoices" />
       <ComponentRef Id="DefaultApp" />
       <ComponentRef Id="EventSource" />
     </Feature>
@@ -45,7 +64,7 @@
 
   <Fragment>
     <DirectoryRef Id="ProgramMenuDir">
-      <Component Id="StartMenuShortcut" Guid="*">
+      <Component Id="StartMenuShortcut" Guid="*" Condition="STARTMENU">
         <Shortcut Id="ApplicationShortcut"
                   Name="FreeW3"
                   Target="[INSTALLFOLDER]FreeW3.exe"
@@ -58,6 +77,24 @@
                        Type="integer"
                        Value="1"
                        KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+  <Fragment>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*" Condition="DESKTOPICON">
+        <Shortcut Id="DesktopIcon" Name="FreeW3" Target="[INSTALLFOLDER]FreeW3.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
+        <RegistryValue Root="HKCU" Key="Software\FreeW3" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+  </Fragment>
+  <!-- Leest FreeW3 bij de allereerste start, zie SetupChoice.cs. -->
+  <Fragment>
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="SetupChoices" Guid="*">
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Mode" Type="string" Value="[SECURITYMODE]" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Shortcuts" Type="string" Value="[STARTMENU]x[DESKTOPICON]" />
+        <RegistryValue Root="HKLM" Key="Software\FreeW3\Setup" Name="Check" Type="string" Value="yes[CHECKPC]" />
       </Component>
     </DirectoryRef>
   </Fragment>
@@ -105,5 +142,68 @@
         <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\FreeW3" Name="Retention" Type="integer" Value="0" />
       </Component>
     </DirectoryRef>
+  </Fragment>
+
+  <!-- Eén scherm met keuzes, de voortgang, en op het einde: starten en de uitleg lezen. -->
+  <Fragment>
+    <CustomAction Id="StartFreeW3" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot;" Return="asyncNoWait" />
+    <CustomAction Id="StartWithIntro" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]FreeW3.exe&quot; --welcome" Return="asyncNoWait" />
+    <UI Id="FreeW3UI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="14" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="10" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <Dialog Id="ChoicesDlg" Width="370" Height="290" Title="FreeW3 Browser Setup">
+        <Control Id="Head" Type="Text" X="20" Y="14" Width="330" Height="20" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}Install FreeW3 Browser" />
+        <Control Id="ShortcutHead" Type="Text" X="20" Y="42" Width="330" Height="14" Transparent="yes" Text="{\WixUI_Font_Title}Shortcuts" />
+        <Control Id="StartMenuBox" Type="CheckBox" X="20" Y="58" Width="120" Height="17" Property="STARTMENU" CheckBoxValue="1" Text="&amp;Start menu" />
+        <Control Id="DesktopBox" Type="CheckBox" X="150" Y="58" Width="120" Height="17" Property="DESKTOPICON" CheckBoxValue="1" Text="&amp;Desktop" />
+        <Control Id="ModeHead" Type="Text" X="20" Y="84" Width="330" Height="14" Transparent="yes" Text="{\WixUI_Font_Title}Security, for people who are new to FreeW3" />
+        <Control Id="ModeGroup" Type="RadioButtonGroup" X="20" Y="98" Width="330" Height="64" Property="SECURITYMODE">
+          <RadioButtonGroup Property="SECURITYMODE">
+            <RadioButton Value="secure" X="0" Y="0" Width="330" Height="28" Text="S&amp;ecure (recommended). Downloads stay encrypted in FreeW3, and Windows apps cannot reach them." />
+            <RadioButton Value="relaxed" X="0" Y="32" Width="330" Height="28" Text="&amp;Relaxed. Downloads go to your Downloads folder and may open in Windows apps such as Word. They are readable on your disk." />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="ModeNote" Type="Text" X="20" Y="164" Width="330" Height="26" Transparent="yes" NoPrefix="yes" Text="Ad blocking, HTTPS, the firewall and fingerprint protection stay on either way. You can change this later in Settings." />
+        <Control Id="CheckHead" Type="Text" X="20" Y="194" Width="330" Height="14" Transparent="yes" Text="{\WixUI_Font_Title}Malware" />
+        <Control Id="CheckBoxPc" Type="CheckBox" X="20" Y="208" Width="330" Height="28" Property="CHECKPC" CheckBoxValue="1" Text="&amp;Check this PC first, right after installing, with a fresh scanner from Microsoft (over 200 MB)" />
+        <Control Id="Line" Type="Line" X="0" Y="244" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" ElevationShield="yes" X="230" Y="254" Width="60" Height="17" Default="yes" Text="&amp;Install">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="254" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="FinishDlg" Width="370" Height="190" Title="FreeW3 Browser Setup">
+        <Control Id="Head" Type="Text" X="20" Y="18" Width="330" Height="22" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}FreeW3 is ready" HideCondition="REMOVE=&quot;ALL&quot;" />
+        <Control Id="Gone" Type="Text" X="20" Y="18" Width="330" Height="22" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}FreeW3 has been removed" ShowCondition="REMOVE=&quot;ALL&quot;" />
+        <Control Id="StartBox" Type="CheckBox" X="20" Y="56" Width="330" Height="17" Property="STARTNOW" CheckBoxValue="1" Text="&amp;Start FreeW3" HideCondition="REMOVE=&quot;ALL&quot;" />
+        <Control Id="IntroBox" Type="CheckBox" X="20" Y="76" Width="330" Height="17" Property="READINTRO" CheckBoxValue="1" Text="&amp;Read the introduction, in FreeW3" HideCondition="REMOVE=&quot;ALL&quot;" />
+        <Control Id="Line" Type="Line" X="0" Y="144" Width="370" Height="0" />
+        <Control Id="Finish" Type="PushButton" X="296" Y="154" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
+          <Publish Event="DoAction" Value="StartWithIntro" Order="1" Condition="READINTRO AND NOT (REMOVE=&quot;ALL&quot;)" />
+          <Publish Event="DoAction" Value="StartFreeW3" Order="2" Condition="STARTNOW AND NOT READINTRO AND NOT (REMOVE=&quot;ALL&quot;)" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
+        </Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <Show Dialog="ChoicesDlg" Before="ProgressDlg" Condition="NOT Installed" />
+        <Show Dialog="FinishDlg" OnExit="success" />
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
   </Fragment>
 </Wix>

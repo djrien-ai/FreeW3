@@ -10,6 +10,7 @@ public static class StartPage
     public const string About = Url + "over";
     public const string Help = Url + "help";
     public const string Basics = Url + "basis";
+    public const string Allow = Url + "allow/";
 
     private static readonly Dictionary<string, (string File, string Type)> Files = new()
     {

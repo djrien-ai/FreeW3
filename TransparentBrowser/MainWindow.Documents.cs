@@ -15,7 +15,7 @@ public partial class MainWindow
     private OfficeSuite Office => _officeSuite ??= new OfficeSuite(DataFolder);
     private readonly Dictionary<string, FileSystemWatcher> _officeFiles = new(StringComparer.OrdinalIgnoreCase);
 
-    private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
+    private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg;*.heic;*.heif;*.tif;*.tiff;*.dng;*.cr2;*.cr3;*.nef;*.arw;*.orf;*.rw2;*.raf|Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.bz2;*.xz|3D models|*.stl;*.3mf;*.obj;*.ply;*.glb;*.gcode|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
 
     private async void AskOpenFile()
     {
@@ -177,7 +177,7 @@ public partial class MainWindow
     private async Task OpenComponentsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Office, Vlc], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
+        await OpenInnerAsync(new ComponentsPage([Office, Vlc, Tor], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
     }
 
     // ---- Bewaren ----
@@ -197,6 +197,15 @@ public partial class MainWindow
             await System.Windows.Threading.Dispatcher.Yield(); // Een dialoogvenster mag niet in de event zelf open.
             var query = url.Query.TrimStart('?').Split('&').Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
             bool own = query.GetValueOrDefault("eigen") == "1";
+            if (query.GetValueOrDefault("uit") == "1")
+            {
+                // Uit een archief gehaald: versleuteld in Files, en dan open.
+                if (document.Kind != FileKind.Zip) throw new InvalidDataException("This is not an archive.");
+                var taken = await Files.AddAsync(new MemoryStream(data), query.GetValueOrDefault("naam") ?? "file", "from " + document.Name);
+                _ = Dispatcher.InvokeAsync(() => OpenStoredAsync(taken));
+                answer = new { ok = true, fout = "" };
+            }
+            else
             answer = await SaveAsync(document, data, query.GetValueOrDefault("naam") ?? document.Name, own) ? new { ok = true, fout = "" } : answer;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { answer = new { ok = false, fout = $"Could not save: {ex.Message}" }; }

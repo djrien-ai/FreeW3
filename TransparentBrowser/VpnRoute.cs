@@ -48,9 +48,14 @@ public sealed record VpnRoute(string Scheme, string Host, int Port)
     public static string? ValidateWireGuard(string path)
     {
         if (!File.Exists(path)) return "The WireGuard file does not exist.";
+        return new FileInfo(path).Length > WireGuardFile.Largest ? "This file is too large for a WireGuard file." : ValidateWireGuardText(File.ReadAllText(path));
+    }
+
+    public static string? ValidateWireGuardText(string text)
+    {
         string section = "";
         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in File.ReadLines(path))
+        foreach (var raw in text.Split('\n'))
         {
             var line = raw.Split('#')[0].Trim();
             if (line.StartsWith('[')) { section = line.Trim('[', ']').Trim(); continue; }
