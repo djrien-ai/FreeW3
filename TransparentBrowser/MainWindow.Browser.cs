@@ -85,6 +85,7 @@ public partial class MainWindow
     {
         // Standaard schrijft WebView2 naast de .exe; in Program Files mag dat niet.
         var folder = Path.Combine(DataFolder, "WebView2");
+        _shieldSecret = Disguise.NewSecret();
         var options = new CoreWebView2EnvironmentOptions
         {
             AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route)} {EngineFlags.Arguments(_settings)}".Trim(),
@@ -186,8 +187,9 @@ public partial class MainWindow
         core.WebResourceRequested += (_, args) => Core_WebResourceRequested(tab, core, args);
         core.NavigationStarting += (_, args) =>
         {
-            if (TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            if (AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
             _ = GuardSocketsAsync(tab, core);
+            _ = ShieldAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
             tab.Unsaved = tab.NeedsVlc = false;
             tab.Videos.Clear();
@@ -251,7 +253,6 @@ public partial class MainWindow
 
         core.WebMessageReceived += (_, args) => OnStartMessage(tab, args);
         core.WebMessageReceived += (_, args) => OnDocumentMessage(tab, args);
-        core.WebMessageReceived += (_, args) => OnFirewallMessage(tab, core, args);
         core.WebMessageReceived += (_, args) => OnHideMessage(core, args, core.PostWebMessageAsJson);
         core.FrameCreated += (_, args) =>
         {
@@ -262,6 +263,7 @@ public partial class MainWindow
         using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("hide.js")!;
         using var reader = new StreamReader(stream);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(await reader.ReadToEndAsync());
+        await ShieldAsync(tab, core);
     }
 
     // ---- Adblocker ----

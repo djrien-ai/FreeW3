@@ -101,6 +101,8 @@ public static class ConfigBook
         new("SearchSuggestions", "Suggestions while typing. Sends your text to the search engine."),
         new("AdBlockEnabled", "Block ads and trackers."), new("AdBlockAllowedSites", "Sites where ads are allowed.") { Elsewhere = "the Adblock button" }, new("FilterLists", "Ad blocker lists.") { Elsewhere = "the Adblock button" },
         new("PrivacyEnabled", "Privacy: no history, cookies or cache after closing."),
+        new("FingerprintShield", "Fingerprint protection: every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge."), new("ShieldOffSites", "Sites without fingerprint protection.") { Elsewhere = "right-click on the Privacy button" },
+        new("PrivacySignals", "Ask sites not to track you (DNT and Sec-GPC). Few browsers do, so it also makes you easier to recognize."),
         new("BlockThirdPartyCookies", "Refuse cookies from other sites.") { Restart = ConfigRestart.Engine },
         new("ThirdPartySites", "Sites where third-party cookies are allowed.") { Elsewhere = "Cookies" }, new("ProtectedCookieSites", "Sites whose cookies always stay.") { Elsewhere = "Cookies" },
         new("ClearCookiesOnExit", "Erase cookies on exit, except from protected sites."),

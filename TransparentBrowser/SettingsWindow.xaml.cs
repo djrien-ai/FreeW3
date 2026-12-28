@@ -46,6 +46,7 @@ public partial class SettingsWindow : Window
         Fill(settings.Edge);
         SuggestBox.IsChecked = settings.SearchSuggestions;
         ThirdPartyBox.IsChecked = settings.BlockThirdPartyCookies;
+        (ShieldBox.IsChecked, SignalsBox.IsChecked) = (settings.FingerprintShield, settings.PrivacySignals);
         BasicsBox.IsChecked = settings.IctBasics;
         BackupText.Text = "Everything in one encrypted file, also for moving to another PC. " + (settings.LastBackup == default ? "You have not made a backup yet. If this PC breaks, you lose your files in FreeW3." : $"Last backup: {settings.LastBackup:dd/MM/yyyy HH:mm}.");
         LogBox.IsChecked = settings.Logging;
@@ -163,6 +164,7 @@ public partial class SettingsWindow : Window
         _settings.HomePage = home!;
         _settings.Edge = options;
         _settings.BlockThirdPartyCookies = ThirdPartyBox.IsChecked == true;
+        (_settings.FingerprintShield, _settings.PrivacySignals) = (ShieldBox.IsChecked == true, SignalsBox.IsChecked == true);
         _settings.IctBasics = BasicsBox.IsChecked == true;
         _settings.Logging = LogBox.IsChecked == true;
         (_settings.Container, _settings.WindowsApps, _settings.LockOnUsbRemoval, _settings.LockAfterMinutes) = (ContainerBox.IsChecked == true, WindowsAppsBox.IsChecked == true, UsbLockBox.IsChecked == true, idle);

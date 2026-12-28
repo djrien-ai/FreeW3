@@ -92,6 +92,11 @@ public sealed class BrowserSettings
     public string WireGuardConfig { get; set; } = "";
     public string ProxyAddress { get; set; } = "";
     public bool PrivacyEnabled { get; set; }
+    /// <summary>Elke site een eigen, lichtjes andere vingerafdruk, en voordoen als gewone Edge.</summary>
+    public bool FingerprintShield { get; set; } = true;
+    public List<string> ShieldOffSites { get; set; } = new();
+    /// <summary>DNT en Sec-GPC meesturen. Weinig browsers doen dat, dus het maakt je ook herkenbaarder.</summary>
+    public bool PrivacySignals { get; set; }
     public int SettingsVersion { get; set; }
     public string Theme { get; set; } = Themes[0];
     public static readonly string[] Themes = ["freew3", "windows", "licht"];
@@ -188,6 +193,10 @@ public sealed class BrowserSettings
         var list = reason == FirewallReason.Insecure ? FirewallInsecure : FirewallSites;
         if (!list.Contains(site)) list.Add(site);
     }
+
+    public bool IsShieldOff(string? pageUrl) =>
+        Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)
+        && Domains.BestMatch(ShieldOffSites.ToArray(), uri.IdnHost.ToLowerInvariant()) > 0;
 
     public bool IsSiteAllowed(string? pageUrl) =>
         Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)

@@ -152,11 +152,7 @@ public partial class MainWindow : Window
         }
         if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return; // Bestanden van een extensie e.d.: geen netwerkverkeer.
         var detail = $"type: {context}, page: {(Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? page.Host : "unknown")}";
-        if (_settings.PrivacyEnabled)
-        {
-            e.Request.Headers.SetHeader("DNT", "1");
-            e.Request.Headers.SetHeader("Sec-GPC", "1");
-        }
+        DisguiseRequest(e.Request.Headers);
 
         string ruleKey = PermissionStore.MakeKey(uri, method);
         bool allowedByUser = _permissions.TryGet(ruleKey, out var rule) && rule;

@@ -47,6 +47,9 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>Het script dat open verbindingen naar het thuisnetwerk weigert.</summary>
     public string SocketScript { get; set; } = "";
     public string? SocketScriptId { get; set; }
+    /// <summary>Het script tegen herkenning.</summary>
+    public string ShieldScript { get; set; } = "";
+    public string? ShieldScriptId { get; set; }
     /// <summary>In de pdf-lezer gewijzigd en nog niet bewaard.</summary>
     public bool Unsaved { get; set; }
     /// <summary>De navigatie is afgebroken omdat onze eigen lezer het bestand opent.</summary>

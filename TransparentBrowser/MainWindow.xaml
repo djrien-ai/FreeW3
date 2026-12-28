@@ -196,7 +196,8 @@
                     <Button x:Name="PrivacyButton" Tag="&#xE72E;" Margin="6,0,0,6" Click="PrivacyButton_Click"
                             ToolTip="Private mode: cookies and history disappear on exit, trackers are blocked strictly. Right-click: erase now.">
                         <Button.ContextMenu>
-                            <ContextMenu>
+                            <ContextMenu Opened="PrivacyMenu_Opened">
+                                <MenuItem x:Name="ShieldSiteItem" Header="Turn off fingerprint protection on this site" IsCheckable="True" Click="ShieldSite_Click"/>
                                 <MenuItem Header="Erase cookies, cache and history" Click="ClearData_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>

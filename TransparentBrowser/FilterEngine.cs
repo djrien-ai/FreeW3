@@ -470,6 +470,7 @@ public sealed class CosmeticIndex
 public static class Domains
 {
     // Benadering van de Public Suffix List: genoeg om bv. bbc.co.uk en ugent.ac.be juist te herkennen.
+    public static IEnumerable<string> SecondLevels => SecondLevel;
     private static readonly HashSet<string> SecondLevel =
         ["co", "com", "net", "org", "ac", "gov", "edu", "or", "ne", "go", "gob", "gouv", "nom", "mil", "sch", "ltd", "plc", "me", "in", "id", "web"];
 

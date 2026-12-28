@@ -661,6 +661,12 @@ Zet("WebView2/half", "rest van een afgebroken keer");
 await Secrets.UnsealAsync(root);
 Check("Profiel: komt volledig terug, zonder cache en resten", File.ReadAllText(Path.Combine(root, "WebView2/EBWebView/Default/Network/Cookies")) == "koekje" && File.Exists(Path.Combine(root, "Extensions/ext/manifest.json")) && File.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Leeg é/x"))
     && !Directory.Exists(Path.Combine(root, "WebView2/EBWebView/Default/Cache")) && !File.Exists(Path.Combine(root, "WebView2/half")) && !Secrets.HasArchive(root));
+// Voordoen als gewone Edge.
+Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
+Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
+var shield = Disguise.Script("__SECRET__|__OFF__|__PLAIN__|__SECOND__", "ab", ["a.be"], true);
+Check("Vingerafdruk: script ingevuld", shield.StartsWith("\"ab\"|[\"a.be\"]|true|[") && !shield.Contains("__") && Disguise.NewSecret() != Disguise.NewSecret() && Disguise.NewSecret().Length == 32);
+
 // Voortgang van downloads.
 var tick = TimeSpan.Zero; int pausedTimes = 0, resumedTimes = 0; string? heard = null;
 var load = new ActiveDownload("film.mp4", () => { }, () => pausedTimes++, () => resumedTimes++, () => tick); load.PropertyChanged += (_, _) => heard = load.Text;
