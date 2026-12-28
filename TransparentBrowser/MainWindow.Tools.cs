@@ -45,14 +45,16 @@ public partial class MainWindow
     {
         if (ToolsPopup.IsOpen) { ToolsPopup.IsOpen = false; return; }
         ToolsPanel.Children.Clear();
-        ToolsScroll.MaxHeight = Math.Max(200, SystemParameters.WorkArea.Height - 260);
+        // Vier naast elkaar: zo past alles ook op een laag scherm zonder schuiven.
+        int columns = SystemParameters.WorkArea.Width >= 980 ? 4 : 3;
+        ToolsScroll.MaxHeight = Math.Max(200, SystemParameters.WorkArea.Height - 240);
         foreach (var group in Box.Where(i => _strictMode || !i.Pro).GroupBy(i => i.Group))
         {
             var head = new TextBlock { Text = group.Key, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, ToolsPanel.Children.Count == 0 ? 2 : 10, 0, 3) };
             head.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             System.Windows.Automation.AutomationProperties.SetHeadingLevel(head, System.Windows.Automation.AutomationHeadingLevel.Level2);
             ToolsPanel.Children.Add(head);
-            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = columns, Margin = new Thickness(0, 0, 10, 0) };
             foreach (var item in group) grid.Children.Add(BoxElement(item, inMenu: true));
             ToolsPanel.Children.Add(grid);
         }
@@ -129,7 +131,7 @@ public partial class MainWindow
         FrameworkElement element = firewall is null ? button : firewall.Area;
         element.DataContext = item;
         element.Margin = inMenu ? new Thickness(2) : new Thickness(6, 0, 0, 6);
-        if (inMenu) element.MinWidth = 226;
+        if (inMenu) element.MinWidth = 222;
         button.Click += (_, _) => { ToolsPopup.IsOpen = false; item.Open(); };
 
         bool pinned = _settings.ToolShortcuts.Contains(item.Id);

@@ -48,6 +48,7 @@ function Val($w, $id, $v) { $x = (Id $w $id).GetCurrentPattern([System.Windows.A
 function Menu($naam) { $e = $null; for ($i = 0; $i -lt 6 -and -not $e; $i++) { if (-not (El $A::RootElement $A::AutomationIdProperty 'Tool_help')) { Click (Id (Main) 'ToolsButton') }; sleep 1; $e = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))) | ? { $_.Current.AutomationId -match '^(Tool_|FirewallButton)' -and $_.Current.Name -like $naam } | select -First 1 }; if ($e) { Click $e } else { Say "FOUT niet in de Toolbox: $naam" }; sleep 3 }
 function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 3 }
 function Lijst { (Id (Main) 'List').FindAll($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem))) | % { $_ } }
+function Toets($k) { [System.Windows.Forms.SendKeys]::SendWait($k); sleep 1 }
 function Naam($id) { $x = Id (Main) $id; if ($x) { $x.Current.Name } }
 Say '== torrent bekijken met VLC'
 choco install aria2 ffmpeg -y --no-progress 2>&1 | select -Last 3 | % { Say "choco $_" }; $env:Path += ';C:\ProgramData\chocolatey\bin'
