@@ -723,6 +723,122 @@ foreach (var kind in Enum.GetValues<CloudKind>())
 }
 Directory.Delete(clFolder, true);
 
+// Downloads rechtstreeks versleuteld.
+DownloadAnswer Dl(string url, params string[] h) => new(url, "GET", 200, h.Select(x => x.Split(": ", 2)).ToDictionary(x => x[0], x => x[1], StringComparer.OrdinalIgnoreCase));
+Check("Download: herkend", Dl("https://a.be/x", "Content-Disposition: attachment").IsDownload && Dl("https://a.be/x.zip", "content-type: application/zip").IsDownload && Dl("https://a.be/x", "content-type: application/vnd.openxmlformats-officedocument.wordprocessingml.document").IsDownload);
+Check("Download: gewone pagina's niet", !Dl("https://a.be/", "content-type: text/html").IsDownload && !Dl("https://a.be/a.pdf", "content-type: application/pdf").IsDownload && !Dl("https://a.be/x", "content-type: application/octet-stream", "content-disposition: inline; filename=x.txt").IsDownload && !(Dl("https://a.be/x", "content-disposition: attachment") with { Status = 302 }).IsDownload);
+Check("Download: naam", Dl("https://a.be/x", "content-disposition: attachment; filename=\"a \\\"b\\\".zip\"; filename*=UTF-8''caf%C3%A9%20+1.zip").Name == "café +1.zip" && Dl("https://a.be/x", "content-disposition: attachment; filename=brief.docx; size=3").Name == "brief.docx" && Dl("https://a.be/map/mijn%20bestand.7z?t=1").Name == "mijn bestand.7z" && Dl("https://a.be/x", "content-disposition: attachment; filename=\"..\\..\\kwaad.exe\"").Name == "kwaad.exe" && Dl("https://a.be/").Name == "download");
+Check("Download: naam in losse utf-8", Dl("https://a.be/x", "content-disposition: attachment; filename=\"" + System.Text.Encoding.Latin1.GetString("é.txt"u8) + "\"").Name == "é.txt");
+Check("Download: opnieuw vragen mag alleen zo", Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: \"1\"").Repeatable && !Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: W/\"1\"").Repeatable && !(Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: \"1\"") with { Method = "POST" }).Repeatable && Dl("https://a.be/x", "content-length: 5", "content-encoding: gzip").Length == 0);
+var dlData = new byte[900_000]; Random.Shared.NextBytes(dlData);
+using (var dlHttp = new HttpClient(new Flaky(dlData)))
+{
+    int dlLost = 0; var dlGate = new PauseGate(); var dlCopy = new MemoryStream();
+    await using var dlStream = new ResumingStream(dlHttp, () => new(HttpMethod.Get, "https://a.be/groot"), dlData.Length, "\"1\"", dlGate, gone => { if (gone) { dlLost++; dlGate.Resume(); } }, TimeSpan.FromMilliseconds(5));
+    await dlStream.BeginAsync(default); await dlStream.CopyToAsync(dlCopy); Check($"Download: verder na verbroken verbindingen (gewacht {dlLost})", dlCopy.ToArray().AsSpan().SequenceEqual(dlData) && dlLost == 1);
+}
+using (var dlHttp = new HttpClient(new Flaky(dlData) { Changed = true }))
+{
+    await using var dlStream = new ResumingStream(dlHttp, () => new(HttpMethod.Get, "https://a.be/groot"), dlData.Length, "\"1\"", new(), _ => { }, TimeSpan.FromMilliseconds(5)); bool dlCaught = false;
+    await dlStream.BeginAsync(default); try { await dlStream.CopyToAsync(Stream.Null); } catch (InvalidDataException) { dlCaught = true; } Check("Download: ander bestand op de server wordt niet aan elkaar geplakt", dlCaught);
+}
+int dlTurn = 0; var dlPieces = new PiecesStream(_ => Task.FromResult((dlData[(dlTurn * 100)..(++dlTurn * 100)], dlTurn == 5)), new(), 600); bool dlShort = false; try { await dlPieces.CopyToAsync(Stream.Null); } catch (IOException) { dlShort = true; } Check("Download: onvolledig antwoord valt op", dlShort);
+// Het tabblad valt weg na 300 bytes: de rest komt apart.
+async Task<byte[]?> Hand(byte[] server, bool parts)
+{
+    int turn = 0; using var http = new HttpClient(new Flaky(server)); HttpRequestMessage Ask() => new(HttpMethod.Get, "https://a.be/x");
+    await using var stream = new HandoverStream(new PiecesStream(_ => turn == 3 ? throw new IOException("weg") : Task.FromResult((dlData[(turn * 100)..(++turn * 100)], false)), new(), 100_000),
+        async (have, hash, stop) => parts ? new ResumingStream(http, Ask, 100_000, "\"1\"", new(), _ => { }, from: have) : await HandoverStream.SkipAsync(http, Ask(), have, hash, 100_000, new(), stop));
+    var copy = new MemoryStream(); try { await stream.CopyToAsync(copy); return copy.ToArray(); } catch (IOException) { return null; }
+}
+var dlFirst = dlData[..100_000];
+Check("Download: tabblad weg, server kan in stukken", (await Hand(dlFirst, true))!.AsSpan().SequenceEqual(dlFirst));
+Check("Download: tabblad weg, opnieuw en het begin overslaan", (await Hand(dlFirst, false))!.AsSpan().SequenceEqual(dlFirst));
+Check("Download: begin is anders, dus niet aan elkaar plakken", await Hand(dlData[1..100_001], false) is null);
+
+// Favorieten opruimen en nakijken.
+Check("Favorieten: zelfde pagina", FavoriteCare.Key("http://www.a.be/x/?utm_source=b&id=3#deel") == FavoriteCare.Key("https://a.be/x?id=3") && FavoriteCare.Key("https://a.be/x?id=3") != FavoriteCare.Key("https://a.be/x?id=4") && FavoriteCare.Key("https://a.be/#/een") != FavoriteCare.Key("https://a.be/#/twee"));
+Check("Favorieten: de beste blijft", FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]) is [var d1, var d2] && d1.Title == "a" && d2.Title == "c" || FavoriteCare.Doubles([new("a", "http://a.be"), new("b", "https://a.be/", "Werk"), new("c", "https://a.be", "Inactive"), new("d", "https://b.be")]).Select(f => f.Title).Order().SequenceEqual(["a", "c"]));
+var webNet = new SmallWeb(); using (var webHttp = new HttpClient(webNet))
+{
+    var web = await FavoriteCare.CheckAsync(webHttp, ["https://goed.test/", "https://weg.test/x", "https://nee.test/", "http://oud.test/a", "https://even.test/a", "https://voor.test/diep/blad", "https://rond.test/", "https://bestaatniet.test/", "https://goed.test/logout", "https://stout.test/", "http://192.168.1.1/"], new Progress<int>(_ => { }), default);
+    Check("Favorieten: nagekeken", web["https://goed.test/"].State == LinkState.Works && web["https://weg.test/x"].State == LinkState.Gone && web["https://nee.test/"].State == LinkState.Unsure && web["http://oud.test/a"] is { State: LinkState.Moved, Target: "https://nieuw.test/b" } && web["https://even.test/a"].State == LinkState.Works
+        && web["https://voor.test/diep/blad"].State == LinkState.Unsure && web["https://rond.test/"].State == LinkState.Unsure && web["https://bestaatniet.test/"].State == LinkState.Gone && web["https://goed.test/logout"].State == LinkState.Unsure && web["https://stout.test/"].Text.Contains("home network") && web["http://192.168.1.1/"].State == LinkState.Works && !webNet.Home);
+    Check("Favorieten: zonder internet is niets weg", (await FavoriteCare.CheckAsync(webHttp, ["https://bestaatniet.test/"], new Progress<int>(_ => { }), default)).Values.All(r => r.State == LinkState.Unsure));
+}
+Check("Favorieten: verhuisd naar een aanmeldpagina telt niet", FavoriteCare.Judge(new("https://a.be/x"), new("https://a.be/login?next=x"), 200, true).State == LinkState.Works && FavoriteCare.InactiveOf("Werk") == "Inactive/Werk" && FavoriteCare.InactiveOf("Inactive/Werk") == "Inactive/Werk");
+
+// Gelijk houden met Nextcloud Bookmarks.
+var bm = new FakeBookmarks(); int bmWork = bm.Folder("Werk"), bmLinux = bm.Folder("Linux", bmWork); bm.Mark("https://ginder.be/", "Ginder", bmLinux); bm.Mark("https://beide.be/", "Beide daar"); bm.Mark("javascript:alert(1)", "Script");
+var bmLink = new CloudLink { Kind = CloudKind.WebDav, Account = "ik", Secret = "x", Address = "https://cloud.test/sub/remote.php/dav/files/ik" };
+List<Favorite> bmHere = [new("Hier", "https://hier.be", "Nieuw/Diep"), new("Beide", "https://beide.be"), new("Dubbel", "https://dubbel.be/a", "Werk"), new("Dubbel", "https://dubbel.be/a")]; List<SyncMark>? bmOld = null;
+using (var bmHttp = new HttpClient(bm))
+{
+    async Task<SyncPlan> Round(bool apply = true)
+    {
+        var server = new NextcloudBookmarks(bmHttp, bmLink); var plan = SyncBook.Plan(SyncBook.Of(bmHere), await server.ReadAsync(default), bmOld);
+        if (apply) { await server.LockedAsync(() => server.ApplyAsync(plan, new Progress<int>(_ => { }), default), default); bmHere = SyncBook.Apply(bmHere, plan); bmOld = plan.After; }
+        return plan;
+    }
+    string Ginder(string url) { var m = bm.Marks.Values.Single(m => m.Url == url); string Path(int id) => bm.Folders.FirstOrDefault(f => f.Id == id) is { Id: > 0 } f ? (f.Parent > 0 ? Path(f.Parent) + "/" : "") + f.Title : ""; return m.Title + ":" + string.Join('|', m.Folders.Select(Path).Order()); }
+    var first = await Round();
+    Check("Nextcloud: eerste keer komt alles samen, er verdwijnt niets", first.RemoveHere.Count + first.RemoveThere.Count == 0 && bmHere.Any(f => f is { Title: "Ginder", Folder: "Werk/Linux" }) && Ginder("https://hier.be/") == "Hier:Nieuw/Diep" && Ginder("https://dubbel.be/a") == "Dubbel:|Werk" && Ginder("https://beide.be/") == "Beide:" && bm.Marks.Count == 5 && bmHere.Count == 5);
+    int bmWrites = bm.Writes; Check("Nextcloud: daarna is het gelijk", (await Round(false)).Empty && bm.Writes == bmWrites && !bm.Locked);
+    bmHere.RemoveAll(f => f.Title == "Hier"); bm.Marks.Remove(bm.Marks.Single(m => m.Value.Title == "Ginder").Key); var beide = bm.Marks.Single(m => m.Value.Title == "Beide"); bm.Marks[beide.Key] = beide.Value with { Item2 = "Nieuwe naam", Item3 = [bmWork] };
+    var second = await Round();
+    Check("Nextcloud: verwijderen en wijzigen gaan beide kanten op", second.RemoveHere.Single().Title == "Ginder" && second.RemoveThere.Single().Title == "Hier" && bmHere.Any(f => f is { Title: "Nieuwe naam", Folder: "Werk" }) && !bmHere.Any(f => f.Title is "Ginder" or "Beide") && !bm.Marks.Values.Any(m => m.Title == "Hier") && bm.Marks.Values.Any(m => m.Title == "Script"));
+    bmHere.RemoveAll(f => f.Title == "Nieuwe naam"); beide = bm.Marks.Single(m => m.Value.Title == "Nieuwe naam"); bm.Marks[beide.Key] = beide.Value with { Item2 = "Daar gewijzigd" }; await Round();
+    Check("Nextcloud: hier weg maar daar gewijzigd blijft", bmHere.Any(f => f.Title == "Daar gewijzigd") && bm.Marks.Values.Any(m => m.Title == "Daar gewijzigd"));
+    bmHere = bmHere.Select(f => f.Url.Contains("dubbel") && f.Folder == "" ? f with { Folder = "Elders" } : f).ToList(); await Round(); Check("Nextcloud: verplaatst in een van twee mappen", Ginder("https://dubbel.be/a") == "Dubbel:Elders|Werk" && (await Round(false)).Empty);
+    bm.OtherLock = true; bool busy = false; bmHere.Add(new("Later", "https://later.be")); try { await Round(); } catch (HttpRequestException ex) { busy = ex.Message.Contains("Another device"); } Check("Nextcloud: een ander toestel is bezig", busy && !bm.Marks.Values.Any(m => m.Title == "Later")); bm.OtherLock = false;
+    var spare = SyncBook.Spare(new([new("https://n.be", "N", [""])], [new("https://w.be", "Daar", [""])], [new("https://r.be", "R", [""]), new("https://r2.be", "R2", [""])], [], [], [], []), [new("https://w.be", "W", [""]), new("https://r.be", "R", [""]), new("https://r2.be", "R2", [""])], [new("https://w.be", "Zelf net gewijzigd", [""]), new("https://r.be", "R", ["Map"]), new("https://r2.be", "R2", [""])]);
+    Check("Nextcloud: wat je intussen zelf wijzigt, blijft", spare.AddHere.Count == 1 && spare.ChangeHere.Count == 0 && spare.RemoveHere.Single().Title == "R2");
+    Check("Nextcloud: adres afgeleid", NextcloudBookmarks.BaseOf(bmLink.Address) == "https://cloud.test/sub" && NextcloudBookmarks.BaseOf("https://dav.test/map") is null);
+}
+
+// Programma's nakijken.
+var isoFacts = IsolationReport.Judge([@"C:\Program Files\Kwaad\a.exe", @"C:\Program Files\Kwaad\b.txt", @"C:\Windows\System32\x.dll", @"C:\Windows\Installer\1.msi", @"C:\Windows\System32\Tasks\Kwaad", @"%UserProfile%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\k.lnk"],
+    [(@"\user\current\software\Microsoft\Windows\CurrentVersion\Run", "Kwaad", "k.exe"), (@"\machine\System\CurrentControlSet\Services\KwaadSvc", "ImagePath", "k.exe"), (@"\machine\System\CurrentControlSet\Services\KwaadSvc", "Type", "16"), (@"\machine\System\CurrentControlSet\Services\MSIServer", "SBIE_CurrentState", "4"), (@"\machine\System\CurrentControlSet\Services\SbieSvc", "SandboxedServices", "x")], "1.2.3.4 bank.be");
+Check("Afzondering: alles wat opvalt", isoFacts.Where(f => f.Warn).Select(f => f.Name).SequenceEqual(["Starts with Windows", "Background services", "Scheduled tasks", "Changes the address book of Windows (hosts)", "Programs in the Windows folder"]) && isoFacts[1].Text == "KwaadSvc (k.exe)" && isoFacts[^1].Text.StartsWith("6 files, 2 of them"));
+Check("Afzondering: rustig programma", IsolationReport.Judge([@"C:\Program Files\Braaf\a.exe"], [], "# niets").All(f => !f.Warn) && IsolationReport.Real(@"user\all\X\a") == @"C:\ProgramData\X\a" && IsolationReport.Real(@"drive\D\a\b") == @"D:\a\b" && IsolationReport.Real(@"user\current\a") == @"%UserProfile%\a");
+string SbUrl(string f) => $"https://github.com/sandboxie-plus/Sandboxie/releases/download/v1.19.2/{f}"; string SbJson(params string[] urls) => System.Text.Json.JsonSerializer.Serialize(new { assets = urls.Select(u => new { browser_download_url = u }) });
+Check("Afzondering: alleen de echte Sandboxie", Isolation.Newest(SbJson(SbUrl("Sandboxie-Plus-x64-v1.19.2.exe"), SbUrl("Sandboxie-Classic-x64-v5.74.2.exe"), SbUrl("sha256-checksums.txt"))) is ("5.74.2", _, _) && Isolation.Newest(SbJson("https://kwaad.be/Sandboxie-Classic-x64-v5.74.2.exe", SbUrl("sha256-checksums.txt"))) is null);
+Check("Viruscheck: antwoorden", VirusCheck.Of(0) == VirusResult.Clean && VirusCheck.Of(1) == VirusResult.Clean && VirusCheck.Of(32768) == VirusResult.Found && VirusCheck.Of(0x4001) == VirusResult.Found && VirusCheck.NameOf("Threat                  : Virus:DOS/EICAR_Test_File\r\nResources") == "Virus:DOS/EICAR_Test_File");
+
+// Vertalen.
+string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });
+List<LanguagePair> Lang(params string[] records) => LanguageCatalog.Read($$"""{"data":[{{string.Join(',', records)}}]}""");
+var lgAll = Lang(Rec("nl", "en", "model", "1.0"), Rec("nl", "en", "lex", "1.0"), Rec("nl", "en", "vocab", "1.0"), Rec("nl", "en", "model", "10.0"), Rec("nl", "en", "lex", "10.0"), Rec("nl", "en", "vocab", "10.0"), Rec("nl", "en", "model", "11.0a1"), Rec("nl", "en", "model", "12.0"),
+    Rec("en", "zh-Hans", "model", "2.2"), Rec("en", "zh-Hans", "lex", "2.2"), Rec("en", "zh-Hans", "srcvocab", "2.2"), Rec("en", "zh-Hans", "trgvocab", "2.2"), Rec("ru", "en", "model", "2.1", "env.appinfo.OS == 'Android'"), Rec("ru", "en", "lex", "2.1", "env.appinfo.OS == 'Android'"), Rec("ru", "en", "vocab", "2.1", "env.appinfo.OS == 'Android'"),
+    Rec("ru", "en", "model", "2.0", "env.appinfo.OS != 'Android'"), Rec("ru", "en", "lex", "2.0", "env.appinfo.OS != 'Android'"), Rec("ru", "en", "vocab", "2.0", "env.appinfo.OS != 'Android'"), Rec("../x", "en", "model", "1.0"), Rec("de", "en", "model", "1.0", "", "kort"));
+Check("Vertalen: nieuwste volledige versie", lgAll.Single(p => p.From == "nl").Version == "10.0" && lgAll.Single(p => p.From == "ru").Version == "2.0" && lgAll.Count == 3 && lgAll.Single(p => p.To == "zh-Hans").Parts.Count == 4);
+Check("Vertalen: met Engels ertussen", LanguageCatalog.Path(lgAll, "nl", "zh-Hans") is [{ To: "en" }, { From: "en" }] && LanguageCatalog.Path(lgAll, "nl", "en")!.Count == 1 && LanguageCatalog.Path(lgAll, "en", "nl") is null && LanguageCatalog.Path(lgAll, "nl", "nl") is null);
+Check("Vertalen: taalcodes", LanguageCatalog.Plain("nl-BE") == "nl" && LanguageCatalog.Plain("zh-TW") == "zh-Hant" && LanguageCatalog.Plain("no") == "nb" && LanguageCatalog.Plain("<x>") == "" && LanguageCatalog.NameOf("nl") == "Dutch");
+foreach (var (code, text) in new[] { ("nl", "De regering heeft gisteren beslist dat er een nieuwe wet komt voor het verkeer in de stad, en dat is niet naar de zin van iedereen."), ("en", "The government decided yesterday that there will be a new law for traffic in the city, and that is not to the liking of everyone."),
+    ("de", "Die Regierung hat gestern beschlossen, dass es ein neues Gesetz für den Verkehr in der Stadt geben wird, und das ist nicht nach jedermanns Geschmack."), ("fr", "Le gouvernement a décidé hier qu'il y aura une nouvelle loi pour la circulation dans la ville, et ce n'est pas du goût de tous les habitants."),
+    ("es", "El gobierno decidió ayer que habrá una nueva ley para el tráfico en la ciudad, y eso no es del agrado de todos los que viven por allí."), ("ja", "政府は昨日、新しい法律を作ると決めました。"), ("zh-Hans", "政府昨天决定制定新的交通法律。"), ("uk", "Уряд учора вирішив, що буде новий закон для руху в місті."), ("ru", "Правительство вчера решило, что будет новый закон.") })
+    Check($"Vertalen: herkent {code}", LanguageGuess.Of(text) == code && LanguageGuess.Of(text, code == "nl" ? "en" : code) == code);
+Check("Vertalen: te weinig tekst, dan telt wat de pagina zegt", LanguageGuess.Of("Welkom", "fr-FR") == "fr" && LanguageGuess.Of("12 34") == "");
+var lgRoot = Directory.CreateTempSubdirectory("fw3taal").FullName; var lgKit = new LanguageKit(lgRoot); var lgNet = new LanguageServer();
+using (var http = new HttpClient(lgNet))
+{
+    var none = new Progress<(string, double)>(_ => { });
+    await lgKit.AddAsync(http, (await lgKit.AllAsync(http, default)).Where(p => p.Key == "nl_en"), none, default);
+    Check("Vertalen: taal toegevoegd en nagekeken", lgKit.Pairs is [("nl", "en", "1.0")] && File.ReadAllText(lgKit.Find("nl_en", "model")!) == "nl_en model 1.0" && lgKit.Find("nl_en", "../talen.json") is null && lgKit.Find("nl_en", "talen.json") is null);
+    await lgKit.AddAsync(http, (await lgKit.AllAsync(http, default)).Where(p => p.Key == "en_fr"), none, default); int lgBefore = lgNet.Fetched;
+    Check("Vertalen: tweede taal erbij, de eerste blijft", lgKit.Pairs.Count == 2 && lgBefore == 6 && lgKit.Find("nl_en", "lex") is not null);
+    Check("Vertalen: niets nieuws, dan niets ophalen", !await lgKit.UpdateAsync(http, none, default) && lgNet.Fetched == lgBefore);
+    lgNet.New = "2.0"; Check("Vertalen: update haalt alleen wat veranderde", await lgKit.UpdateAsync(http, none, default) && lgNet.Fetched == lgBefore + 3 && lgKit.Pairs.Single(p => p.From == "nl").Version == "2.0" && File.ReadAllText(lgKit.Find("nl_en", "model")!) == "nl_en model 2.0" && lgKit.Find("en_fr", "vocab") is not null);
+    lgNet.New = "3.0"; lgNet.Wrong = true; bool lgCaught = false; try { await lgKit.UpdateAsync(http, none, default); } catch (InvalidDataException) { lgCaught = true; } Check("Vertalen: foute controlesom, de oude taal blijft", lgCaught && lgKit.Pairs.Single(p => p.From == "nl").Version == "2.0" && lgKit.Find("nl_en", "model") is not null);
+    lgKit.Remove("nl", "en"); Check("Vertalen: één taal weg", lgKit.Pairs is [("en", "fr", "1.0")] && !Directory.Exists(Path.Combine(lgKit.Folder, "nl_en")) && lgKit.Version == "en_fr 1.0"); lgKit.Remove("en", "fr"); Check("Vertalen: laatste taal weg", lgKit.Version is null);
+}
+Directory.Delete(lgRoot, true);
+var deepl = new OnlineTranslator(OnlineKind.DeepL, "12345678-abcd-abcd-abcd-1234567890ab:fx", ""); var libre = new OnlineTranslator(OnlineKind.LibreTranslate, "", "https://vertaal.example/");
+var deeplAsk = deepl.Ask("zh-Hant", "en", ["a", "b"]); var deeplBody = await deeplAsk.Content!.ReadAsStringAsync();
+Check("Vertalen: vraag aan DeepL", deeplAsk.RequestUri!.Host == "api-free.deepl.com" && deeplBody.Contains("\"ZH\"") && deeplBody.Contains("EN-GB") && !deeplAsk.RequestUri.Query.Contains("1234") && (deepl with { Key = "x" }).Ask("nl", "en", []).RequestUri!.Host == "api.deepl.com");
+Check("Vertalen: antwoorden", deepl.Read("{\"translations\":[{\"text\":\"x\"},{\"text\":\"y\"}]}", 2)[1] == "y" && libre.Read("{\"translatedText\":[\"x\"]}", 1)[0] == "x" && libre.Ask("nl", "en", ["a"]).RequestUri!.ToString() == "https://vertaal.example/translate");
+Check("Vertalen: alleen veilige adressen", OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "http://vertaal.example") is not null && OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "http://192.168.1.5:5000") is null && OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "https://a@b.be") is not null && OnlineTranslator.Problem(OnlineKind.DeepL, "kort", "") is not null);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
@@ -927,6 +1043,16 @@ using (var torrents = new Torrents(Path.Combine(tdir, "fw3"), tstore) { AllowLoc
     Check("Torrent: volledig binnen, in de container", !torrents.Any && tstore.Files.Count == 3 && All(tstore.Open(tstore.Files.First(f => f.Name == "groot.bin"))).AsSpan().SequenceEqual(tdata) && tstore.Files.Any(f => f.Name == "lees.txt") && tstore.Files.Any(f => f.Name == "leeg.txt" && f.Size == 0));
     Check("Torrent: alles door de VPN", socksUsed > before);
     Check("Torrent: onderweg niets leesbaar op schijf, en niets blijft achter", !leaked && Directory.GetDirectories(Path.Combine(tdir, "fw3", "torrents")).All(d => Path.GetFileName(d) == "werk"));
+}
+// Afspelen terwijl het binnenkomt, met een trage verbinding.
+{
+    var playRoot = Path.Combine(tdir, "speel"); using var torrents = new Torrents(playRoot, new FileStore(playRoot)) { AllowLocalPeers = true }; torrents.Problem += m => Console.WriteLine("   speel: " + m);
+    await torrents.AddAsync("", tfile); var playId = torrents.Saved[0].Id; torrents.Saved[0].MaxDown = 700; await torrents.StartAsync(null); await torrents.PauseAsync(playId, true); int playBig = torrents.FilesOf(playId).First(f => f.Name.EndsWith("groot.bin")).Index;
+    using var pump = new CancellationTokenSource(); _ = Task.Run(async () => { while (!pump.IsCancellationRequested) { await torrents.AddPeerAsync(playId, $"ipv4://127.0.0.1:{seedPort}"); await Task.Delay(700); } });
+    var play = await torrents.PlayAsync(playId, playBig); var tail = new byte[50_000]; play.Position = tdata.Length - tail.Length; await Task.Run(() => play.ReadExactly(tail)); var had = torrents.FilesOf(playId).First(f => f.Index == playBig).Done; play.Position = 0; var front = new byte[400_000]; await Task.Run(() => play.ReadExactly(front));
+    Check($"Torrent: het einde en het begin lezen terwijl de rest nog komt (toen {had})", tail.AsSpan().SequenceEqual(tdata.AsSpan(^50_000..)) && front.AsSpan().SequenceEqual(tdata.AsSpan(0, 400_000)) && had != "100%");
+    var stuck = Task.Run(() => { try { while (play.Read(front) > 0) { } return "einde"; } catch (IOException) { return "gestopt"; } catch (ObjectDisposedException) { return "gestopt"; } }); play.Dispose(); Check("Torrent: sluiten laat de speler niet hangen", await Task.WhenAny(stuck, Task.Delay(5000)) == stuck);
+    pump.Cancel(); await torrents.StopAsync(); bool stopped = false; try { await torrents.PlayAsync(playId, playBig); } catch (InvalidOperationException) { stopped = true; } Check("Torrent: afspelen vraagt een lopende torrent", stopped);
 }
 // De torrentmotor zoekt hier ook echt op internet; daarom telt alleen wie er bij ons eigen toestel aanklopt.
 int knocks = 0; var door = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); door.Start(); int doorPort = ((System.Net.IPEndPoint)door.LocalEndpoint).Port; _ = Task.Run(async () => { while (true) { (await door.AcceptTcpClientAsync()).Dispose(); Interlocked.Increment(ref knocks); } });

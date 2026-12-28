@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -37,27 +37,16 @@ public abstract class Component(string root)
     {
         Introduce(http);
         progress.Report(("Looking for the latest version…", 0));
-        var (version, url, sha) = await LatestAsync(http, stop);
         var work = Path.Combine(root, "onderdelen", $"{Name}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(work);
         try
         {
-            var package = Path.Combine(work, "pakket" + Path.GetExtension(new Uri(url).AbsolutePath));
-            await DownloadAsync(http, url, package, version, progress, stop);
-            progress.Report(("Verifying signature and contents…", 1));
-            // Open houden zonder schrijfrechten te delen: zo kan niemand het bestand na de controle nog verwisselen.
-            await using (var guard = new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.Read))
-            {
-                if (!Convert.ToHexString(await SHA256.HashDataAsync(guard, stop)).Equals(sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The downloaded file does not match the maker's checksum.");
-                await CheckAsync(package);
-                progress.Report(("Unpacking…", 1));
-                var fresh = Path.Combine(work, "nieuw");
-                Directory.CreateDirectory(fresh);
-                await UnpackAsync(package, fresh, stop);
-                await File.WriteAllTextAsync(Path.Combine(fresh, "versie.txt"), version, stop);
-                if (Directory.Exists(Folder)) Directory.Move(Folder, Path.Combine(work, "oud"));
-                Directory.Move(fresh, Folder);
-            }
+            var fresh = Path.Combine(work, "nieuw");
+            Directory.CreateDirectory(fresh);
+            var version = await FillAsync(http, work, fresh, progress, stop);
+            await File.WriteAllTextAsync(Path.Combine(fresh, "versie.txt"), version, stop);
+            if (Directory.Exists(Folder)) Directory.Move(Folder, Path.Combine(work, "oud"));
+            Directory.Move(fresh, Folder);
             if (Program is null)
             {
                 Directory.Delete(Folder, true);
@@ -65,6 +54,22 @@ public abstract class Component(string root)
             }
         }
         finally { try { Directory.Delete(work, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+    }
+
+    /// <summary>Haalt het onderdeel op, kijkt het na en zet het in de lege map. Geeft de versie terug.</summary>
+    protected virtual async Task<string> FillAsync(HttpClient http, string work, string folder, IProgress<(string Text, double Part)> progress, CancellationToken stop)
+    {
+        var (version, url, sha) = await LatestAsync(http, stop);
+        var package = Path.Combine(work, "pakket" + Path.GetExtension(new Uri(url).AbsolutePath));
+        await DownloadAsync(http, url, package, version, progress, stop);
+        progress.Report(("Verifying signature and contents…", 1));
+        // Open houden zonder schrijfrechten te delen: zo kan niemand het bestand na de controle nog verwisselen.
+        await using var guard = new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (!Convert.ToHexString(await SHA256.HashDataAsync(guard, stop)).Equals(sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The downloaded file does not match the maker's checksum.");
+        await CheckAsync(package);
+        progress.Report(("Unpacking…", 1));
+        await UnpackAsync(package, folder, stop);
+        return version;
     }
 
     protected virtual Task CheckAsync(string package) =>
@@ -124,7 +129,7 @@ public abstract class Component(string root)
         if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
     }
 
-    public void Remove()
+    public virtual void Remove()
     {
         if (Directory.Exists(Folder)) Directory.Delete(Folder, true);
     }
@@ -136,7 +141,7 @@ public sealed class OfficeSuite(string root) : Component(root)
     public static readonly string[] FileTypes = [".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp"];
 
     public override string Name => "LibreOffice";
-    public override string Text => "View Word, Excel, PowerPoint and OpenDocument files in a tab and edit them in their own window.";
+    public override string Text => "The full LibreOffice. Only used if ZetaOffice is not added: it shows files as pdf in a tab, and edits files from your PC in its own window.";
     public override string Size => "about 350 MB to download, 1.2 GB on disk";
     public override string Publisher => "The Document Foundation";
 

@@ -60,6 +60,9 @@ public sealed class ActiveDownload(string name, Action cancel, Action? pause = n
     /// <summary>Wat er moet gebeuren als de browsermotor stopt: dan komt er geen bericht meer.</summary>
     public Action? EngineGone { get; set; }
 
+    /// <summary>De pagina gaat weg; de rest komt dan ergens anders vandaan.</summary>
+    public Action? PageGone { get; set; }
+
     /// <summary>Het tabblad waar de download vandaan komt.</summary>
     public object? Owner { get; init; }
 
@@ -73,6 +76,9 @@ public sealed class ActiveDownload(string name, Action cancel, Action? pause = n
     /// <summary>Na een verbroken verbinding meldt de motor een hervatte download als een nieuwe. Dan neemt die het hier over.</summary>
     public Action? Replaced { get; set; }
     public bool Resuming { get; private set; }
+
+    /// <summary>Loopt binnen de pagina zelf: die mag intussen niet naar een ander adres.</summary>
+    public bool HoldsPage { get; init; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

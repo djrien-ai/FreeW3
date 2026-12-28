@@ -17,12 +17,15 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - **Ad blocker**, protection against trackers and third-party cookies, and a private mode
 - **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops.
 - **Firewall** per site, type and port, which keeps websites away from your home network
-- **Encrypted downloads** and a **lock** with password, USB key and recovery code
+- **Translates pages on your own PC**; the text goes nowhere
+- **Downloads encrypted straight away** and a **lock** with password, USB key and recovery code
 - **Password vault** and **encrypted backups**, also to your own Nextcloud, Google Drive or OneDrive
 - **Fingerprint protection** and permissions per site
 - **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
-- Opens photos, archives and 3D models itself
-- You can add LibreOffice, VLC and Tor Browser yourself
+- **Checks programs** before you trust them, and can run them in isolation
+- **Favorites** that you can tidy up and sync with your own Nextcloud
+- Opens photos, archives and 3D models itself, and edits Word and Excel files in a tab
+- You can add ZetaOffice, VLC, Tor Browser and Sandboxie yourself
 - **Help** that explains every part (F1)
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
@@ -31,7 +34,7 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 - The engine is Microsoft's. It uses SmartScreen to ask whether addresses are dangerous; you can turn that off.
 - FreeW3 does not make you anonymous. The fingerprint protection makes recognizing you harder, not impossible. For anonymity, use Tor Browser.
 - The firewall does not see every connection: WebSockets to other sites and traffic from some background scripts are missing.
-- Your virus scanner cannot look inside the encrypted downloads. It only checks a file when you export it.
+- Your virus scanner checks downloads up to 64 MB in memory, but cannot look into the encrypted files later. No check proves that a file is safe.
 - Nothing protects you on a PC that is already infected while FreeW3 is open.
 - The installer is not digitally signed, so Windows may show a warning.
 

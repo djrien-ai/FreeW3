@@ -124,6 +124,8 @@ public sealed class BrowserSettings
     public string IrcNick { get; set; } = "";
     public string IrcChannels { get; set; } = "";
     public bool IrcSecure { get; set; } = true;
+    /// <summary>De taal waarin je pagina's wilt lezen. Leeg: die van Windows.</summary>
+    public string TranslateTo { get; set; } = "";
     public bool LockOnUsbRemoval { get; set; } = true;
     public int LockAfterMinutes { get; set; } = 15; // 0: nooit.
     public FirewallMode Firewall { get; set; }

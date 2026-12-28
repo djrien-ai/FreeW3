@@ -1,0 +1,29 @@
+<UserControl x:Class="TransparentBrowser.CheckPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="CheckPage" AutomationProperties.Name="Check a program">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20" MaxWidth="820" HorizontalAlignment="Left">
+            <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock TextWrapping="Wrap" Margin="0,6,0,14" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="FreeW3 looks inside without starting the program. No check can prove that a program is safe; it can only show reasons not to trust it."/>
+            <TextBlock x:Name="VerdictText" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="FactList" Margin="0,8,0,0"/>
+            <WrapPanel Margin="0,14,0,0">
+                <Button x:Name="LookupButton" Content="Look up on VirusTotal" Margin="0,0,8,8" Click="Lookup_Click" ToolTip="Opens virustotal.com in a tab. Only the checksum goes there, not the file."/>
+                <Button x:Name="CheckExportButton" Content="Export to PC" Margin="0,0,8,8" Click="Export_Click"/>
+            </WrapPanel>
+
+            <TextBlock Text="Try it in isolation" FontSize="16" FontWeight="SemiBold" Margin="0,16,0,0"/>
+            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="The program really runs, but everything it writes goes into a separate folder that FreeW3 throws away afterwards. It cannot reach your documents, FreeW3 or your other browsers. Some malware notices this and behaves well, and an unknown hole could let it out: never try something you already know is infected."/>
+            <CheckBox x:Name="InternetBox" Margin="0,10,0,0" Content="Give it internet (some installers download the rest)"/>
+            <WrapPanel Margin="0,10,0,0">
+                <Button x:Name="IsolateButton" Content="Run in isolation" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" Click="Isolate_Click"/>
+                <Button x:Name="WindowsSandboxButton" Content="Run in Windows Sandbox" Margin="0,0,8,8" Click="WindowsSandbox_Click" ToolTip="A separate Windows without internet that disappears when you close it. FreeW3 makes no report of it."/>
+                <Button x:Name="FinishButton" Content="Stop and show what it did" Visibility="Collapsed" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" Click="Finish_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="RunText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="ReportList" Margin="0,8,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

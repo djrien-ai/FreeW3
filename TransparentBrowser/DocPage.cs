@@ -50,6 +50,12 @@ public static class DocPage
     public static string Folder { get; set; } = Path.Combine(AppContext.BaseDirectory, "pdfjs");
     public static string EditorFolder { get; set; } = Path.Combine(AppContext.BaseDirectory, "editor");
 
+    /// <summary>Waar ZetaOffice staat; null als het niet toegevoegd is.</summary>
+    public static Func<string, string?> OfficeFile { get; set; } = _ => null;
+
+    // ZetaOffice heeft gedeeld geheugen nodig en maakt zelf code aan. Dat mag alleen op deze ene pagina, en zonder internet.
+    private static readonly string OfficePolicy = Policy.Replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'") + "\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin";
+
     public static bool Is(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host == Host;
 
     public static string Add(OpenDocument document)
@@ -57,7 +63,7 @@ public static class DocPage
         Documents[document.Id] = document;
         var page = document.Kind switch
         {
-            FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Model => "editor/model.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
+            FileKind.Image => "editor/beeld.html", FileKind.Media => "editor/media.html", FileKind.Zip => "editor/zip.html", FileKind.Model => "editor/model.html", FileKind.Office => "office/office.html", FileKind.Text or FileKind.Page => "editor/tekst.html", _ => "web/viewer.html"
         };
         return $"https://{Host}/{page}?{(document.Kind == FileKind.Page ? "bekijk=1&" : "")}id={document.Id}";
     }
@@ -92,6 +98,14 @@ public static class DocPage
             return (new MemoryStream(data, false), 206, $"Content-Length: {part.Count}\r\nContent-Range: bytes {part.From}-{part.From + part.Count - 1}/{document.Length}\r\n{about}");
         }
         // Alleen bestanden uit onze eigen mappen, nooit erbuiten.
+        if (path.StartsWith("/office/"))
+        {
+            var name = path[8..];
+            if (name.Contains('/') || name.Contains('\\')) return (null, 404, "");
+            var own = Path.Combine(EditorFolder, "office", name);
+            if ((OfficeFile(name) ?? (File.Exists(own) ? own : null)) is not { } found) return (null, 404, "");
+            return (new FileStream(found, FileMode.Open, FileAccess.Read, FileShare.Read), 200, $"Content-Type: {Types.GetValueOrDefault(Path.GetExtension(found).ToLowerInvariant(), "application/octet-stream")}\r\n{OfficePolicy}");
+        }
         bool editor = path.StartsWith("/editor/");
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(editor ? EditorFolder : Folder)) + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(Path.Combine(root, (editor ? path[8..] : path.TrimStart('/')).Replace('/', Path.DirectorySeparatorChar)));

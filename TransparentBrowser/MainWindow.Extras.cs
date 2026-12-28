@@ -12,13 +12,14 @@ public partial class MainWindow
     private VlcSuite? _vlcSuite;
     private VlcSuite Vlc => _vlcSuite ??= new VlcSuite(DataFolder);
 
-    private static void StopInner(BrowserTab tab)
+    private void StopInner(BrowserTab tab)
     {
         if (tab.Inner is PlayerPage player) player.Stop();
         if (tab.Inner is ScanPage scan) scan.Stop();
         if (tab.Inner is ConnectionsPage cloud) cloud.Stop();
         if (tab.Inner is IrcPage irc) irc.Stop();
         if (tab.Inner is SshPage ssh) ssh.Stop();
+        if (tab.Inner is CheckPage check) _closingChecks.Add(check.CloseAsync());
     }
 
     private void Apps_Click(object sender, RoutedEventArgs e)
@@ -33,11 +34,13 @@ public partial class MainWindow
         Add("Open file from PC…", "Ctrl+O", AskOpenFile);
         Add("Files in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
+        Add("Translate page", "Ctrl+Shift+Y", ShowTranslateBar);
         Add("Passwords", "", () => _ = ShowPasswordsAsync());
         Add("SSH terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
         Add("IRC", "", () => _ = ShowIrcAsync());
-        Add("Components: LibreOffice and VLC", "", () => _ = OpenComponentsAsync());
+        Add("Tor Browser", "", () => _ = OpenInTorAsync(null));
+        Add("Components: ZetaOffice, VLC and more", "", () => _ = OpenComponentsAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
         Add("Help and FAQ", "F1", () => _ = OpenTabAsync(StartPage.Help));
         menu.IsOpen = true;
@@ -92,7 +95,9 @@ public partial class MainWindow
     private void StopDirect()
     {
         _signInStop?.Cancel();
-        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); }
+        _addingLanguage?.Cancel();
+        foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }
+        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); (page as FavoritesPage)?.StopCare(); }
     }
 
     private async Task RouteChangedAsync()

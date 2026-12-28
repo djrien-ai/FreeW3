@@ -37,9 +37,10 @@ public sealed record VpnRoute(string Scheme, string Host, int Port)
             "--webrtc-ip-handling-policy=disable_non_proxied_udp");
     }
 
-    public static HttpClient CreateHttpClient(VpnRoute? route) =>
+    public static HttpClient CreateHttpClient(VpnRoute? route, bool redirect = true) =>
         new(new SocketsHttpHandler
         {
+            AllowAutoRedirect = redirect,
             UseProxy = route is not null,
             Proxy = route is null ? null : new WebProxy(route.Address)
         }) { Timeout = TimeSpan.FromSeconds(30) };

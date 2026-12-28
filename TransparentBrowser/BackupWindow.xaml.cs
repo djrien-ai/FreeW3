@@ -31,7 +31,7 @@ public partial class BackupWindow : Window
         bool make = source is null;
         Title = HeadText.Text = make ? "Make backup" : "Restore backup";
         IntroText.Text = make
-            ? "Settings, favorites, firewall rules, SSH servers with their keys, the password vault and extensions are always included.\n\nNot in the backup: cookies and passwords kept by the browser engine (you sign in again), incomplete torrents, and LibreOffice, VLC and Tor Browser."
+            ? "Settings, favorites, firewall rules, SSH servers with their keys, the password vault and extensions are always included.\n\nNot in the backup: cookies and passwords kept by the browser engine (you sign in again), incomplete torrents, translation languages and added components such as ZetaOffice, VLC and Tor Browser."
             : $"{Path.GetFileName(source)}\n\nYour settings, favorites, rules, history, SSH servers and extensions are replaced by those in the backup. Files in FreeW3 stay; those in the backup are added.";
         FilesBox.Content = $"Files in FreeW3 ({store.Files.Count}, {FileKinds.SizeText(store.Files.Sum(f => f.Size))} in total)";
         PasswordLabel.Text = make ? "Password for this backup. Without it, nobody can open the backup, not even you." : "Backup password";

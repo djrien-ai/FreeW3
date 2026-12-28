@@ -25,6 +25,7 @@ public partial class MainWindow
         ShowFavoritesBar();
         ResumeMode();
         ShowEngine();
+        _ = SweepIsolationAsync();
         bool check = false;
         if (_settings.IsNew)
         {
@@ -144,7 +145,8 @@ public partial class MainWindow
     {
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
+        bool isolated = Checking;
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
@@ -152,6 +154,7 @@ public partial class MainWindow
         _consent?.Close();
         IsEnabled = false;
         StatusText.Text = "Erasing traces…";
+        if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
         await WipeAsync();
         SaveHistory();
@@ -170,6 +173,7 @@ public partial class MainWindow
         // Ook de terminal draait op de motor en zou hem anders openhouden.
         bool terminals = false;
         foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.Connected) { page.Stop("The browser engine restarted. Connect again."); terminals = true; }
+        if (_translator?.Running == true) { _translator.Stop("The browser engine restarted."); terminals = true; }
         _consent?.Close();
         if (views.Count > 0) await WipeAsync();
         SuspendTabs();
@@ -199,6 +203,8 @@ public partial class MainWindow
         core.NavigationStarting += (_, args) =>
         {
             if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
+            LeaveTranslation(tab);
             DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
@@ -214,10 +220,11 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
+            if (tab.Caught && args.WebErrorStatus is CoreWebView2WebErrorStatus.ConnectionAborted) { tab.Caught = false; if (tab == _tab) { ShowBasics(); ShowDocBar(); } return; }
             if (tab.RefusedRedirect is { } refused)
             {
                 tab.RefusedRedirect = null;
@@ -231,6 +238,7 @@ public partial class MainWindow
                 Log.FileOnly($"Page not loaded: {(failed.IsFile ? "a file" : failed.Host)} ({args.WebErrorStatus})");
             }
             if (args.IsSuccess) tab.LoggedFailure = "";
+            if (args.IsSuccess) FollowTranslation(tab, core);
             if (tab == _tab) ShowBasics();
             if (tab == _tab) ShowDocBar();
             if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"
@@ -245,6 +253,7 @@ public partial class MainWindow
         core.SourceChanged += (_, args) =>
         {
             if (!args.IsNewDocument) RecordPage(tab, core); // Sites die van adres wisselen zonder een nieuwe pagina te laden.
+            StopOnline(tab, core.Source);
             tab.Float?.Refresh();
             if (tab != _tab) return;
             ShowAddress(core.Source);
@@ -272,6 +281,7 @@ public partial class MainWindow
             var frame = args.Frame;
             frame.WebMessageReceived += (_, message) => OnHideMessage(core, message, frame.PostWebMessageAsJson);
         };
+        await CatchDownloadsAsync(tab, core);
         await GuardSocketsAsync(tab, core);
         using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("hide.js")!;
         using var reader = new StreamReader(stream);

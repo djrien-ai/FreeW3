@@ -93,6 +93,7 @@ public partial class MainWindow
         ShowDocBar();
         ShowRights();
         ShowPanel();
+        if (_tab is { } shown) ShowTranslateFor(shown);
     }
 
     private async Task CreateViewAsync(BrowserTab tab)
@@ -242,6 +243,7 @@ public partial class MainWindow
             return;
         }
         if (e.Key == Key.L && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) { e.Handled = true; LockNow(); return; }
+        if (e.Key == Key.Y && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) { e.Handled = true; ShowTranslateBar(); return; }
         if (e.Key == Key.J) { e.Handled = true; await ShowFilesAsync(); return; }
         if (e.Key == Key.O) { e.Handled = true; AskOpenFile(); return; }
         int index = _tabs.IndexOf(_tab), count = _tabs.Count;

@@ -63,6 +63,7 @@
                 <TabItem Header="Files" AutomationProperties.AutomationId="FilesTab">
                     <DockPanel Margin="6">
                         <WrapPanel DockPanel.Dock="Top">
+                            <Button x:Name="PlayFile" Content="Play" ToolTip="Watch or listen while it is still downloading" Style="{StaticResource Bar}" Click="Play_Click"/>
                             <TextBlock Text="Priority:" VerticalAlignment="Center" Margin="0,0,8,6"/>
                             <Button x:Name="SkipFile" Tag="0" Content="Do not download" Style="{StaticResource Bar}" Click="Level_Click"/>
                             <Button x:Name="LowFile" Tag="2" Content="Low" Style="{StaticResource Bar}" Click="Level_Click"/>

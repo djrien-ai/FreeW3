@@ -326,6 +326,27 @@
                         <TextBlock x:Name="DocText" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
                 </Border>
+                <Border x:Name="TranslateBar" Visibility="Collapsed" Margin="10,8" Padding="12,7" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" Style="{StaticResource Icon}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0" VerticalAlignment="Top" Click="TranslateClose_Click" AutomationProperties.Name="Close translation bar"/>
+                        <StackPanel>
+                            <WrapPanel>
+                                <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="TranslateFrom" MinWidth="150" Margin="0,0,10,4" SelectionChanged="TranslateChoice_Changed" AutomationProperties.Name="Translate from"/>
+                                <TextBlock Text="to" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="TranslateTo" MinWidth="150" Margin="0,0,10,4" SelectionChanged="TranslateChoice_Changed" AutomationProperties.Name="Translate to"/>
+                                <ComboBox x:Name="TranslateWith" MinWidth="120" Margin="0,0,10,4" Visibility="Collapsed" SelectionChanged="TranslateChoice_Changed" AutomationProperties.Name="Translate with"/>
+                                <Button x:Name="TranslateButton" Content="Translate" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,4" Click="Translate_Click"/>
+                                <Button x:Name="TranslateBackButton" Content="Show original" Visibility="Collapsed" Margin="0,0,8,4" Click="TranslateBack_Click"/>
+                                <Button x:Name="TranslateStopButton" Content="Stop" Visibility="Collapsed" Margin="0,0,8,4" Click="TranslateStop_Click"/>
+                                <Button x:Name="TranslateMoreButton" Content="Languages and service…" Margin="0,0,0,4" Click="TranslateMore_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="TranslateText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <ProgressBar x:Name="TranslateProgress" Height="4" Maximum="1" Margin="0,4,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
                 </StackPanel>
                 <Grid x:Name="BrowserHost"/>
             </DockPanel>

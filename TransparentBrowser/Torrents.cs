@@ -252,6 +252,72 @@ public sealed class Torrents : IDisposable
         for (int i = 0; i < manager.Files.Count; i++) await manager.SetFilePriorityAsync(manager.Files[i], (Priority)saved.Priorities.GetValueOrDefault(i, (int)Priority.Normal));
     }
 
+    // ---- Bekijken terwijl het nog binnenkomt ----
+
+    /// <summary>Een stroom die wacht tot het gevraagde stuk er is; de motor haalt dan eerst wat de speler nodig heeft.</summary>
+    public async Task<Stream> PlayAsync(string id, int index)
+    {
+        var saved = _saved.FirstOrDefault(s => s.Id == id);
+        if (saved is null || !_running.TryGetValue(id, out var manager) || !manager.HasMetadata) throw new InvalidOperationException("The contents of this torrent are not known yet. Try again in a moment.");
+        if (saved.Paused) await PauseAsync(id, false);
+        var file = manager.Files[index];
+        if (file.Priority == Priority.DoNotDownload) await PrioritiseAsync(id, new Dictionary<int, int> { [index] = (int)Priority.Normal });
+        for (int i = 0; i < 40 && manager.State is TorrentState.Stopped or TorrentState.Stopping or TorrentState.Starting; i++) await Task.Delay(250);
+        if (manager.State is TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error) throw new InvalidOperationException("This torrent is not running: it is waiting its turn, or the VPN is off.");
+        if (_playing.TryGetValue(id, out var other)) other.Dispose(); // De motor kan per torrent maar één plaats volgen.
+        await OrderAsync(manager, () => manager.ChangePickerAsync(new MonoTorrent.PiecePicking.StreamingPieceRequester()));
+        if (manager.StreamProvider is not { } provider || manager.State is TorrentState.Stopped or TorrentState.Error) throw new InvalidOperationException("This torrent cannot be played now. Try again in a moment.");
+        PlayStream? stream = null;
+        stream = new PlayStream(await provider.CreateStreamAsync(file, prebuffer: false), () =>
+        {
+            if (_playing.TryGetValue(id, out var now) && now == stream) _playing.TryRemove(id, out _);
+            // Alles binnen: dan doet de volgorde er niet meer toe, en hoeft het delen niet even te stoppen.
+            if (!manager.Complete) _ = Task.Run(async () => { try { await Task.Delay(1500); if (!_playing.ContainsKey(id)) await OrderAsync(manager, () => ChooseOrderAsync(manager, saved)); } catch (Exception ex) when (ex is TorrentException or InvalidOperationException or ObjectDisposedException or OperationCanceledException) { } });
+        });
+        _playing[id] = stream;
+        return stream;
+    }
+
+    /// <summary>De motor laat een andere volgorde alleen toe bij een torrent die stilstaat.</summary>
+    private async Task OrderAsync(TorrentManager manager, Func<Task> change)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (_engine is null) return;
+            await HaltAsync(manager);
+            await change();
+            await QueueInsideAsync();
+        }
+        finally { _gate.Release(); }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, PlayStream> _playing = new();
+
+    private sealed class PlayStream(Stream inner, Action closed) : Stream
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private int _closed;
+        public override bool CanRead => true; public override bool CanSeek => true; public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            // De speler leest op een eigen draad; daar mag wachten.
+            try { return inner.ReadAsync(buffer, offset, count, _stop.Token).GetAwaiter().GetResult(); }
+            catch (Exception ex) when (ex is OperationCanceledException or TorrentException or InvalidOperationException) { throw new IOException("The torrent was stopped.", ex); }
+        }
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && Interlocked.Exchange(ref _closed, 1) == 0) { _stop.Cancel(); inner.Dispose(); closed(); }
+            base.Dispose(disposing);
+        }
+    }
+
     // ---- De wachtrij ----
 
     /// <summary>Wie mag er lopen? Bovenaan de lijst gaat voor. Zuiver rekenwerk, los van de motor.</summary>

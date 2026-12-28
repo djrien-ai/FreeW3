@@ -107,7 +107,7 @@ Say '== openen'
 Kies 'proef.ps1'; Click (Id (Main) 'OpenButton'); sleep 8; Say "adres: $(Address)"; Shot 'ct-editor'
 Muis 500 450; Toets '^{END}'; Toets 'Get-Date'; Toets '^s'; sleep 2; Say "na bewaren: $(Status)"; Shot 'ct-editor2'
 Click (Id (Main) 'FilesButton'); sleep 2; Kies 'setup.exe'; Click (Id (Main) 'OpenButton'); sleep 3; Say "exe: $(Status)"; Say "knop Windows-apps: $((Id (Main) 'OutsideButton') -and -not (Id (Main) 'OutsideButton').Current.IsOffscreen)"
-Kies 'proef.ps1'; Click (Id (Main) 'ExportButton'); $v = DWin 'Export' 10; Say "script waarschuwt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'Yes') }; Dialoog 'Export to your PC' 'C:\uit-proef.ps1'; Say "uit: $((Get-Content C:\uit-proef.ps1 -Raw) -replace '\s+',' ') merk: $((Get-Content C:\uit-proef.ps1 -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')"
+Click (Id (Main) 'FilesButton'); sleep 2; Kies 'proef.ps1'; Click (Id (Main) 'ExportButton'); $v = DWin 'Export' 10; Say "script waarschuwt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'Yes') }; Dialoog 'Export to your PC' 'C:\uit-proef.ps1'; Say "uit: $((Get-Content C:\uit-proef.ps1 -Raw) -replace '\s+',' ') merk: $((Get-Content C:\uit-proef.ps1 -Stream Zone.Identifier -ErrorAction SilentlyContinue) -join ' ')"
 
 Say '== slot met wachtwoord'
 Inst 'LockSetButton'; $w = DWin 'Lock on FreeW3'; sleep 6; Say "toestel: $((Id $w 'DeviceText').Current.Name)"; Val $w 'FirstBox' 'Welkom2026!'; Val $w 'SecondBox' 'Welkom2026!'; Click (Id $w 'NextButton'); sleep 1; Say "zwak: $((Id $w 'MessageText').Current.Name)"

@@ -54,6 +54,12 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     public bool Unsaved { get; set; }
     /// <summary>De navigatie is afgebroken omdat onze eigen lezer het bestand opent.</summary>
     public bool TakenOver { get; set; }
+    /// <summary>Deze ene download doet de motor zelf.</summary>
+    public string LeaveDownload { get; set; } = "";
+    /// <summary>De vertaling die op deze pagina loopt.</summary>
+    public PageTranslation? Translation { get; set; }
+    /// <summary>De navigatie werd een download: geen fout dus, en de pagina bleef staan.</summary>
+    public bool Caught { get; set; }
     /// <summary>De browser kan de video in dit tabblad niet of niet helemaal afspelen.</summary>
     public bool NeedsVlc { get; set; }
     public string LoggedFailure { get; set; } = "";
@@ -73,6 +79,7 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     public void Shut()
     {
         IsClosed = true;
+        Translation?.Stop.Cancel();
         foreach (var block in Waiting.ToArray()) block();
         Waiting.Clear();
     }

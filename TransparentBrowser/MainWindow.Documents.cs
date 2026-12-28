@@ -13,6 +13,9 @@ public partial class MainWindow
 {
     private OfficeSuite? _officeSuite;
     private OfficeSuite Office => _officeSuite ??= new OfficeSuite(DataFolder);
+    private OfficeTab? _zeta;
+    private OfficeTab Zeta => _zeta ??= MakeZeta();
+    private static OfficeTab MakeZeta() { var zeta = new OfficeTab(DataFolder); DocPage.OfficeFile = zeta.Find; return zeta; }
     private readonly Dictionary<string, FileSystemWatcher> _officeFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg;*.heic;*.heif;*.tif;*.tiff;*.dng;*.cr2;*.cr3;*.nef;*.arw;*.orf;*.rw2;*.raf|Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.bz2;*.xz|3D models|*.stl;*.3mf;*.obj;*.ply;*.glb;*.gcode|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
@@ -107,9 +110,15 @@ public partial class MainWindow
     {
         var name = stored?.Name ?? Path.GetFileName(path!);
         tab.Title = name;
+        if (Zeta.Program is not null)
+        {
+            try { Show(tab, stored is not null ? new OpenDocument(Files, stored) : new OpenDocument(name, await File.ReadAllBytesAsync(path!)) { Target = path, Folder = Path.GetDirectoryName(path) }); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not open: {ex.Message}"; }
+            return;
+        }
         if (Office.Program is null)
         {
-            StatusText.Text = $"To open {name}, FreeW3 needs LibreOffice. Click Add and then open the file again.";
+            StatusText.Text = $"To open {name}, FreeW3 needs ZetaOffice. Click Add and then open the file again.";
             await OpenComponentsAsync();
             return;
         }
@@ -177,7 +186,7 @@ public partial class MainWindow
     private async Task OpenComponentsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Office, Vlc, Tor], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
+        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, Isolated], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
     }
 
     // ---- Bewaren ----
@@ -306,7 +315,7 @@ public partial class MainWindow
             DocText.Text = $"{office}, converted by LibreOffice for reading.";
             // LibreOffice werkt op een leesbaar bestand; dat hoort niet bij iets uit de container.
             if (document.Office is { } path) Add("DocEdit", "Edit in LibreOffice", () => EditOffice(path, null));
-            else DocText.Text += " Editing is not possible: it would then be readable on disk. Export it first if you do want that.";
+            else DocText.Text += " To edit it in this tab, add ZetaOffice in Components.";
         }
         else if (tab.NeedsVlc && DocPage.Of(core.Source) is { Kind: FileKind.Media } media)
         {

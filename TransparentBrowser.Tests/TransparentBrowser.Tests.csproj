@@ -11,6 +11,13 @@
     <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
+    <Compile Include="..\TransparentBrowser\Languages.cs" />
+    <Compile Include="..\TransparentBrowser\Isolation.cs" />
+    <Compile Include="..\TransparentBrowser\ProgramFacts.cs" />
+    <Compile Include="..\TransparentBrowser\VirusCheck.cs" />
+    <Compile Include="..\TransparentBrowser\FavoriteCare.cs" />
+    <Compile Include="..\TransparentBrowser\BookmarkSync.cs" />
+    <Compile Include="..\TransparentBrowser\OnlineTranslate.cs" />
     <Compile Include="..\TransparentBrowser\Scrypt.cs" />
     <Compile Include="..\TransparentBrowser\Vault.cs" />
     <Compile Include="..\TransparentBrowser\Secrets.cs" />
@@ -18,6 +25,7 @@
     <Compile Include="..\TransparentBrowser\Transfer.cs" />
     <Compile Include="..\TransparentBrowser\Disguise.cs" />
     <Compile Include="..\TransparentBrowser\KeptTabs.cs" />
+    <Compile Include="..\TransparentBrowser\DirectDownload.cs" />
     <Compile Include="..\TransparentBrowser\CloudLinks.cs" />
     <Compile Include="..\TransparentBrowser\SafetyScan.cs" />
     <Compile Include="..\TransparentBrowser\SetupChoice.cs" />

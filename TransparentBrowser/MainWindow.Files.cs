@@ -28,6 +28,7 @@ public partial class MainWindow
     {
         try { if (Directory.Exists(WorkFolder)) Directory.Delete(WorkFolder, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Nog open in LibreOffice; de volgende keer.
+        EmptyCheckFolders();
     }
 
     // ---- Downloaden ----
@@ -153,7 +154,7 @@ public partial class MainWindow
         view.Visibility = Visibility.Hidden;
         BrowserHost.Children.Add(view);
         core.IsMuted = true;
-        core.Navigate("about:blank");
+        if (_active.All(a => a.Owner != tab || !a.HoldsPage)) core.Navigate("about:blank");
         _lingering.Add(tab);
         return true;
     }
@@ -184,6 +185,8 @@ public partial class MainWindow
     {
         StatusText.Text = $"Downloaded into FreeW3: {file.Name}";
         ShowDownloadMessage($"{file.Name} is stored encrypted in FreeW3.", file);
+        if (Checkable(file.Name)) DownloadOpenButton.Content = "Check";
+        _ = ScanDownloadAsync(file);
     }
 
     /// <param name="done">Het bestand in de container, het pad op de pc, of null na een fout.</param>
@@ -242,6 +245,7 @@ public partial class MainWindow
         {
             if (AllTabs.FirstOrDefault(t => DocPage.Of(t.Core?.Source) is { } d && (d.Stored == file || d.OfficeStored == file)) is { } open) { await ShowTabAsync(open); return; }
             var kind = Recognise(file.Name, () => Files.Open(file));
+            if (Checkable(file.Name)) { await CheckProgramAsync(file); return; }
             if (kind is FileKind.Program or FileKind.Unknown)
             {
                 StatusText.Text = kind == FileKind.Program ? $"{file.Name} is a program. FreeW3 never starts programs; you can only export it."
@@ -251,7 +255,7 @@ public partial class MainWindow
             }
             if (kind == FileKind.Office)
             {
-                if (Office.Program is null) { StatusText.Text = $"FreeW3 needs LibreOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
+                if (Zeta.Program is null && Office.Program is null) { StatusText.Text = $"FreeW3 needs ZetaOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
                 if (await OpenTabAsync(null) is { } tab) await OpenOfficeAsync(tab, null, file);
                 return;
             }
