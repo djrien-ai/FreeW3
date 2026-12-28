@@ -2,6 +2,8 @@
 
 *Free privacy browser for Windows, from Basic to Pro.*
 
+**FreeW3 stands for a free World Wide Web. No crypto, no wallet, no token.**
+
 FreeW3 is a free privacy browser for Windows 10 and 11, built on Microsoft Edge WebView2. In **Basic** it is a calm, simple browser. In **Pro** you see and decide what goes over the network.
 
 > **This is a hobby project in beta.** Nobody has independently reviewed its security. Do not keep anything in it that you have no other copy of, and do not rely on it if your safety depends on it.

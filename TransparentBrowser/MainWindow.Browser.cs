@@ -508,7 +508,7 @@ public partial class MainWindow
     private async void ClearData_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, "Erase all cookies, cache and history of this browser, including those of the tools and Pro sessions? You will be signed out everywhere, including protected sites.",
-                "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                "Erase traces", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         await RunExclusiveAsync(async () =>
         {
             await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
