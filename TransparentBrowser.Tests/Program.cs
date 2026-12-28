@@ -702,12 +702,24 @@ Check("Scanner: verslag schoon", SafetyScan.Read(scLog + "Results Summary:\n----
 Check("Scanner: verslag met vondst", SafetyScan.Read(scLog + "Threat detected: Trojan:Win32/Proef, partially removed\n", scTime) is (ScanOutcome.Found, var scText) && scText.Contains("Trojan:Win32/Proef") && !scText.Contains("Oud"));
 Check("Scanner: afgebroken of oud telt niet als schoon", SafetyScan.Read(scLog, scTime).Item1 == ScanOutcome.Unknown && SafetyScan.Read(scLog + "No infection found.", scTime.AddDays(1)).Item1 == ScanOutcome.Unknown && SafetyScan.Read("", scTime).Item1 == ScanOutcome.Unknown);
 
-// Plaatsen voor de back-up.
-var bpRoot = Directory.CreateTempSubdirectory("fw3bp").FullName; foreach (var d in new[] { "od", "odw", "G/Mijn Drive", "G/.shortcut-targets-by-id", "G/Gedeelde drives" }) Directory.CreateDirectory(Path.Combine(bpRoot, d));
-var bpFound = BackupPlaces.Find(v => v switch { "OneDrive" or "OneDriveConsumer" => Path.Combine(bpRoot, "od"), "OneDriveCommercial" => Path.Combine(bpRoot, "odw"), _ => null }, [Path.Combine(bpRoot, "G")], bpRoot);
-Check("Back-up: OneDrive en Google Drive gevonden", bpFound.Select(p => p.Name).SequenceEqual(["OneDrive", "OneDrive (work or school)", "Google Drive"]) && bpFound[2].Folder.EndsWith("Mijn Drive"));
-Check("Back-up: niets verzonnen", BackupPlaces.Find(_ => null, [], bpRoot).Count == 0);
-var bpOne = BackupPlaces.FileIn(bpRoot, new(2026, 12, 28)); File.WriteAllText(bpOne, ""); Check("Back-up: oudere blijft staan", bpOne.EndsWith("FreeW3-backup-2026-12-28.fw3back") && BackupPlaces.FileIn(bpRoot, new(2026, 12, 28)).EndsWith("-28-2.fw3back")); Directory.Delete(bpRoot, true);
+// Koppelingen: aanmelden, en tegen een nagebootste dienst zetten, tonen, halen en wissen.
+var clApps = new CloudApps("gid", "gs", "mid"); var clAsk = new CloudSignIn(CloudKind.Google, clApps); var clState = System.Text.RegularExpressions.Regex.Match(clAsk.Address, "state=([^&]+)").Groups[1].Value;
+Check("Koppeling: zo weinig mogelijk toegang", clAsk.Address.Contains(Uri.EscapeDataString("https://www.googleapis.com/auth/drive.file") + "&") && clAsk.Address.Contains("code_challenge_method=S256") && new CloudSignIn(CloudKind.OneDrive, clApps).Address.Contains("Files.ReadWrite.AppFolder%20offline_access"));
+Check("Koppeling: alleen het antwoord op onze vraag telt", clAsk.Take("https://kwaad.be/?code=1") is null && clAsk.Take(clAsk.Return + "?code=abc&state=anders") is (null, not null) && clAsk.Take($"{clAsk.Return}?state={clState}&code=a%2Fb") is ("a/b", null) && clAsk.Take($"{clAsk.Return}?state={clState}&error=access_denied") is (null, "You did not give permission."));
+Check("Koppeling: server zonder https geweigerd", CloudClient.DavProblem("http://nas.local") is not null && CloudClient.DavProblem("https://jan:x@nas.be") is not null && CloudClient.DavProblem("https://cloud.be") is null && CloudClient.DavAddress("https://cloud.be", "jan b") == "https://cloud.be/remote.php/dav/files/jan%20b" && CloudClient.DavAddress("https://nas.be/dav/", "x") == "https://nas.be/dav");
+var clFolder = Directory.CreateTempSubdirectory("fw3cl").FullName; var clData = new byte[12_000_000]; Random.Shared.NextBytes(clData); File.WriteAllBytes(Path.Combine(clFolder, "in"), clData);
+foreach (var kind in Enum.GetValues<CloudKind>())
+{
+    var fake = new FakeCloud(); int renewed = 0; var link = new CloudLink { Kind = kind, Account = "jan", Secret = "oud", Address = "https://dav.test/map" };
+    using var http = new HttpClient(fake); var client = new CloudClient(http, link, clApps, () => renewed++); var none = new Progress<double>();
+    await client.UploadAsync(Path.Combine(clFolder, "in"), "a b.fw3back", none, default);
+    var list = await client.ListAsync(default); await client.DownloadAsync(list[0], Path.Combine(clFolder, "uit"), none, default);
+    Check($"Koppeling {kind}: heen en terug gelijk", list is [{ Name: "a b.fw3back", Size: 12_000_000 }] && File.ReadAllBytes(Path.Combine(clFolder, "uit")).AsSpan().SequenceEqual(clData));
+    Check($"Koppeling {kind}: sleutel nooit naar een ander adres", !fake.Leaked && (kind != CloudKind.OneDrive || link.Secret == "nieuw" && renewed == 1));
+    fake.Short = true; bool caught = false; try { await client.UploadAsync(Path.Combine(clFolder, "in"), "half.fw3back", none, default); } catch (InvalidDataException) { caught = true; } Check($"Koppeling {kind}: onvolledig is geen back-up", caught); fake.Short = false;
+    await client.DeleteAsync(list[0], default); Check($"Koppeling {kind}: gewist", (await client.ListAsync(default)).All(f => f.Name != "a b.fw3back"));
+}
+Directory.Delete(clFolder, true);
 
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");

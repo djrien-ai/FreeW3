@@ -162,6 +162,9 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
     public static string? DavProblem(string address) => !Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Host.Length == 0 ? "Type the full address, starting with https://."
         : uri.Scheme != "https" ? "Use an address that starts with https://. Otherwise your password travels in the open." : uri.UserInfo.Length > 0 || uri.Query.Length > 0 ? "Type the address without a name, password or question mark." : null;
 
+    /// <summary>Alleen de naam van een Nextcloud is genoeg; de rest van het adres vullen we zelf aan.</summary>
+    public static string DavAddress(string address, string user) => new Uri(address) is { AbsolutePath: "/" } uri ? $"{uri.GetLeftPart(UriPartial.Authority)}/remote.php/dav/files/{Uri.EscapeDataString(user)}" : address.TrimEnd('/');
+
     private string DavRoot => link.Address.TrimEnd('/') + "/" + Uri.EscapeDataString(DavFolder) + "/";
 
     public async Task<string> AccountAsync(CancellationToken stop)
@@ -218,11 +221,12 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
     public async Task UploadAsync(string file, string name, IProgress<double> progress, CancellationToken stop)
     {
         await using var data = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long length = data.Length; // Na het versturen sluit .NET het bestand zelf.
         if (link.Kind == CloudKind.WebDav)
         {
             // Eerst onder een andere naam: wat er half staat, ziet er nooit uit als een back-up.
             var part = DavRoot + Uri.EscapeDataString(name + ".part");
-            var body = new StreamContent(new Counted(data, progress)); body.Headers.ContentLength = data.Length;
+            var body = new StreamContent(new Counted(data, progress)); body.Headers.ContentLength = length;
             (await SendAsync(HttpMethod.Put, part, body, stop)).Dispose();
             (await SendAsync(new("MOVE"), part, null, stop, r => { r.Headers.Add("Destination", DavRoot + Uri.EscapeDataString(name)); r.Headers.Add("Overwrite", "F"); })).Dispose();
         }
@@ -241,7 +245,7 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
             }
             if (!place.StartsWith("https://")) throw new InvalidDataException("The service gave an address without https.");
             var buffer = new byte[Piece];
-            for (long at = 0; at < data.Length;)
+            for (long at = 0; at < length;)
             {
                 data.Position = at;
                 int count = await data.ReadAtLeastAsync(buffer, buffer.Length, false, stop);
@@ -249,7 +253,7 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
                 {
                     // Dit adres is zelf de sleutel; ons toegangsbewijs hoeft er niet bij.
                     using var put = new HttpRequestMessage(HttpMethod.Put, place) { Content = new ByteArrayContent(buffer, 0, count) };
-                    put.Content.Headers.ContentRange = new(at, at + count - 1, data.Length);
+                    put.Content.Headers.ContentRange = new(at, at + count - 1, length);
                     try
                     {
                         using var answer = await http.SendAsync(put, stop);
@@ -259,11 +263,11 @@ public sealed class CloudClient(HttpClient http, CloudLink link, CloudApps apps,
                     catch (HttpRequestException) when (turn < 5) { }
                     await Task.Delay(1000 * turn, stop);
                 }
-                progress.Report((double)(at += count) / data.Length);
+                progress.Report((double)(at += count) / length);
             }
         }
         // Pas gelukt als het daar ook echt volledig staat.
-        if ((await ListAsync(stop)).FirstOrDefault(f => f.Name == name)?.Size != data.Length) throw new InvalidDataException("The backup did not arrive completely.");
+        if ((await ListAsync(stop)).FirstOrDefault(f => f.Name == name)?.Size != length) throw new InvalidDataException("The backup did not arrive completely.");
     }
 
     private string PlaceOf(CloudFile file) => link.Kind switch

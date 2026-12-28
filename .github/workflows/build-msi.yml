@@ -73,10 +73,12 @@ jobs:
           if (-not (Test-Path publish\THIRD-PARTY-LICENSES.txt)) { throw "Third-party licenses missing" }
 
       - name: Install WiX Toolset
-        run: dotnet tool install --global wix --version 5.0.2
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
 
       - name: Build MSI
-        run: wix build .\installer\Product.wxs -arch x64 -d PublishDir="${{ github.workspace }}\publish" -d IconFile="${{ github.workspace }}\TransparentBrowser\app.ico" -o ".\${{ env.MSI_NAME }}.msi"
+        run: wix build .\installer\Product.wxs -ext WixToolset.UI.wixext -arch x64 -d PublishDir="${{ github.workspace }}\publish" -d IconFile="${{ github.workspace }}\TransparentBrowser\app.ico" -o ".\${{ env.MSI_NAME }}.msi"
 
       - name: Test install and uninstall
         shell: pwsh

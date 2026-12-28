@@ -15,6 +15,8 @@ public partial class MainWindow
     private static void StopInner(BrowserTab tab)
     {
         if (tab.Inner is PlayerPage player) player.Stop();
+        if (tab.Inner is ScanPage scan) scan.Stop();
+        if (tab.Inner is ConnectionsPage cloud) cloud.Stop();
         if (tab.Inner is IrcPage irc) irc.Stop();
         if (tab.Inner is SshPage ssh) ssh.Stop();
     }

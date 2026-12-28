@@ -18,7 +18,7 @@
     <Compile Include="..\TransparentBrowser\Transfer.cs" />
     <Compile Include="..\TransparentBrowser\Disguise.cs" />
     <Compile Include="..\TransparentBrowser\KeptTabs.cs" />
-    <Compile Include="..\TransparentBrowser\BackupPlaces.cs" />
+    <Compile Include="..\TransparentBrowser\CloudLinks.cs" />
     <Compile Include="..\TransparentBrowser\SafetyScan.cs" />
     <Compile Include="..\TransparentBrowser\SetupChoice.cs" />
     <Compile Include="..\TransparentBrowser\SiteRights.cs" />

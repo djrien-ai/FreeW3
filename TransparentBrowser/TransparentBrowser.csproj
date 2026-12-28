@@ -29,6 +29,7 @@
     <Content Include="terminal\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="pdfjs\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="hide.js" LogicalName="hide.js" />
+    <EmbeddedResource Include="cloud.json" LogicalName="cloud.json" />
     <EmbeddedResource Include="shield.js" LogicalName="shield.js" />
   </ItemGroup>
 </Project>

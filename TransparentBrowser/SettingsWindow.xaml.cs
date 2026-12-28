@@ -104,6 +104,7 @@ public partial class SettingsWindow : Window
     public string After { get; private set; } = "";
     private void LockSet_Click(object sender, RoutedEventArgs e) { After = "slot"; Close(); }
     private void LockRemove_Click(object sender, RoutedEventArgs e) { After = "slotaf"; Close(); }
+    private void Connections_Click(object sender, RoutedEventArgs e) { After = "koppel"; Close(); }
     private void ScanPc_Click(object sender, RoutedEventArgs e) { After = "scan"; Close(); }
     private void Backup_Click(object sender, RoutedEventArgs e) { After = "backup"; Close(); }
     private void Restore_Click(object sender, RoutedEventArgs e) { After = "herstel"; Close(); }

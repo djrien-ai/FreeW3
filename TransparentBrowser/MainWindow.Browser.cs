@@ -198,7 +198,7 @@ public partial class MainWindow
         core.WebResourceRequested += (_, args) => Core_WebResourceRequested(tab, core, args);
         core.NavigationStarting += (_, args) =>
         {
-            if (AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
             DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
