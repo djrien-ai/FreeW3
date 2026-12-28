@@ -1,9 +1,10 @@
 on: push
 jobs:
   p:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm i @browsermt/bergamot-translator@0.4.9 && echo '{"type":"commonjs"}' > node_modules/@browsermt/bergamot-translator/worker/package.json && node p.mjs | sed -n '/etag/,$p'
+      - shell: powershell
+        run: .\p.ps1
+        env: { GH_TOKEN: "${{ github.token }}" }
