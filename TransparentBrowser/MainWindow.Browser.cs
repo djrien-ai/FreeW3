@@ -170,6 +170,7 @@ public partial class MainWindow
         // Ook de terminal draait op de motor en zou hem anders openhouden.
         bool terminals = false;
         foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.Connected) { page.Stop("The browser engine restarted. Connect again."); terminals = true; }
+        if (_translator?.Running == true) { _translator.Stop("The browser engine restarted."); terminals = true; }
         _consent?.Close();
         if (views.Count > 0) await WipeAsync();
         SuspendTabs();
@@ -200,6 +201,7 @@ public partial class MainWindow
         {
             if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
             if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
+            LeaveTranslation(tab);
             DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
@@ -215,7 +217,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); OfferTranslation(tab, core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
@@ -233,6 +235,7 @@ public partial class MainWindow
                 Log.FileOnly($"Page not loaded: {(failed.IsFile ? "a file" : failed.Host)} ({args.WebErrorStatus})");
             }
             if (args.IsSuccess) tab.LoggedFailure = "";
+            if (args.IsSuccess) FollowTranslation(tab, core);
             if (tab == _tab) ShowBasics();
             if (tab == _tab) ShowDocBar();
             if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"

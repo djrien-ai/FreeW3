@@ -756,6 +756,40 @@ Check("Download: tabblad weg, server kan in stukken", (await Hand(dlFirst, true)
 Check("Download: tabblad weg, opnieuw en het begin overslaan", (await Hand(dlFirst, false))!.AsSpan().SequenceEqual(dlFirst));
 Check("Download: begin is anders, dus niet aan elkaar plakken", await Hand(dlData[1..100_001], false) is null);
 
+// Vertalen.
+string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });
+List<LanguagePair> Lang(params string[] records) => LanguageCatalog.Read($$"""{"data":[{{string.Join(',', records)}}]}""");
+var lgAll = Lang(Rec("nl", "en", "model", "1.0"), Rec("nl", "en", "lex", "1.0"), Rec("nl", "en", "vocab", "1.0"), Rec("nl", "en", "model", "10.0"), Rec("nl", "en", "lex", "10.0"), Rec("nl", "en", "vocab", "10.0"), Rec("nl", "en", "model", "11.0a1"), Rec("nl", "en", "model", "12.0"),
+    Rec("en", "zh-Hans", "model", "2.2"), Rec("en", "zh-Hans", "lex", "2.2"), Rec("en", "zh-Hans", "srcvocab", "2.2"), Rec("en", "zh-Hans", "trgvocab", "2.2"), Rec("ru", "en", "model", "2.1", "env.appinfo.OS == 'Android'"), Rec("ru", "en", "lex", "2.1", "env.appinfo.OS == 'Android'"), Rec("ru", "en", "vocab", "2.1", "env.appinfo.OS == 'Android'"),
+    Rec("ru", "en", "model", "2.0", "env.appinfo.OS != 'Android'"), Rec("ru", "en", "lex", "2.0", "env.appinfo.OS != 'Android'"), Rec("ru", "en", "vocab", "2.0", "env.appinfo.OS != 'Android'"), Rec("../x", "en", "model", "1.0"), Rec("de", "en", "model", "1.0", "", "kort"));
+Check("Vertalen: nieuwste volledige versie", lgAll.Single(p => p.From == "nl").Version == "10.0" && lgAll.Single(p => p.From == "ru").Version == "2.0" && lgAll.Count == 3 && lgAll.Single(p => p.To == "zh-Hans").Parts.Count == 4);
+Check("Vertalen: met Engels ertussen", LanguageCatalog.Path(lgAll, "nl", "zh-Hans") is [{ To: "en" }, { From: "en" }] && LanguageCatalog.Path(lgAll, "nl", "en")!.Count == 1 && LanguageCatalog.Path(lgAll, "en", "nl") is null && LanguageCatalog.Path(lgAll, "nl", "nl") is null);
+Check("Vertalen: taalcodes", LanguageCatalog.Plain("nl-BE") == "nl" && LanguageCatalog.Plain("zh-TW") == "zh-Hant" && LanguageCatalog.Plain("no") == "nb" && LanguageCatalog.Plain("<x>") == "" && LanguageCatalog.NameOf("nl") == "Dutch");
+foreach (var (code, text) in new[] { ("nl", "De regering heeft gisteren beslist dat er een nieuwe wet komt voor het verkeer in de stad, en dat is niet naar de zin van iedereen."), ("en", "The government decided yesterday that there will be a new law for traffic in the city, and that is not to the liking of everyone."),
+    ("de", "Die Regierung hat gestern beschlossen, dass es ein neues Gesetz für den Verkehr in der Stadt geben wird, und das ist nicht nach jedermanns Geschmack."), ("fr", "Le gouvernement a décidé hier qu'il y aura une nouvelle loi pour la circulation dans la ville, et ce n'est pas du goût de tous les habitants."),
+    ("es", "El gobierno decidió ayer que habrá una nueva ley para el tráfico en la ciudad, y eso no es del agrado de todos los que viven por allí."), ("ja", "政府は昨日、新しい法律を作ると決めました。"), ("zh-Hans", "政府昨天决定制定新的交通法律。"), ("uk", "Уряд учора вирішив, що буде новий закон для руху в місті."), ("ru", "Правительство вчера решило, что будет новый закон.") })
+    Check($"Vertalen: herkent {code}", LanguageGuess.Of(text) == code && LanguageGuess.Of(text, code == "nl" ? "en" : code) == code);
+Check("Vertalen: te weinig tekst, dan telt wat de pagina zegt", LanguageGuess.Of("Welkom", "fr-FR") == "fr" && LanguageGuess.Of("12 34") == "");
+var lgRoot = Directory.CreateTempSubdirectory("fw3taal").FullName; var lgKit = new LanguageKit(lgRoot); var lgNet = new LanguageServer();
+using (var http = new HttpClient(lgNet))
+{
+    var none = new Progress<(string, double)>(_ => { });
+    await lgKit.AddAsync(http, (await lgKit.AllAsync(http, default)).Where(p => p.Key == "nl_en"), none, default);
+    Check("Vertalen: taal toegevoegd en nagekeken", lgKit.Pairs is [("nl", "en", "1.0")] && File.ReadAllText(lgKit.Find("nl_en", "model")!) == "nl_en model 1.0" && lgKit.Find("nl_en", "../talen.json") is null && lgKit.Find("nl_en", "talen.json") is null);
+    await lgKit.AddAsync(http, (await lgKit.AllAsync(http, default)).Where(p => p.Key == "en_fr"), none, default); int lgBefore = lgNet.Fetched;
+    Check("Vertalen: tweede taal erbij, de eerste blijft", lgKit.Pairs.Count == 2 && lgBefore == 6 && lgKit.Find("nl_en", "lex") is not null);
+    Check("Vertalen: niets nieuws, dan niets ophalen", !await lgKit.UpdateAsync(http, none, default) && lgNet.Fetched == lgBefore);
+    lgNet.New = "2.0"; Check("Vertalen: update haalt alleen wat veranderde", await lgKit.UpdateAsync(http, none, default) && lgNet.Fetched == lgBefore + 3 && lgKit.Pairs.Single(p => p.From == "nl").Version == "2.0" && File.ReadAllText(lgKit.Find("nl_en", "model")!) == "nl_en model 2.0" && lgKit.Find("en_fr", "vocab") is not null);
+    lgNet.New = "3.0"; lgNet.Wrong = true; bool lgCaught = false; try { await lgKit.UpdateAsync(http, none, default); } catch (InvalidDataException) { lgCaught = true; } Check("Vertalen: foute controlesom, de oude taal blijft", lgCaught && lgKit.Pairs.Single(p => p.From == "nl").Version == "2.0" && lgKit.Find("nl_en", "model") is not null);
+    lgKit.Remove("nl", "en"); Check("Vertalen: één taal weg", lgKit.Pairs is [("en", "fr", "1.0")] && !Directory.Exists(Path.Combine(lgKit.Folder, "nl_en")) && lgKit.Version == "en_fr 1.0"); lgKit.Remove("en", "fr"); Check("Vertalen: laatste taal weg", lgKit.Version is null);
+}
+Directory.Delete(lgRoot, true);
+var deepl = new OnlineTranslator(OnlineKind.DeepL, "12345678-abcd-abcd-abcd-1234567890ab:fx", ""); var libre = new OnlineTranslator(OnlineKind.LibreTranslate, "", "https://vertaal.example/");
+var deeplAsk = deepl.Ask("zh-Hant", "en", ["a", "b"]); var deeplBody = await deeplAsk.Content!.ReadAsStringAsync();
+Check("Vertalen: vraag aan DeepL", deeplAsk.RequestUri!.Host == "api-free.deepl.com" && deeplBody.Contains("\"ZH\"") && deeplBody.Contains("EN-GB") && !deeplAsk.RequestUri.Query.Contains("1234") && (deepl with { Key = "x" }).Ask("nl", "en", []).RequestUri!.Host == "api.deepl.com");
+Check("Vertalen: antwoorden", deepl.Read("{\"translations\":[{\"text\":\"x\"},{\"text\":\"y\"}]}", 2)[1] == "y" && libre.Read("{\"translatedText\":[\"x\"]}", 1)[0] == "x" && libre.Ask("nl", "en", ["a"]).RequestUri!.ToString() == "https://vertaal.example/translate");
+Check("Vertalen: alleen veilige adressen", OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "http://vertaal.example") is not null && OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "http://192.168.1.5:5000") is null && OnlineTranslator.Problem(OnlineKind.LibreTranslate, "", "https://a@b.be") is not null && OnlineTranslator.Problem(OnlineKind.DeepL, "kort", "") is not null);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");

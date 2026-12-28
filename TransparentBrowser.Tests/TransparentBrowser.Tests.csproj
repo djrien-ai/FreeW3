@@ -11,6 +11,8 @@
     <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
+    <Compile Include="..\TransparentBrowser\Languages.cs" />
+    <Compile Include="..\TransparentBrowser\OnlineTranslate.cs" />
     <Compile Include="..\TransparentBrowser\Scrypt.cs" />
     <Compile Include="..\TransparentBrowser\Vault.cs" />
     <Compile Include="..\TransparentBrowser\Secrets.cs" />

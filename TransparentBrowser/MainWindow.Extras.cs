@@ -33,6 +33,7 @@ public partial class MainWindow
         Add("Open file from PC…", "Ctrl+O", AskOpenFile);
         Add("Files in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
+        Add("Translate page", "Ctrl+Shift+Y", ShowTranslateBar);
         Add("Passwords", "", () => _ = ShowPasswordsAsync());
         Add("SSH terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
@@ -92,6 +93,8 @@ public partial class MainWindow
     private void StopDirect()
     {
         _signInStop?.Cancel();
+        _addingLanguage?.Cancel();
+        foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }
         foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); }
     }
 
