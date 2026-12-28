@@ -1,0 +1,212 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+
+namespace TransparentBrowser;
+
+/// <summary>Sandboxie Classic: een programma draaien terwijl alles wat het schrijft in een aparte map terechtkomt. Werkt ook op Windows Home.</summary>
+public sealed class Isolation(string root) : Component(root)
+{
+    private const string Feed = "https://api.github.com/repos/sandboxie-plus/Sandboxie/releases/latest", Box = "FreeW3Check";
+    private static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Sandboxie");
+    private static string Start => Path.Combine(Home, "Start.exe");
+
+    public override string Name => "Sandboxie";
+    public override string Text => "Runs a downloaded program in isolation, so you can see what it does before you trust it. Adds a driver to Windows, so Windows asks for administrator rights.";
+    public override string Size => "about 3 MB";
+    public override string Publisher => "NOVASYNC LABS PTE. LTD.";
+    public override string? Program => File.Exists(Start) ? Start : null;
+
+    public static (string Version, string Url, string Sums)? Newest(string json)
+    {
+        try
+        {
+            using var data = JsonDocument.Parse(json);
+            string? One(string pattern) => data.RootElement.GetProperty("assets").EnumerateArray().Select(a => a.GetProperty("browser_download_url").GetString() ?? "").FirstOrDefault(u => Regex.IsMatch(u, "^https://github\\.com/sandboxie-plus/Sandboxie/releases/download/[^/]+/" + pattern + "$"));
+            return One(@"Sandboxie-Classic-x64-v[\d.]+\.exe") is { } url && One(@"sha256-checksums\.txt") is { } sums ? (Regex.Match(url, @"-v([\d.]+)\.exe$").Groups[1].Value, url, sums) : null;
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
+    }
+
+    protected override async Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop)
+    {
+        if (RuntimeInformation.OSArchitecture != Architecture.X64) throw new InvalidDataException("Sandboxie Classic only works on 64-bit Intel and AMD PCs.");
+        var (version, url, sums) = Newest(await TextAsync(http, Feed, stop)) ?? throw new InvalidDataException("There is no version of Sandboxie Classic to be found now.");
+        return (version, url, TorSuite.SumOf(await FollowAsync(http, sums, stop), Path.GetFileName(url)) ?? throw new InvalidDataException("The Sandboxie checksum is missing."));
+    }
+
+    private static async Task<string> FollowAsync(HttpClient http, string url, CancellationToken stop)
+    {
+        using var answer = await http.GetAsync(url, stop); // GitHub stuurt door naar zijn opslag; https blijft https.
+        answer.EnsureSuccessStatusCode();
+        return await answer.Content.ReadAsStringAsync(stop);
+    }
+
+    protected override async Task UnpackAsync(string package, string folder, CancellationToken stop)
+    {
+        await ElevatedAsync(package, "/S /install", stop);
+        for (int i = 0; i < 30 && Program is null; i++) await Task.Delay(1000, stop);
+        if (Program is null) throw new InvalidDataException("Sandboxie was not installed.");
+    }
+
+    private static async Task ElevatedAsync(string program, string arguments, CancellationToken stop)
+    {
+        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = true, Verb = "runas" }) ?? throw new InvalidOperationException("Windows did not start the installer.");
+        await process.WaitForExitAsync(stop);
+    }
+
+    /// <summary>Sandboxie heeft zijn eigen verwijderprogramma; dat vraagt zelf om bevestiging.</summary>
+    public override void Remove()
+    {
+        var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Installer", "SandboxieInstall64.exe");
+        if (Program is not null && File.Exists(own)) Process.Start(new ProcessStartInfo(own, "/remove") { UseShellExecute = true, Verb = "runas" })?.Dispose();
+        base.Remove();
+    }
+
+    // ---- Draaien ----
+
+    private static string BoxFolder => Path.Combine(Path.GetPathRoot(Environment.SystemDirectory)!, "Sandbox", "FreeW3-" + Environment.UserName, Box);
+
+    private static async Task<int> CallAsync(string program, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Sandboxie does not answer.");
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        await process.WaitForExitAsync(limit.Token);
+        return process.ExitCode;
+    }
+
+    /// <summary>Zonder internet, zonder echte beheerdersrechten en zonder je documenten of de gegevens van browsers.</summary>
+    private static async Task PrepareAsync(string data, bool internet)
+    {
+        var ini = Path.Combine(Home, "SbieIni.exe");
+        async Task Set(string how, string key, string value) { if (await CallAsync(ini, how, Box, key, value) != 0) throw new InvalidOperationException("Sandboxie does not accept the settings. Was it changed to accept them only from an administrator?"); }
+        foreach (var (key, value) in new[] { ("Enabled", "y"), ("ConfigLevel", "10"), ("AutoRecover", "n"), ("AutoDelete", "n"), ("BlockNetworkFiles", "y"), ("DropAdminRights", "y"), ("FakeAdminRights", "y"), ("NotifyInternetAccessDenied", "n"), ("FileRootPath", BoxFolder), ("BorderColor", "#00E5FF,ttl,4") }) await Set("set", key, value);
+        var closed = new List<string> { data, "%Personal%", "%Desktop%", "%My Pictures%", "%My Video%", "%My Music%", "%UserProfile%\\Downloads", "%UserProfile%\\.ssh", "%UserProfile%\\OneDrive*", "%AppData%\\Mozilla", "%AppData%\\Thunderbird", "%Local AppData%\\Google\\Chrome", "%Local AppData%\\Microsoft\\Edge", "%Local AppData%\\BraveSoftware", "%AppData%\\Microsoft\\Credentials", "%Local AppData%\\Microsoft\\Credentials" };
+        if (!internet) closed.Insert(0, "InternetAccessDevices");
+        for (int i = 0; i < closed.Count; i++) await Set(i == 0 ? "set" : "append", "ClosedFilePath", closed[i]);
+        await CallAsync(Start, "/reload");
+    }
+
+    /// <param name="data">De map van FreeW3 zelf: daar mag het programma zeker niet bij.</param>
+    public async Task RunAsync(string path, string data, bool internet)
+    {
+        await CleanAsync();
+        await PrepareAsync(data, internet);
+        bool msi = Path.GetExtension(path).Equals(".msi", StringComparison.OrdinalIgnoreCase);
+        var start = new ProcessStartInfo(Start) { UseShellExecute = false };
+        foreach (var part in msi ? new[] { $"/box:{Box}", "/silent", Path.Combine(Environment.SystemDirectory, "msiexec.exe"), "/i", path } : [$"/box:{Box}", "/silent", path]) start.ArgumentList.Add(part);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Sandboxie does not answer.");
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await process.WaitForExitAsync(limit.Token);
+        if (process.ExitCode != 0) throw new InvalidOperationException("The program did not start in isolation.");
+    }
+
+    public async Task<int> RunningAsync()
+    {
+        var start = new ProcessStartInfo(Start) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, ArgumentList = { $"/box:{Box}", "/listpids" } };
+        using var process = Process.Start(start)!;
+        var text = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return int.TryParse(text.Split('\n')[0].Trim(), out int count) ? count : 0;
+    }
+
+    /// <summary>Stopt alles in de afzondering, kijkt wat er veranderde en gooit het weg.</summary>
+    public async Task<List<Fact>> FinishAsync()
+    {
+        await CallAsync(Start, $"/box:{Box}", "/silent", "/terminate");
+        await Task.Delay(1500);
+        try { return await Task.Run(() => IsolationReport.Read(BoxFolder)); }
+        finally { await CleanAsync(); }
+    }
+
+    public async Task CleanAsync()
+    {
+        if (Program is null || !Directory.Exists(BoxFolder)) return;
+        await CallAsync(Start, $"/box:{Box}", "/silent", "/terminate");
+        await CallAsync(Start, $"/box:{Box}", "/silent", "delete_sandbox_silent");
+        for (int i = 0; i < 40 && Directory.Exists(BoxFolder); i++) await Task.Delay(500);
+        if (Directory.Exists(BoxFolder)) throw new IOException("The isolation could not be emptied. Close the program and try again.");
+    }
+}
+
+/// <summary>Leest wat een programma in de afzondering achterliet.</summary>
+public static class IsolationReport
+{
+    /// <summary>Van de map in de afzondering terug naar waar het op je pc zou staan.</summary>
+    public static string Real(string relative)
+    {
+        var parts = relative.Split('\\');
+        if (parts.Length > 2 && parts[0].Equals("drive", StringComparison.OrdinalIgnoreCase)) return $"{parts[1]}:\\{string.Join('\\', parts[2..])}";
+        if (parts.Length > 2 && parts[0].Equals("user", StringComparison.OrdinalIgnoreCase)) return (parts[1].ToLowerInvariant() switch { "all" => "C:\\ProgramData", "public" => "C:\\Users\\Public", _ => "%UserProfile%" }) + "\\" + string.Join('\\', parts[2..]);
+        return relative;
+    }
+
+    public static List<Fact> Judge(IReadOnlyList<string> files, IReadOnlyList<(string Key, string Name, string Value)> registry, string hosts)
+    {
+        var facts = new List<Fact>();
+        string Some(IEnumerable<string> list) { var all = list.Distinct(StringComparer.OrdinalIgnoreCase).ToList(); return string.Join(", ", all.Take(6)) + (all.Count > 6 ? $" and {all.Count - 6} more" : ""); }
+        void Add(string name, IEnumerable<string> found) { var list = found.ToList(); if (list.Count > 0) facts.Add(new(name, Some(list), true)); }
+        bool Key(string key, string pattern) => Regex.IsMatch(key, pattern, RegexOptions.IgnoreCase);
+        Add("Starts with Windows", registry.Where(r => Key(r.Key, @"\\CurrentVersion\\(Run|RunOnce|RunServices|Policies\\Explorer\\Run)$")).Select(r => $"{r.Name} ({r.Value})").Concat(files.Where(f => f.Contains(@"\Start Menu\Programs\Startup\", StringComparison.OrdinalIgnoreCase) && !f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase))));
+        // Windows zelf laat sporen achter bij eigen diensten; een nieuwe dienst heeft een programma en een soort.
+        Add("Background services", registry.Where(r => r.Name.Equals("ImagePath", StringComparison.OrdinalIgnoreCase) && Key(r.Key, @"\\Services\\[^\\]+$") && registry.Any(o => o.Key == r.Key && o.Name.Equals("Type", StringComparison.OrdinalIgnoreCase))).Select(r => $"{r.Key[(r.Key.LastIndexOf('\\') + 1)..]} ({r.Value})"));
+        Add("Drivers", files.Where(f => f.EndsWith(".sys", StringComparison.OrdinalIgnoreCase)));
+        Add("Scheduled tasks", files.Where(f => Key(f, @"\\Windows\\System32\\Tasks\\")));
+        Add("Changes in how Windows starts programs", registry.Where(r => Key(r.Key, @"\\Image File Execution Options\\") && r.Name.Equals("Debugger", StringComparison.OrdinalIgnoreCase) || Key(r.Key, @"\\Winlogon$") && r.Name.ToLowerInvariant() is "shell" or "userinit" || r.Name.Equals("AppInit_DLLs", StringComparison.OrdinalIgnoreCase) && r.Value.Length > 0).Select(r => $"{r.Name} ({r.Value})"));
+        Add("Changes in security", registry.Where(r => Key(r.Key, @"\\(Windows Defender|WindowsFirewall|FirewallPolicy|SystemCertificates\\(Root|AuthRoot)\\Certificates)(\\|$)") && r.Name.Length > 0 || r.Name.Equals("EnableLUA", StringComparison.OrdinalIgnoreCase)).Select(r => $"{r.Key[(r.Key.LastIndexOf('\\') + 1)..]}: {r.Name}"));
+        Add("Changes the address book of Windows (hosts)", hosts.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')));
+        Add("Programs in the Windows folder", files.Where(f => Key(f, @"^[A-Z]:\\Windows\\") && !Key(f, @"\\Windows\\(Installer|Temp|Logs|assembly|WinSxS|Prefetch|Microsoft\.NET)\\") && Key(f, @"\.(exe|dll|scr|bat|cmd|ps1|vbs)$")));
+        var programs = files.Where(f => Key(f, @"\.(exe|dll|scr|com)$")).ToList();
+        var places = files.Select(f => f[..Math.Max(f.LastIndexOf('\\'), 0)]).Where(f => !Key(f, @"\\(Temp|Prefetch|INetCache|WebCache)(\\|$)")).GroupBy(f => string.Join('\\', f.Split('\\').Take(4)), StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => g.Key);
+        facts.Add(new("Files", files.Count == 0 ? "It wrote no files" : $"{files.Count} files, {programs.Count} of them programs or parts of programs. Mostly in {Some(places.Take(4))}"));
+        return facts;
+    }
+
+    public static List<Fact> Read(string box)
+    {
+        if (!Directory.Exists(box)) return [new("Files", "It left nothing behind")];
+        var files = new List<string>();
+        foreach (var part in new[] { "drive", "user" })
+            if (Directory.Exists(Path.Combine(box, part)))
+                files.AddRange(Directory.EnumerateFiles(Path.Combine(box, part), "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Take(100_000).Select(f => Real(Path.GetRelativePath(box, f))));
+        var system = Path.GetPathRoot(Environment.SystemDirectory)![..1];
+        var hosts = Path.Combine(box, "drive", system, "Windows", "System32", "drivers", "etc", "hosts");
+        return Judge(files, Registry(Path.Combine(box, "RegHive")), NewLines(hosts, Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts")));
+    }
+
+    /// <summary>Alleen wat erbij kwam: jouw eigen regels tellen niet.</summary>
+    private static string NewLines(string changed, string real)
+    {
+        if (!File.Exists(changed)) return "";
+        var known = File.Exists(real) ? File.ReadAllLines(real).Select(l => l.Trim()).ToHashSet() : [];
+        return string.Join('\n', File.ReadAllLines(changed).Where(l => !known.Contains(l.Trim())));
+    }
+
+    /// <summary>Het register van de afzondering is een los bestand. Windows opent dat voor ons alleen, zonder het in het echte register te hangen.</summary>
+    private static List<(string, string, string)> Registry(string hive)
+    {
+        var found = new List<(string, string, string)>();
+        if (!File.Exists(hive) || RegLoadAppKey(hive, out nint handle, 0x20019, 0, 0) != 0) return found;
+        using var root = RegistryKey.FromHandle(new SafeRegistryHandle(handle, true));
+        void Walk(RegistryKey key, string path, int depth)
+        {
+            foreach (var name in key.GetValueNames())
+                found.Add((path, name, key.GetValue(name, "", RegistryValueOptions.DoNotExpandEnvironmentNames) switch { byte[] => "", string[] many => string.Join(' ', many), var value => value?.ToString() ?? "" }));
+            if (depth > 40 || found.Count > 200_000) return;
+            foreach (var sub in key.GetSubKeyNames())
+                try { using var next = key.OpenSubKey(sub); if (next is not null) Walk(next, $"{path}\\{sub}", depth + 1); }
+                catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        }
+        Walk(root, "", 0);
+        return found;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegLoadAppKeyW")] private static extern int RegLoadAppKey(string file, out nint key, int access, int options, int reserved);
+}

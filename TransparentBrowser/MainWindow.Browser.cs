@@ -144,7 +144,8 @@ public partial class MainWindow
     {
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
-        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
+        bool isolated = AllTabs.Any(t => t.Inner is CheckPage { Running: true });
+        if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated) return;
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
@@ -152,6 +153,7 @@ public partial class MainWindow
         _consent?.Close();
         IsEnabled = false;
         StatusText.Text = "Erasing traces…";
+        if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
         await WipeAsync();
         SaveHistory();

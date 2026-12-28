@@ -186,7 +186,7 @@ public partial class MainWindow
     private async Task OpenComponentsAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is ComponentsPage) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
+        await OpenInnerAsync(new ComponentsPage([Zeta, Office, Vlc, Tor, Isolated], () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route), ShowDocBar), "Components");
     }
 
     // ---- Bewaren ----

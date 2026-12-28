@@ -129,7 +129,7 @@ public abstract class Component(string root)
         if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
     }
 
-    public void Remove()
+    public virtual void Remove()
     {
         if (Directory.Exists(Folder)) Directory.Delete(Folder, true);
     }

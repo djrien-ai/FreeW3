@@ -12,6 +12,9 @@
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
     <Compile Include="..\TransparentBrowser\Languages.cs" />
+    <Compile Include="..\TransparentBrowser\Isolation.cs" />
+    <Compile Include="..\TransparentBrowser\ProgramFacts.cs" />
+    <Compile Include="..\TransparentBrowser\VirusCheck.cs" />
     <Compile Include="..\TransparentBrowser\FavoriteCare.cs" />
     <Compile Include="..\TransparentBrowser\BookmarkSync.cs" />
     <Compile Include="..\TransparentBrowser\OnlineTranslate.cs" />

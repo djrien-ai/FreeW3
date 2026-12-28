@@ -794,6 +794,15 @@ using (var bmHttp = new HttpClient(bm))
     Check("Nextcloud: adres afgeleid", NextcloudBookmarks.BaseOf(bmLink.Address) == "https://cloud.test/sub" && NextcloudBookmarks.BaseOf("https://dav.test/map") is null);
 }
 
+// Programma's nakijken.
+var isoFacts = IsolationReport.Judge([@"C:\Program Files\Kwaad\a.exe", @"C:\Program Files\Kwaad\b.txt", @"C:\Windows\System32\x.dll", @"C:\Windows\Installer\1.msi", @"C:\Windows\System32\Tasks\Kwaad", @"%UserProfile%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\k.lnk"],
+    [(@"\user\current\software\Microsoft\Windows\CurrentVersion\Run", "Kwaad", "k.exe"), (@"\machine\System\CurrentControlSet\Services\KwaadSvc", "ImagePath", "k.exe"), (@"\machine\System\CurrentControlSet\Services\KwaadSvc", "Type", "16"), (@"\machine\System\CurrentControlSet\Services\MSIServer", "SBIE_CurrentState", "4"), (@"\machine\System\CurrentControlSet\Services\SbieSvc", "SandboxedServices", "x")], "1.2.3.4 bank.be");
+Check("Afzondering: alles wat opvalt", isoFacts.Where(f => f.Warn).Select(f => f.Name).SequenceEqual(["Starts with Windows", "Background services", "Scheduled tasks", "Changes the address book of Windows (hosts)", "Programs in the Windows folder"]) && isoFacts[1].Text == "KwaadSvc (k.exe)" && isoFacts[^1].Text.StartsWith("6 files, 2 of them"));
+Check("Afzondering: rustig programma", IsolationReport.Judge([@"C:\Program Files\Braaf\a.exe"], [], "# niets").All(f => !f.Warn) && IsolationReport.Real(@"user\all\X\a") == @"C:\ProgramData\X\a" && IsolationReport.Real(@"drive\D\a\b") == @"D:\a\b" && IsolationReport.Real(@"user\current\a") == @"%UserProfile%\a");
+string SbUrl(string f) => $"https://github.com/sandboxie-plus/Sandboxie/releases/download/v1.19.2/{f}"; string SbJson(params string[] urls) => System.Text.Json.JsonSerializer.Serialize(new { assets = urls.Select(u => new { browser_download_url = u }) });
+Check("Afzondering: alleen de echte Sandboxie", Isolation.Newest(SbJson(SbUrl("Sandboxie-Plus-x64-v1.19.2.exe"), SbUrl("Sandboxie-Classic-x64-v5.74.2.exe"), SbUrl("sha256-checksums.txt"))) is ("5.74.2", _, _) && Isolation.Newest(SbJson("https://kwaad.be/Sandboxie-Classic-x64-v5.74.2.exe", SbUrl("sha256-checksums.txt"))) is null);
+Check("Viruscheck: antwoorden", VirusCheck.Of(0) == VirusResult.Clean && VirusCheck.Of(1) == VirusResult.Clean && VirusCheck.Of(32768) == VirusResult.Found && VirusCheck.Of(0x4001) == VirusResult.Found && VirusCheck.NameOf("Threat                  : Virus:DOS/EICAR_Test_File\r\nResources") == "Virus:DOS/EICAR_Test_File");
+
 // Vertalen.
 string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });
 List<LanguagePair> Lang(params string[] records) => LanguageCatalog.Read($$"""{"data":[{{string.Join(',', records)}}]}""");

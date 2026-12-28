@@ -23,6 +23,7 @@ public partial class FavoritesPage
     private void Ask(string text, params (string Id, string Text, Action Do)[] choices)
     {
         CareText.Text = text;
+        StateText.Text = "";
         CareButtons.Children.Clear();
         foreach (var (id, label, action) in choices)
         {

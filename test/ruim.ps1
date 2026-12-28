@@ -75,6 +75,7 @@ Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item C:\
 $cert = New-SelfSignedCertificate -DnsName 'localhost' -CertStoreLocation Cert:\LocalMachine\My; $st = New-Object Security.Cryptography.X509Certificates.X509Store 'Root', 'LocalMachine'; $st.Open('ReadWrite'); $st.Add($cert); $st.Close()
 netsh http add sslcert ipport=0.0.0.0:8643 certhash=$($cert.Thumbprint) appid='{11111111-2222-3333-4444-555555555555}' | Out-Null
 $srv = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8613/'); $l.Prefixes.Add('https://localhost:8643/'); $l.Start(); $mark = [ordered]@{ 5 = @{ id = 5; url = 'https://localhost:8643/ginder'; title = 'Van ginder'; folders = @(3) } }; $map = [ordered]@{ 3 = @{ id = 3; title = 'Thuis'; parent_folder = -1; children = @() } }; $n = 20
+  function Boom($ouder) { ,@($map.Values | ? { $_.parent_folder -eq $ouder } | % { @{ id = $_.id; title = $_.title; parent_folder = $_.parent_folder; children = (Boom $_.id) } }) }
   while ($true) { $c = $l.GetContext(); $q = $c.Request; $a = $c.Response; $pad = $q.Url.AbsolutePath; $uit = ''; $a.ContentType = 'application/json'
     try {
       $in = (New-Object IO.StreamReader $q.InputStream, ([Text.Encoding]::UTF8)).ReadToEnd()
@@ -82,7 +83,7 @@ $srv = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://loc
       if ($pad -like '*/remote.php/*') { if ($q.HttpMethod -eq 'MKCOL') { $a.StatusCode = 201 } else { $a.StatusCode = 207; $uit = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"></d:multistatus>' } }
       elseif ($pad -like '*/rest/v2/*') {
         $deel = ($pad -replace '.*/v2/','').Split('/'); $o = if ($in) { $in | ConvertFrom-Json }
-        $data2 = if ($deel[0] -eq 'lock') { $null } elseif ($q.HttpMethod -eq 'GET' -and $deel[0] -eq 'folder') { @($map.Values) } elseif ($q.HttpMethod -eq 'GET') { @($mark.Values) }
+        $data2 = if ($deel[0] -eq 'lock') { $null } elseif ($q.HttpMethod -eq 'GET' -and $deel[0] -eq 'folder') { Boom -1 } elseif ($q.HttpMethod -eq 'GET') { @($mark.Values) }
         if ($q.HttpMethod -eq 'POST' -and $deel[0] -eq 'folder') { $n++; $map["$n"] = @{ id = $n; title = $o.title; parent_folder = $o.parent_folder; children = @() }; $uit = @{ status = 'success'; item = $map["$n"] } | ConvertTo-Json -Depth 5 }
         elseif ($q.HttpMethod -eq 'POST' -and $deel[0] -eq 'bookmark') { $n++; $mark["$n"] = @{ id = $n; url = $o.url; title = $o.title; folders = @($o.folders) }; $uit = @{ status = 'success'; item = $mark["$n"] } | ConvertTo-Json -Depth 5 }
         else { if ($q.HttpMethod -eq 'DELETE' -and $deel[0] -eq 'bookmark') { foreach ($k in @($mark.Keys)) { if ("$k" -eq $deel[1]) { $mark.Remove($k) } } }; $uit = @{ status = 'success'; data = @($data2) } | ConvertTo-Json -Depth 6 } }

@@ -19,6 +19,7 @@ public partial class MainWindow
         if (tab.Inner is ConnectionsPage cloud) cloud.Stop();
         if (tab.Inner is IrcPage irc) irc.Stop();
         if (tab.Inner is SshPage ssh) ssh.Stop();
+        if (tab.Inner is CheckPage check) _ = check.CloseAsync();
     }
 
     private void Apps_Click(object sender, RoutedEventArgs e)
