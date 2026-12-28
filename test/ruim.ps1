@@ -85,7 +85,7 @@ $srv = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://loc
         $data2 = if ($deel[0] -eq 'lock') { $null } elseif ($q.HttpMethod -eq 'GET' -and $deel[0] -eq 'folder') { @($map.Values) } elseif ($q.HttpMethod -eq 'GET') { @($mark.Values) }
         if ($q.HttpMethod -eq 'POST' -and $deel[0] -eq 'folder') { $n++; $map["$n"] = @{ id = $n; title = $o.title; parent_folder = $o.parent_folder; children = @() }; $uit = @{ status = 'success'; item = $map["$n"] } | ConvertTo-Json -Depth 5 }
         elseif ($q.HttpMethod -eq 'POST' -and $deel[0] -eq 'bookmark') { $n++; $mark["$n"] = @{ id = $n; url = $o.url; title = $o.title; folders = @($o.folders) }; $uit = @{ status = 'success'; item = $mark["$n"] } | ConvertTo-Json -Depth 5 }
-        else { if ($q.HttpMethod -eq 'DELETE' -and $deel[0] -eq 'bookmark') { foreach ($k in @($mark.Keys)) { if ("$k" -eq $deel[1]) { $mark.Remove($k) } } }; $uit = @{ status = 'success'; data = $data2 } | ConvertTo-Json -Depth 6 } }
+        else { if ($q.HttpMethod -eq 'DELETE' -and $deel[0] -eq 'bookmark') { foreach ($k in @($mark.Keys)) { if ("$k" -eq $deel[1]) { $mark.Remove($k) } } }; $uit = @{ status = 'success'; data = @($data2) } | ConvertTo-Json -Depth 6 } }
       elseif ($pad -eq '/weg') { $a.StatusCode = 404 } elseif ($pad -eq '/oud') { $a.StatusCode = 301; $a.RedirectLocation = 'https://localhost:8643/nieuw' } elseif ($pad -eq '/nee') { $a.StatusCode = 403 }
       else { $a.ContentType = 'text/html'; $uit = '<title>pagina</title>ok' }
       $b = [Text.Encoding]::UTF8.GetBytes("$uit"); $a.OutputStream.Write($b, 0, $b.Length); $a.Close() } catch { Add-Content C:\nc.txt "FOUT $_"; try { $a.Abort() } catch { } } } }
