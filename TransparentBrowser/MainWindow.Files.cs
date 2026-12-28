@@ -251,7 +251,7 @@ public partial class MainWindow
             }
             if (kind == FileKind.Office)
             {
-                if (Office.Program is null) { StatusText.Text = $"FreeW3 needs LibreOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
+                if (Zeta.Program is null && Office.Program is null) { StatusText.Text = $"FreeW3 needs ZetaOffice for {file.Name}. Click Add."; await OpenComponentsAsync(); return; }
                 if (await OpenTabAsync(null) is { } tab) await OpenOfficeAsync(tab, null, file);
                 return;
             }
