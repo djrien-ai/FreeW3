@@ -92,4 +92,4 @@ Say "leesbaar op schijf: $((Leesbaar | ? { $_ -notmatch 'monsters' }) -join ', '
 Bestanden; Kies 'brief.docx'; Click (Id (Main) 'ExportButton'); Dialoog 'Export to your PC' 'C:\uit-brief.docx'; sleep 2
 Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('C:\uit-brief.docx'); $l = New-Object IO.StreamReader ($z.Entries | ? { $_.FullName -eq 'word/document.xml' }).Open(); $x = $l.ReadToEnd(); $z.Dispose(); Say "bewaard document: oud $($x.Contains('KROKODIL')) nieuw $($x.Contains('NIEUWEREGEL'))"
 Get-Process msedgewebview2 | sort WorkingSet64 -Descending | select -First 3 | % { Say "geheugen $([int]($_.WorkingSet64 / 1MB)) MB" }
-$p.Kill(); Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx na Ctrl\+S: .*Saved', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
+$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx na Ctrl\+S: .*Saved', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
