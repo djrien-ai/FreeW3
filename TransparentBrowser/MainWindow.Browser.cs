@@ -25,6 +25,7 @@ public partial class MainWindow
         ShowFavoritesBar();
         ResumeMode();
         ShowEngine();
+        _ = SweepIsolationAsync();
         bool check = false;
         if (_settings.IsNew)
         {
@@ -144,7 +145,7 @@ public partial class MainWindow
     {
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
-        bool isolated = AllTabs.Any(t => t.Inner is CheckPage { Running: true });
+        bool isolated = Checking;
         if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null && !isolated) return;
         e.Cancel = true;
         if (_leaving) return;

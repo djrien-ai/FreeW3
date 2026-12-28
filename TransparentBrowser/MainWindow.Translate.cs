@@ -217,7 +217,7 @@ public partial class MainWindow
         {
             using var http = job.Online is null ? null : VpnRoute.CreateHttpClient(_route, redirect: false);
             job.Context = await EnterPageAsync(core);
-            await RunInPageAsync(core, job.Context, "fw3.start()");
+            await RunInPageAsync(core, job.Context, job.Online is null ? "fw3.start()" : "fw3.start(false)");
             while (!stop.IsCancellationRequested)
             {
                 using var batch = JsonDocument.Parse(await RunInPageAsync(core, job.Context, "fw3.take(40, 6000)"));
@@ -228,6 +228,7 @@ public partial class MainWindow
                 {
                     if (!job.Shown || job.Text.StartsWith("Translating")) Tell($"Translated from {LanguageCatalog.NameOf(job.From)} to {LanguageCatalog.NameOf(job.To)}, {by}. A machine did this, so it can be wrong.");
                     job.Shown = true;
+                    if (job.Online is not null) { Tell($"{job.Text} Text that appears later was not sent; press Translate again for that."); return; }
                     await Task.Delay(tab == _tab ? 1000 : 4000, stop); // Een pagina kan later nog tekst bijladen.
                     continue;
                 }

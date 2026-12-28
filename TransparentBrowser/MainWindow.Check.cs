@@ -36,7 +36,22 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    private Task CloseChecksAsync() => Task.WhenAny(Task.WhenAll(AllTabs.Select(t => t.Inner).OfType<CheckPage>().Select(p => p.CloseAsync())), Task.Delay(TimeSpan.FromSeconds(25)));
+    // Een tabblad dat net dicht ging, kan nog aan het opruimen zijn.
+    private readonly List<Task> _closingChecks = [];
+    private bool Checking => _closingChecks.Any(t => !t.IsCompleted) || AllTabs.Any(t => t.Inner is CheckPage { Running: true });
+
+    private Task CloseChecksAsync()
+    {
+        var all = _closingChecks.Concat(AllTabs.Select(t => t.Inner).OfType<CheckPage>().Select(p => p.CloseAsync())).ToList();
+        return Task.WhenAny(Task.WhenAll(all), Task.Delay(TimeSpan.FromSeconds(90)));
+    }
+
+    /// <summary>FreeW3 stopte de vorige keer onverwacht: wat toen in afzondering draaide, mag niet blijven.</summary>
+    private async Task SweepIsolationAsync()
+    {
+        try { await Isolated.CleanAsync(); }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception) { Log.Warn(Log.Problem, $"The isolation could not be emptied: {ex.Message}"); }
+    }
 
     /// <summary>Na een download: vraagt de virusscanner van de pc om mee te kijken, zonder het bestand leesbaar op schijf te zetten.</summary>
     private async Task ScanDownloadAsync(StoredFile file)

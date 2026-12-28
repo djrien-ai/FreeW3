@@ -67,6 +67,7 @@ public partial class FavoritesPage
 
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
+        if (_busy is not null) return;
         using var http = _tools.Plain();
         if (http is null) { EndCare("The VPN is on but not connected. Nothing was checked."); return; }
         using var stop = _busy = new CancellationTokenSource();
@@ -115,18 +116,18 @@ public partial class FavoritesPage
     {
         if (_tools.Link() is not { } link) { EndCare("FreeW3 needs a connection with your Nextcloud. Privacy has to be off."); _tools.Connect(); return; }
         if (NextcloudBookmarks.BaseOf(link.Address) is null) { EndCare("The connected server is not a Nextcloud, so it has no app Bookmarks."); return; }
-        await SyncAsync(link, "Looking at your Nextcloud…", async (http, stop) =>
+        await SyncAsync("Looking at your Nextcloud…", async (http, stop) =>
         {
             var plan = SyncBook.Plan(SyncBook.Of(_settings.Favorites), await new NextcloudBookmarks(http, link).ReadAsync(stop), Before(link));
-            _busy = null;
-            if (plan.Empty) { Remember(link, plan); EndCare("Your favorites are the same in both places."); return; }
-            Ask($"{plan.Text}{(plan.Touches ? "\nFirst FreeW3 puts a copy of both lists in Files." : "")}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
+            if (plan.Empty) { Remember(link, plan); return () => EndCare("Your favorites are the same in both places."); }
+            return () => Ask($"{plan.Text}{(plan.Touches ? "\nFirst FreeW3 puts a copy of both lists in Files." : "")}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
         });
     }
 
-    private async void Apply(CloudLink link, SyncPlan seen) => await SyncAsync(link, "Syncing…", async (http, stop) =>
+    private async void Apply(CloudLink link, SyncPlan seen) => await SyncAsync("Syncing…", async (http, stop) =>
     {
         var server = new NextcloudBookmarks(http, link);
+        Action after = () => { };
         await server.LockedAsync(async () =>
         {
             var there = await server.ReadAsync(stop);
@@ -135,8 +136,7 @@ public partial class FavoritesPage
             if (plan.Text != seen.Text)
             {
                 // Een ander toestel was je voor: opnieuw laten zien in plaats van iets anders te doen dan je goedkeurde.
-                _busy = null;
-                Ask($"Something changed in the meantime. Now:\n{plan.Text}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
+                after = () => Ask($"Something changed in the meantime. Now:\n{plan.Text}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
                 return;
             }
             if (plan.Touches)
@@ -150,22 +150,27 @@ public partial class FavoritesPage
             var now = SyncBook.Apply(_settings.Favorites, SyncBook.Spare(plan, here, SyncBook.Of(_settings.Favorites)));
             Change("Synced with Nextcloud.", () => { _settings.Favorites.Clear(); _settings.Favorites.AddRange(now); return []; });
             Remember(link, plan);
-            _busy = null;
-            EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");
+            after = () => EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");
         }, stop);
+        return after;
     });
 
     private void Remember(CloudLink link, SyncPlan plan) => Secrets.Write(_tools.SyncFile, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(new SyncState(Server(link), plan.After))));
 
-    private async Task SyncAsync(CloudLink link, string text, Func<HttpClient, CancellationToken, Task> work)
+    /// <param name="work">Geeft terug wat er op het scherm moet als alles, ook het slot op de server, losgelaten is.</param>
+    private async Task SyncAsync(string text, Func<HttpClient, CancellationToken, Task<Action>> work)
     {
+        if (_busy is not null) return;
         using var http = _tools.Http();
         if (http is null) { EndCare("The VPN is on but not connected. Nothing was synced."); return; }
         using var stop = _busy = new CancellationTokenSource(TimeSpan.FromMinutes(20));
         CareProgress.Value = 0;
         Ask(text, ("CareStop", "Stop", StopCare));
-        try { await work(http, stop.Token); }
-        catch (Exception ex) when (Known(ex)) { _busy = null; EndCare(ex is OperationCanceledException ? "Stopped. Sync again to finish." : $"Could not sync: {ex.Message}"); }
-        finally { _busy = null; ShowEditor(); }
+        Action after;
+        try { after = await work(http, stop.Token); }
+        catch (Exception ex) when (Known(ex)) { after = () => EndCare(ex is OperationCanceledException ? "Stopped. Sync again to finish." : $"Could not sync: {ex.Message}"); }
+        finally { _busy = null; }
+        after();
+        ShowEditor();
     }
 }

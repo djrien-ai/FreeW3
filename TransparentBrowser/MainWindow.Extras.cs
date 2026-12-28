@@ -12,14 +12,14 @@ public partial class MainWindow
     private VlcSuite? _vlcSuite;
     private VlcSuite Vlc => _vlcSuite ??= new VlcSuite(DataFolder);
 
-    private static void StopInner(BrowserTab tab)
+    private void StopInner(BrowserTab tab)
     {
         if (tab.Inner is PlayerPage player) player.Stop();
         if (tab.Inner is ScanPage scan) scan.Stop();
         if (tab.Inner is ConnectionsPage cloud) cloud.Stop();
         if (tab.Inner is IrcPage irc) irc.Stop();
         if (tab.Inner is SshPage ssh) ssh.Stop();
-        if (tab.Inner is CheckPage check) _ = check.CloseAsync();
+        if (tab.Inner is CheckPage check) _closingChecks.Add(check.CloseAsync());
     }
 
     private void Apps_Click(object sender, RoutedEventArgs e)

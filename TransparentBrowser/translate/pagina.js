@@ -3,7 +3,7 @@
   if (globalThis.fw3) return;
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'SELECT', 'CODE', 'PRE', 'KBD', 'SAMP', 'VAR', 'SVG', 'MATH', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'VIDEO', 'AUDIO', 'IMG', 'PICTURE', 'INPUT', 'BR', 'HR', 'WBR']);
   const units = new Map(), originals = new Map(), written = new WeakMap(), tries = new WeakMap(), known = new WeakMap();
-  let next = 1, watcher = null;
+  let next = 1, watcher = null, live = true;
   const roots = new Set();
 
   const letters = text => /\p{L}/u.test(text);
@@ -118,8 +118,10 @@
     watcher.observe(root, { childList: true, characterData: true, subtree: true });
   }
 
-  function start() {
-    watcher ??= new MutationObserver(records => {
+  // live: ook wat er later bij komt. Voor een dienst op het internet niet: die krijgt enkel de tekst van het moment waarop je klikte.
+  function start(follow = true) {
+    live = follow;
+    if (live) watcher ??= new MutationObserver(records => {
       const where = new Set(records.map(r => r.type === 'characterData' ? r.target.parentNode : r.target));
       for (let el of where) {
         if (!el?.isConnected) continue;
@@ -134,6 +136,7 @@
     watch(document.documentElement);
     if (document.title && letters(document.title)) add({ el: document.documentElement, name: '#titel', value: document.title });
     if (document.body) visit(document.body);
+    if (!live) for (const unit of units.values()) unit.fixed = encode(unit);
   }
 
   const distance = unit => { const box = unit.el.getBoundingClientRect?.() ?? unit.el.host.getBoundingClientRect(); return box.width === 0 ? 1e7 : box.bottom < 0 ? 1e5 - box.bottom : Math.max(0, box.top - innerHeight); };
@@ -146,6 +149,7 @@
     let total = 0;
     for (const [, key, unit] of list) {
       const html = encode(unit);
+      if (unit.fixed !== undefined && html !== unit.fixed) { units.delete(key); continue; } // Intussen iets anders.
       if (!letters(html.replace(/<[^>]*>/g, '')) || html.length > 20000) { units.delete(key); continue; }
       if (out.length === most || out.length > 0 && total + html.length > size) break;
       total += html.length;
@@ -170,7 +174,7 @@
         continue;
       }
       // Intussen veranderd door de site zelf: dan opnieuw, met de nieuwe tekst.
-      if (unit.nodes.some(n => n.parentNode !== unit.el) || encode(unit) !== unit.sent) { visit(unit.el); continue; }
+      if (unit.nodes.some(n => n.parentNode !== unit.el) || encode(unit) !== unit.sent) { if (live) visit(unit.el); continue; }
       const list = decode(h, unit);
       if (unit.before) if (typeof list[0] === 'string') list[0] = ' ' + list[0].trimStart(); else list.unshift(' ');
       if (unit.after) if (typeof list[list.length - 1] === 'string') list[list.length - 1] = list[list.length - 1].trimEnd() + ' '; else list.push(' ');
