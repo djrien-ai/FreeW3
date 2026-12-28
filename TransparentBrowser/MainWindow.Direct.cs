@@ -46,14 +46,14 @@ public partial class MainWindow
                 if (answer.IsDownload) tab.LeaveDownload = "";
             }
         }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or COMException) { if (ours) return; }
-        if (id.Length > 0) try { await core.CallDevToolsProtocolMethodAsync("Fetch.continueRequest", JsonSerializer.Serialize(new { requestId = id })); } catch (Exception ex) when (ex is InvalidOperationException or COMException) { } // De pagina is al weg.
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or COMException or ArgumentException) { if (ours) return; }
+        if (id.Length > 0) try { await core.CallDevToolsProtocolMethodAsync("Fetch.continueRequest", JsonSerializer.Serialize(new { requestId = id })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { } // De pagina is al weg.
     }
 
     private static async Task FailAsync(CoreWebView2 core, string id)
     {
         try { await core.CallDevToolsProtocolMethodAsync("Fetch.failRequest", JsonSerializer.Serialize(new { requestId = id, errorReason = "Aborted" })); }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { }
     }
 
     /// <summary>Kleinere bestanden: het antwoord zelf lezen, dus ook als je het maar één keer mag ophalen.</summary>
@@ -176,7 +176,7 @@ public partial class MainWindow
             _ = Dispatcher.InvokeAsync(() => OfferVpnFileAsync(stored.Name, () => Files.Open(stored), () => Files.Remove([stored])));
         }
         catch (OperationCanceledException) { if (silent?.Invoke() != true) StatusText.Text = $"Download stopped: {name}"; }
-        catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or CryptographicException or InvalidDataException or InvalidOperationException or COMException or JsonException or FormatException)
+        catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or CryptographicException or InvalidDataException or InvalidOperationException or COMException or ArgumentException or JsonException or FormatException)
         {
             StatusText.Text = $"Could not download: {name}. {ex.Message}";
             ShowDownloadMessage(StatusText.Text, null);
