@@ -39,6 +39,7 @@ public partial class MainWindow
         Add("SSH terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
         Add("IRC", "", () => _ = ShowIrcAsync());
+        Add("Tor Browser", "", () => _ = OpenInTorAsync(null));
         Add("Components: ZetaOffice, VLC and more", "", () => _ = OpenComponentsAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
         Add("Help and FAQ", "F1", () => _ = OpenTabAsync(StartPage.Help));

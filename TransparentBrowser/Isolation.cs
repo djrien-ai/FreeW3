@@ -105,13 +105,22 @@ public sealed class Isolation(string root) : Component(root)
 
     /// <summary>Er is één afzondering. Alleen de controle die ze gebruikt, mag ze stoppen en leegmaken.</summary>
     private object? _owner;
+    private readonly SemaphoreSlim _gate = new(1, 1); // Leegmaken en starten nooit door elkaar.
+    private static readonly object Leftover = new(); // Leegmaken mislukte: de volgende controle probeert dat eerst opnieuw.
 
     /// <param name="data">De map van FreeW3 zelf: daar mag het programma zeker niet bij.</param>
     public async Task RunAsync(object owner, string path, string data, bool internet, CancellationToken stop)
     {
-        if (_owner is not null && _owner != owner) throw new InvalidOperationException("another program is still running in isolation. Finish that check first.");
+        await _gate.WaitAsync(CancellationToken.None);
+        try { await StartInsideAsync(owner, path, data, internet, stop); }
+        finally { _gate.Release(); }
+    }
+
+    private async Task StartInsideAsync(object owner, string path, string data, bool internet, CancellationToken stop)
+    {
+        if (_owner is not null && _owner != owner && _owner != Leftover) throw new InvalidOperationException("another program is still running in isolation. Finish that check first.");
         _owner = owner;
-        await CleanAsync();
+        try { await CleanAsync(); } catch { _owner = Leftover; throw; }
         await PrepareAsync(data, internet);
         stop.ThrowIfCancellationRequested();
         bool msi = Path.GetExtension(path).Equals(".msi", StringComparison.OrdinalIgnoreCase);
@@ -144,13 +153,24 @@ public sealed class Isolation(string root) : Component(root)
 
     public async Task LeaveAsync(object owner)
     {
-        if (_owner != owner) return;
-        await CleanAsync(); // Lukt dit niet, dan blijft de afzondering bezet en probeert een volgende keer het opnieuw.
-        _owner = null;
+        await _gate.WaitAsync();
+        try
+        {
+            if (_owner != owner) return;
+            _owner = Leftover;
+            await CleanAsync();
+            _owner = null;
+        }
+        finally { _gate.Release(); }
     }
 
     /// <summary>Bij het starten van FreeW3: resten van de vorige keer.</summary>
-    public Task SweepAsync() => _owner is null ? CleanAsync() : Task.CompletedTask;
+    public async Task SweepAsync()
+    {
+        await _gate.WaitAsync();
+        try { if (_owner is null) await CleanAsync(); }
+        finally { _gate.Release(); }
+    }
 
     private async Task CleanAsync()
     {
