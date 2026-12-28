@@ -1,0 +1,27 @@
+<UserControl x:Class="TransparentBrowser.FiltersPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" AutomationProperties.AutomationId="FiltersPage" AutomationProperties.Name="Own filters" PreviewKeyDown="Page_PreviewKeyDown">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Own filters" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="One filter per line. Lines that start with ! are notes. What you block with a right-click also appears here."/>
+            <WrapPanel Margin="0,10,0,0">
+                <Button x:Name="SaveFiltersButton" Content="Save" MinWidth="90" Margin="0,0,8,8" Style="{DynamicResource AccentButtonStyle}" Click="Save_Click" ToolTip="Ctrl+S. Works right away on the next page you open."/>
+                <Button x:Name="RevertButton" Content="Undo changes" Margin="0,0,8,8" Click="Revert_Click" ToolTip="Back to what was last saved"/>
+            </WrapPanel>
+            <Expander Header="Examples" Margin="0,0,0,10">
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                    <TextBlock FontFamily="Consolas" Text="||ads.example.com^" Margin="0,2,24,2"/><TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Block everything from this site, everywhere"/>
+                    <TextBlock Grid.Row="1" FontFamily="Consolas" Text="example.com##.banner" Margin="0,2,24,2"/><TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="Hide the part named banner on example.com"/>
+                    <TextBlock Grid.Row="2" FontFamily="Consolas" Text="@@||example.com^" Margin="0,2,24,2"/><TextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Text="Never block anything from this site"/>
+                    <TextBlock Grid.Row="3" FontFamily="Consolas" Text="||example.com^$third-party" Margin="0,2,24,2"/><TextBlock Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Text="Only block it on other sites"/>
+                </Grid>
+            </Expander>
+        </StackPanel>
+        <TextBlock x:Name="FilterState" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        <TextBox x:Name="FiltersBox" AcceptsReturn="True" AcceptsTab="False" FontFamily="Consolas" FontSize="14" Padding="10,8" VerticalContentAlignment="Top" TextWrapping="NoWrap" SpellCheck.IsEnabled="False"
+                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="Filters_Changed" AutomationProperties.Name="Own filters"/>
+    </DockPanel>
+</UserControl>

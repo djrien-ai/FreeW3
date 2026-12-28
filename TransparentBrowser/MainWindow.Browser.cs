@@ -362,10 +362,14 @@ public partial class MainWindow
     private async void UpdateLists_Click(object sender, RoutedEventArgs e) =>
         await RunExclusiveAsync(() => UpdateFilterListsAsync(force: true));
 
-    private void OwnFilters_Click(object sender, RoutedEventArgs e)
+    private async void OwnFilters_Click(object sender, RoutedEventArgs e)
     {
-        Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { _lists.OwnFilters } });
-        StatusText.Text = "Your own filters take effect after 'Update filter lists now' or a restart.";
+        if (AllTabs.FirstOrDefault(t => t.Inner is FiltersPage) is { } open) { await ShowTabAsync(open); return; }
+        FiltersPage page;
+        try { page = new FiltersPage(_lists, async () => _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists))); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { StatusText.Text = $"Your filters cannot be read: {ex.Message}"; return; }
+        page.Edited += changed => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Unsaved = changed; };
+        await OpenInnerAsync(page, "Own filters");
     }
 
     // ---- VPN, alleen voor deze browser ----

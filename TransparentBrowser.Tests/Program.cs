@@ -676,6 +676,14 @@ Check("Tor: versie en adres", TorSuite.Newest(Feed("16.0.4", "https://dist.torpr
 Check("Tor: ander adres geweigerd", TorSuite.Newest(Feed("16.0.4", "https://example.com/torbrowser/16.0.4/tor-browser-windows-x86_64-portable-16.0.4.exe")) is null && TorSuite.Newest(Feed("16/../x", "x")) is null && TorSuite.Newest("[]") is null && TorSuite.Newest("nee") is null);
 Check("Tor: controlesom", TorSuite.SumOf($"{new string('a', 64)}  b.exe\n{new string('c', 64)}  a.exe\r\n", "a.exe") == new string('c', 64) && TorSuite.SumOf("x a.exe", "a.exe") is null);
 
+// Eigen filters in een tabblad.
+var ofFolder = Directory.CreateTempSubdirectory("fw3of").FullName; var ofLists = new FilterListStore(ofFolder);
+Check("Eigen filters: voorbeeld bij de eerste start", ofLists.LoadCached([]).NetworkCount == 0 && ofLists.ReadOwn().StartsWith("! Your own"));
+ofLists.WriteOwn("||reclame.be^\r\nsite.be##.advertentie\r\n"); Check("Eigen filters: bewaard en geldig", ofLists.ReadOwn() == "||reclame.be^\nsite.be##.advertentie\n" && ofLists.LoadCached([]) is { NetworkCount: 1, CosmeticCount: 1 });
+ofLists.Remember("||nog.be^"); Check("Eigen filters: rechtermuisknop voegt toe en haalt weg", ofLists.ReadOwn().EndsWith("\n||nog.be^\n") && ofLists.Forget("||nog.be^") && !ofLists.ReadOwn().Contains("nog.be") && !ofLists.Forget("||nooit.be^"));
+Check("Eigen filters: foute regels aangewezen", FilterListStore.Check("! uitleg\n||a.be^\n\nb.be##\nc.be##.x") is { Count: 2, Wrong: [4] });
+Directory.Delete(ofFolder, true);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
