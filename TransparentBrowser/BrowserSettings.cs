@@ -149,7 +149,11 @@ public sealed class BrowserSettings
     public bool ShowPlaces { get; set; } = true; // Land en provider in het netwerkpaneel.
     public string WakeAddress { get; set; } = "";
     public DateTime LastBackup { get; set; }
+    public string BackupPlace { get; set; } = "";
     public DateTime LastEngineCheckUtc { get; set; }
+
+    /// <summary>FreeW3 is hier nog nooit gebruikt.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsNew { get; private set; }
 
     private string _path = "";
 
@@ -164,6 +168,7 @@ public sealed class BrowserSettings
         {
             File.Move(path, path + ".beschadigd", overwrite: true);
         }
+        if (settings is null && !File.Exists(path) && !File.Exists(path + ".beschadigd")) (settings = new BrowserSettings()).IsNew = true;
         settings ??= new BrowserSettings();
         settings._path = path;
         if (!Enum.IsDefined(settings.Firewall)) settings.Firewall = FirewallMode.Normal;

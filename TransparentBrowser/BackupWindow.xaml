@@ -13,6 +13,11 @@
         <PasswordBox x:Name="PasswordBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Backup password"/>
         <TextBlock x:Name="AgainLabel" Text="Again" Margin="0,8,0,4"/>
         <PasswordBox x:Name="AgainBox" PasswordChanged="Password_Changed" AutomationProperties.Name="Repeat password"/>
+        <StackPanel x:Name="PlacePanel" Margin="0,12,0,0">
+            <TextBlock Text="Where" Margin="0,0,0,4"/>
+            <ComboBox x:Name="PlaceBox" HorizontalAlignment="Stretch" SelectionChanged="Place_Changed" AutomationProperties.Name="Where"/>
+            <TextBlock x:Name="PlaceText" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
         <TextBlock x:Name="FoundText" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
         <ProgressBar x:Name="Bar" Height="6" Maximum="1" Margin="0,14,0,0" Visibility="Collapsed"/>
         <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>

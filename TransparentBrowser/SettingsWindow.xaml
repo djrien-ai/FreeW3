@@ -84,6 +84,9 @@
                     <Button x:Name="BackupButton" Content="Make backup" Margin="0,0,8,8" Click="Backup_Click"/>
                     <Button x:Name="RestoreButton" Content="Restore backup" Margin="0,0,8,8" Click="Restore_Click"/>
                 </WrapPanel>
+                <TextBlock Text="Malware" Style="{StaticResource Head}"/>
+                <TextBlock Style="{StaticResource Note}" Text="Have this PC checked with a fresh scanner from Microsoft, or outside Windows."/>
+                <Button x:Name="ScanPcButton" Content="Check this PC" HorizontalAlignment="Left" Margin="0,0,0,8" Click="ScanPc_Click"/>
                 <TextBlock Text="Container" Style="{StaticResource Head}"/>
                 <TextBlock Style="{StaticResource Note}" Text="Downloads stay encrypted inside FreeW3 and open in FreeW3 itself. They only reach your PC when you export them. While downloading, the file is briefly unencrypted in FreeW3's folder."/>
                 <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>

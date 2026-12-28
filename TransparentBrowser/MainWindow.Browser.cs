@@ -25,6 +25,14 @@ public partial class MainWindow
         ShowFavoritesBar();
         ResumeMode();
         ShowEngine();
+        bool check = false;
+        if (_settings.IsNew)
+        {
+            var choice = SetupChoice.Read();
+            choice.Apply(_settings);
+            check = choice.Check;
+            _settings.Save();
+        }
         await RunExclusiveAsync(async () =>
         {
             _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
@@ -33,6 +41,7 @@ public partial class MainWindow
             await UpdateFilterListsAsync(force: false);
             await StartBrowserAsync();
         });
+        if (check) await OpenScanAsync();
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
@@ -365,6 +374,12 @@ public partial class MainWindow
 
     private async void UpdateLists_Click(object sender, RoutedEventArgs e) =>
         await RunExclusiveAsync(() => UpdateFilterListsAsync(force: true));
+
+    private async Task OpenScanAsync()
+    {
+        if (AllTabs.FirstOrDefault(t => t.Inner is ScanPage) is { } open) { await ShowTabAsync(open); return; }
+        await OpenInnerAsync(new ScanPage(DataFolder, () => _settings.VpnEnabled && _route is null ? null : VpnRoute.CreateHttpClient(_route)), "Check this PC");
+    }
 
     private async void OwnFilters_Click(object sender, RoutedEventArgs e)
     {

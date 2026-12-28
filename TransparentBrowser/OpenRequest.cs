@@ -6,11 +6,13 @@ namespace TransparentBrowser;
 public static class OpenRequest
 {
     public const string Argument = "--open";
+    public const string Welcome = "--welcome"; // Vanuit het installatieprogramma.
     public static readonly string[] FileTypes = [".htm", ".html", ".xhtml", ".svg", ".pdf"];
 
     /// <summary>Geeft een adres terug dat veilig te openen is, of null. Andere argumenten hebben geen enkel gevolg.</summary>
     public static string? Parse(string[] args)
     {
+        if (args is [Welcome]) return StartPage.Help;
         var value = args is [Argument, var asked, ..] ? asked : args is [var first] && !first.StartsWith('-') ? first : null;
         return value is null ? null : Address(value);
     }

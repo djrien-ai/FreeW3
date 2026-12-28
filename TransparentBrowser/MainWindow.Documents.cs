@@ -197,6 +197,15 @@ public partial class MainWindow
             await System.Windows.Threading.Dispatcher.Yield(); // Een dialoogvenster mag niet in de event zelf open.
             var query = url.Query.TrimStart('?').Split('&').Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
             bool own = query.GetValueOrDefault("eigen") == "1";
+            if (query.GetValueOrDefault("uit") == "1")
+            {
+                // Uit een archief gehaald: versleuteld in Files, en dan open.
+                if (document.Kind != FileKind.Zip) throw new InvalidDataException("This is not an archive.");
+                var taken = await Files.AddAsync(new MemoryStream(data), query.GetValueOrDefault("naam") ?? "file", "from " + document.Name);
+                _ = Dispatcher.InvokeAsync(() => OpenStoredAsync(taken));
+                answer = new { ok = true, fout = "" };
+            }
+            else
             answer = await SaveAsync(document, data, query.GetValueOrDefault("naam") ?? document.Name, own) ? new { ok = true, fout = "" } : answer;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { answer = new { ok = false, fout = $"Could not save: {ex.Message}" }; }

@@ -691,6 +691,24 @@ Check("Tabbladen: terug, zonder vreemde adressen", KeptTabs.Read(ktFile) is { Ta
 File.WriteAllBytes(ktFile, [1, 2, 3]); Check("Tabbladen: beschadigd is gewoon niets", KeptTabs.Read(ktFile) is null); File.Delete(ktFile);
 Check("Toestemming: per adres, ingebed apart", SiteRights.Key("https://a.be/x?y", "https://a.be/z", "Camera") == "https://a.be|Camera" && SiteRights.Key("https://b.be:8443/", "https://a.be/", "Geolocation") == "https://b.be:8443 in https://a.be|Geolocation" && SiteRights.Key("about:blank", "https://a.be/", "Camera") is null);
 
+// Keuzes uit het installatieprogramma, en de verse scanner.
+var scNew = new BrowserSettings(); SetupChoice.Of("relaxed", "yes1").Apply(scNew); var scSafe = new BrowserSettings(); SetupChoice.Of("iets", null).Apply(scSafe);
+Check("Installatie: soepel laat Windows-apps toe, de rest blijft", scNew is { Container: false, WindowsApps: true, AdBlockEnabled: true, FingerprintShield: true, BlockThirdPartyCookies: true } && SetupChoice.Of("relaxed", "yes1").Check);
+Check("Installatie: onbekend is veilig", scSafe is { Container: true, WindowsApps: false } && !SetupChoice.Of(null, "yes").Check);
+Check("Installatie: uitleg openen", OpenRequest.Parse(["--welcome"]) == StartPage.Help);
+Check("Scanner: alleen van Microsoft", SafetyScan.Trusted(new("https://definitionupdates.microsoft.com/x")) && !SafetyScan.Trusted(new("http://go.microsoft.com/")) && !SafetyScan.Trusted(new("https://microsoft.com.kwaad.be/")));
+var scLog = "Microsoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 21 10:00:00 2026\nThreat detected: Oud, x\n---\nMicrosoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 28 15:00:00 2026\n"; var scTime = new DateTime(2026, 12, 28, 14, 59, 50);
+Check("Scanner: verslag schoon", SafetyScan.Read(scLog + "Results Summary:\n----------------\nNo infection found.\n", scTime).Item1 == ScanOutcome.Clean);
+Check("Scanner: verslag met vondst", SafetyScan.Read(scLog + "Threat detected: Trojan:Win32/Proef, partially removed\n", scTime) is (ScanOutcome.Found, var scText) && scText.Contains("Trojan:Win32/Proef") && !scText.Contains("Oud"));
+Check("Scanner: afgebroken of oud telt niet als schoon", SafetyScan.Read(scLog, scTime).Item1 == ScanOutcome.Unknown && SafetyScan.Read(scLog + "No infection found.", scTime.AddDays(1)).Item1 == ScanOutcome.Unknown && SafetyScan.Read("", scTime).Item1 == ScanOutcome.Unknown);
+
+// Plaatsen voor de back-up.
+var bpRoot = Directory.CreateTempSubdirectory("fw3bp").FullName; foreach (var d in new[] { "od", "odw", "G/Mijn Drive", "G/.shortcut-targets-by-id", "G/Gedeelde drives" }) Directory.CreateDirectory(Path.Combine(bpRoot, d));
+var bpFound = BackupPlaces.Find(v => v switch { "OneDrive" or "OneDriveConsumer" => Path.Combine(bpRoot, "od"), "OneDriveCommercial" => Path.Combine(bpRoot, "odw"), _ => null }, [Path.Combine(bpRoot, "G")], bpRoot);
+Check("Back-up: OneDrive en Google Drive gevonden", bpFound.Select(p => p.Name).SequenceEqual(["OneDrive", "OneDrive (work or school)", "Google Drive"]) && bpFound[2].Folder.EndsWith("Mijn Drive"));
+Check("Back-up: niets verzonnen", BackupPlaces.Find(_ => null, [], bpRoot).Count == 0);
+var bpOne = BackupPlaces.FileIn(bpRoot, new(2026, 12, 28)); File.WriteAllText(bpOne, ""); Check("Back-up: oudere blijft staan", bpOne.EndsWith("FreeW3-backup-2026-12-28.fw3back") && BackupPlaces.FileIn(bpRoot, new(2026, 12, 28)).EndsWith("-28-2.fw3back")); Directory.Delete(bpRoot, true);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");
