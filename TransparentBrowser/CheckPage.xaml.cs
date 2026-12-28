@@ -17,7 +17,7 @@ public partial class CheckPage : UserControl
     private readonly System.Windows.Threading.DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(3) };
     private string? _copy;
     private string _sum = "";
-    private bool _running, _handling, _used;
+    private bool _running, _handling;
     private Task _inspecting = Task.CompletedTask, _working = Task.CompletedTask;
 
     public StoredFile File => _tools.File;
@@ -113,8 +113,7 @@ public partial class CheckPage : UserControl
         ShowIsolation();
         try
         {
-            _used = true;
-            await _tools.Isolation.RunAsync(path, _tools.Data, InternetBox.IsChecked == true, _closed.Token);
+            await _tools.Isolation.RunAsync(this, path, _tools.Data, InternetBox.IsChecked == true, _closed.Token);
             _running = true;
             RunText.Text = $"It is running in isolation{(InternetBox.IsChecked == true ? "" : ", without internet")}. Its windows have a bright border. Go through the installation, then click Stop and show what it did.";
             if (!_closed.IsCancellationRequested) _watch.Start();
@@ -122,7 +121,7 @@ public partial class CheckPage : UserControl
         catch (Exception ex) when (Known(ex))
         {
             RunText.Text = $"Could not run it: {ex.Message}";
-            try { await _tools.Isolation.CleanAsync(); } catch (Exception again) when (Known(again)) { } // Misschien was het toch al gestart.
+            try { await _tools.Isolation.LeaveAsync(this); } catch (Exception again) when (Known(again)) { } // Misschien was het toch al gestart.
         }
         finally { _handling = false; ShowIsolation(); }
     }
@@ -144,7 +143,7 @@ public partial class CheckPage : UserControl
         ShowIsolation();
         try
         {
-            var facts = await _tools.Isolation.FinishAsync();
+            var facts = await _tools.Isolation.FinishAsync(this);
             int warnings = facts.Count(f => f.Warn);
             RunText.Text = warnings == 0 ? "Nothing suspicious seen. That is no guarantee: a program can behave differently in isolation. What it wrote has been thrown away."
                 : $"{warnings} {(warnings == 1 ? "thing" : "things")} to think about. Many honest programs do this too; ask yourself whether this one needs it. What it wrote has been thrown away.";
@@ -185,7 +184,7 @@ public partial class CheckPage : UserControl
         // Wat nog bezig was, eerst laten aflopen: anders start het programma of komt de kopie er pas na het opruimen.
         await Task.WhenAll(_working, _inspecting);
         _watch.Stop();
-        try { if (_used) { _running = false; await _tools.Isolation.CleanAsync(); } }
+        try { _running = false; await _tools.Isolation.LeaveAsync(this); }
         catch (Exception ex) when (Known(ex)) { }
         PutAway();
     }

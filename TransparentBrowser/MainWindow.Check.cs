@@ -49,7 +49,7 @@ public partial class MainWindow
     /// <summary>FreeW3 stopte de vorige keer onverwacht: wat toen in afzondering draaide, mag niet blijven.</summary>
     private async Task SweepIsolationAsync()
     {
-        try { await Isolated.CleanAsync(); }
+        try { await Isolated.SweepAsync(); }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception) { Log.Warn(Log.Problem, $"The isolation could not be emptied: {ex.Message}"); }
     }
 

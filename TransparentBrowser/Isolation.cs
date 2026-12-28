@@ -103,9 +103,14 @@ public sealed class Isolation(string root) : Component(root)
         await CallAsync(Start, "/reload");
     }
 
+    /// <summary>Er is één afzondering. Alleen de controle die ze gebruikt, mag ze stoppen en leegmaken.</summary>
+    private object? _owner;
+
     /// <param name="data">De map van FreeW3 zelf: daar mag het programma zeker niet bij.</param>
-    public async Task RunAsync(string path, string data, bool internet, CancellationToken stop)
+    public async Task RunAsync(object owner, string path, string data, bool internet, CancellationToken stop)
     {
+        if (_owner is not null && _owner != owner) throw new InvalidOperationException("another program is still running in isolation. Finish that check first.");
+        _owner = owner;
         await CleanAsync();
         await PrepareAsync(data, internet);
         stop.ThrowIfCancellationRequested();
@@ -128,15 +133,26 @@ public sealed class Isolation(string root) : Component(root)
     }
 
     /// <summary>Stopt alles in de afzondering, kijkt wat er veranderde en gooit het weg.</summary>
-    public async Task<List<Fact>> FinishAsync()
+    public async Task<List<Fact>> FinishAsync(object owner)
     {
+        if (_owner != owner) throw new InvalidOperationException("this program is no longer in isolation.");
         await CallAsync(Start, $"/box:{Box}", "/silent", "/terminate");
         await Task.Delay(1500);
         try { return await Task.Run(() => IsolationReport.Read(BoxFolder)); }
-        finally { await CleanAsync(); }
+        finally { await LeaveAsync(owner); }
     }
 
-    public async Task CleanAsync()
+    public async Task LeaveAsync(object owner)
+    {
+        if (_owner != owner) return;
+        await CleanAsync(); // Lukt dit niet, dan blijft de afzondering bezet en probeert een volgende keer het opnieuw.
+        _owner = null;
+    }
+
+    /// <summary>Bij het starten van FreeW3: resten van de vorige keer.</summary>
+    public Task SweepAsync() => _owner is null ? CleanAsync() : Task.CompletedTask;
+
+    private async Task CleanAsync()
     {
         if (Program is null || !Directory.Exists(BoxFolder)) return;
         await CallAsync(Start, $"/box:{Box}", "/silent", "/terminate");
