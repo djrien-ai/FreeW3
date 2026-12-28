@@ -56,12 +56,11 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     public bool TakenOver { get; set; }
     /// <summary>Deze ene download doet de motor zelf.</summary>
     public string LeaveDownload { get; set; } = "";
-    /// <summary>Sites waarvoor scripts tegen reclame klaarstaan, de laatste achteraan.</summary>
-    public Dictionary<string, IReadOnlyList<string[]>> AdScripts { get; } = [];
-    public string AdScript { get; set; } = "";
-    public string? AdScriptId { get; set; }
-    /// <summary>Eén tegelijk: anders zou een oudere versie na een nieuwere kunnen komen.</summary>
-    public SemaphoreSlim AdGate { get; } = new(1, 1);
+    /// <summary>Per site het script tegen reclame dat klaarstaat, de laatst gebruikte achteraan.</summary>
+    public Dictionary<string, AdScript> AdScripts { get; } = [];
+    public sealed record AdScript(string Text) { public List<(string Session, Task<string> Added)> Places { get; } = []; }
+    /// <summary>De lijnen naar ingebedde kaders van andere sites.</summary>
+    public HashSet<string> Frames { get; } = [];
     /// <summary>De vertaling die op deze pagina loopt.</summary>
     public PageTranslation? Translation { get; set; }
     /// <summary>De navigatie werd een download: geen fout dus, en de pagina bleef staan.</summary>

@@ -1,6 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace TransparentBrowser;
 
@@ -8,30 +9,46 @@ namespace TransparentBrowser;
 public partial class MainWindow
 {
     /// <summary>Zet klaar wat de volgende pagina nodig heeft. Loopt voor elke pagina en elk ingebed kader.</summary>
-    private async Task ArmScriptsAsync(BrowserTab tab, CoreWebView2 core, string url)
+    /// <remarks>Hier niet op antwoord wachten: tijdens een navigatie houdt de motor opdrachten vast tot vlak vóór de nieuwe pagina,
+    /// en die komt pas als wij verdergaan. Ze komen wel zeker eerst aan.</remarks>
+    private void ArmScripts(BrowserTab tab, CoreWebView2 core, string url)
     {
-        if (ScriptLibrary.Shared is not { } library || !IsWebUri(url) || StartPage.Is(url) || DocPage.Is(url)) return;
-        try
-        {
-            await tab.AdGate.WaitAsync();
+        if (ScriptLibrary.Shared is not { } library || !IsWebUri(url) || StartPage.Is(url) || DocPage.Is(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
+        var host = uri.Host;
+        var rules = _settings.AdBlockEnabled ? _filters.ScriptsFor(url) : [];
+        var text = rules.Count == 0 ? "" : library.Assemble(new Dictionary<string, IReadOnlyList<string[]>> { [host] = rules }, _settings.AdBlockAllowedSites);
+        if (tab.AdScripts.Remove(host, out var old) && old.Text == text) { tab.AdScripts[host] = old; return; }
+        if (old is not null) Forget(core, old);
+        if (text.Length == 0) return;
+        var script = tab.AdScripts[host] = new BrowserTab.AdScript(text);
+        foreach (var session in tab.Frames.Prepend("")) Place(new EngineLine(core, session), script);
+        if (tab.AdScripts.Count > 24 && tab.AdScripts.Keys.First() is { } first && tab.AdScripts.Remove(first, out var oldest)) Forget(core, oldest);
+    }
+
+    private static void Place(EngineLine line, BrowserTab.AdScript script)
+    {
+        try { script.Places.Add((line.Session, line.CallAsync("Page.addScriptToEvaluateOnNewDocument", JsonSerializer.Serialize(new { source = script.Text })))); }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { } // Het tabblad of kader is al dicht.
+    }
+
+    private static async void Forget(CoreWebView2 core, BrowserTab.AdScript script)
+    {
+        foreach (var (session, added) in script.Places)
             try
             {
-                var host = new Uri(url).Host;
-                var rules = _settings.AdBlockEnabled ? _filters.ScriptsFor(url) : [];
-                tab.AdScripts.Remove(host);
-                if (rules.Count > 0) tab.AdScripts[host] = rules;
-                if (!_settings.AdBlockEnabled) tab.AdScripts.Clear();
-                while (tab.AdScripts.Count > 12) tab.AdScripts.Remove(tab.AdScripts.Keys.First());
-                var script = tab.AdScripts.Count == 0 ? "" : library.Assemble(tab.AdScripts, _settings.AdBlockAllowedSites);
-                if (script == tab.AdScript) return;
-                var old = tab.AdScriptId;
-                (tab.AdScript, tab.AdScriptId) = (script, null);
-                if (old is not null) core.RemoveScriptToExecuteOnDocumentCreated(old);
-                if (script.Length > 0) tab.AdScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
+                using var answer = JsonDocument.Parse(await added);
+                new EngineLine(core, session).Send("Page.removeScriptToEvaluateOnNewDocument", JsonSerializer.Serialize(new { identifier = answer.RootElement.GetProperty("identifier").GetString() }));
             }
-            finally { tab.AdGate.Release(); }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or COMException or IOException or UriFormatException or ArgumentException) { } // Het tabblad is al dicht.
+            catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException or JsonException or KeyNotFoundException) { } // Dat kader is al weg, en het script dus ook.
+    }
+
+    /// <summary>Een kader van een andere site: ook daar de scripts tegen reclame, en downloads rechtstreeks versleuteld.</summary>
+    private void FollowFrame(BrowserTab tab, EngineLine line)
+    {
+        tab.Frames.Add(line.Session);
+        line.Send("Page.enable", "{}");
+        line.Send("Fetch.enable", PauseDocuments);
+        foreach (var script in tab.AdScripts.Values) Place(line, script);
     }
 
     /// <summary>De site krijgt een leeg of onschuldig bestand in plaats van niets.</summary>

@@ -206,7 +206,7 @@ public partial class MainWindow
             if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
             LeaveTranslation(tab);
             DropRights(tab);
-            _ = ArmScriptsAsync(tab, core, args.Uri);
+            ArmScripts(tab, core, args.Uri);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
@@ -271,7 +271,6 @@ public partial class MainWindow
         core.NewWindowRequested += (_, args) => OnNewWindow(tab, args);
         core.WindowCloseRequested += async (_, _) => { await System.Windows.Threading.Dispatcher.Yield(); await CloseTabAsync(tab); };
 
-        core.GetDevToolsProtocolEventReceiver("Target.attachedToTarget").DevToolsProtocolEventReceived += (_, args) => ShieldWorker(core, args.ParameterObjectAsJson);
         core.GetDevToolsProtocolEventReceiver("Network.responseReceived").DevToolsProtocolEventReceived += (_, args) => OnResponse(tab, args);
         if (_strictMode) await FollowPlacesAsync(core);
 

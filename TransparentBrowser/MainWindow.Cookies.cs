@@ -78,7 +78,6 @@ public partial class MainWindow
             void Loaded(object? s, CoreWebView2NavigationCompletedEventArgs done)
             {
                 core.NavigationCompleted -= Loaded;
-                _ = core.CallDevToolsProtocolMethodAsync("Page.disable", "{}");
                 StatusText.Text = done.IsSuccess ? $"{site} has been reset: cookies ({cookies.Count}), cache and stored data are gone." : $"{site} has been reset, but the page does not load: {done.WebErrorStatus}.";
             }
             core.NavigationCompleted += Loaded;
