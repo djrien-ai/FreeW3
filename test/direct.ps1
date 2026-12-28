@@ -92,6 +92,7 @@ function Rij { $x = Id (Main) 'DownloadStateText'; if ($x) { $x.Current.Name } e
 function TotKlaar($naam, $n = 90) { for ($i = 0; $i -lt $n; $i++) { sleep 1; if ((Status) -match "Downloaded into FreeW3: $naam|Could not|stopped") { break } }; "$i s: $(Status)" }
 $p = Start-Process $exe -PassThru; sleep 25; Go 'http://localhost:8611/'; sleep 4
 Go 'http://localhost:8611/gewoon'; sleep 3; Say "bezig: $(Rij)"; Shot 'di-bezig'; Say "gewoon na $(TotKlaar 'gewoon')"; Say "pagina staat er nog: $(Titels); adres: $(Address)"
+Go 'http://localhost:8611/verder'; sleep 3; Go 'http://localhost:8611/'; sleep 2; Say "weg van de pagina: $(Rij); $(Titels)"; Say "verder na $(TotKlaar 'verder')"
 $k = Nm (Main) 'Haal eenmalig'; if ($k) { Click $k }; sleep 2; Say "eenmalig na $(TotKlaar 'eenmalig')"
 $k = Nm (Main) 'In nieuw tabblad'; if ($k) { Click $k }; sleep 2; Say "nieuw tabblad na $(TotKlaar 'nieuw'); $(Titels)"; Shot 'di-nieuw'
 Go 'http://localhost:8611/groot'; sleep 3; Say "groot: $(Rij)"; Go 'http://localhost:8611/'; sleep 3; Say "verder gesurft: $(Titels); $(Rij)"
@@ -101,4 +102,4 @@ Bestanden; Say "lijst: $((Lijst | % { $_.Current.Name }) -join ' | ')"; Shot 'di
 Kies 'groot.bin'; Click (Id (Main) 'ExportButton'); Dialoog 'Export to your PC' 'C:\uit\groot.bin'; sleep 8; $blok = [Text.Encoding]::ASCII.GetBytes(('KROKODIL-4242 ' * 74900).Substring(0, 1048576)); $f = [IO.File]::OpenRead('C:\uit\groot.bin'); $b = New-Object byte[] 1MB; $goed = $f.Length -eq 150MB; $h = [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash($blok)); while (($n = $f.Read($b, 0, 1MB)) -gt 0) { if ([BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash($b, 0, $n)) -ne $h) { $goed = $false } }; $f.Close(); Say "groot klopt: $goed"
 Get-Content C:\uit\verzoeken.txt | ? { $_ -notmatch 'favicon' } | % { Say "  $_" }
 $p.Kill(); Stop-Job $srv, $wacht; Remove-Job $srv, $wacht -Force
-Klaar @('gewoon na .*Downloaded into FreeW3: gewoon', 'pagina staat er nog: begin; adres: http://localhost:8611/$', 'eenmalig na .*Downloaded into FreeW3: eenmalig', 'nieuw tabblad na .*Downloaded', 'verder gesurft: begin', 'groot na .*Downloaded', 'gezien: \.$', 'groot klopt: True', 'GET /groot koek=ja bereik=bytes')
+Klaar @('verder na .*Downloaded into FreeW3: verder', 'gewoon na .*Downloaded into FreeW3: gewoon', 'pagina staat er nog: begin; adres: http://localhost:8611/$', 'eenmalig na .*Downloaded into FreeW3: eenmalig', 'nieuw tabblad na .*Downloaded', 'verder gesurft: begin', 'groot na .*Downloaded', 'gezien: \.$', 'groot klopt: True', 'GET /groot koek=ja bereik=bytes')

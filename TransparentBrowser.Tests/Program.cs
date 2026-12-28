@@ -743,6 +743,18 @@ using (var dlHttp = new HttpClient(new Flaky(dlData) { Changed = true }))
     await dlStream.BeginAsync(default); try { await dlStream.CopyToAsync(Stream.Null); } catch (InvalidDataException) { dlCaught = true; } Check("Download: ander bestand op de server wordt niet aan elkaar geplakt", dlCaught);
 }
 int dlTurn = 0; var dlPieces = new PiecesStream(_ => Task.FromResult((dlData[(dlTurn * 100)..(++dlTurn * 100)], dlTurn == 5)), new(), 600); bool dlShort = false; try { await dlPieces.CopyToAsync(Stream.Null); } catch (IOException) { dlShort = true; } Check("Download: onvolledig antwoord valt op", dlShort);
+// Het tabblad valt weg na 300 bytes: de rest komt apart.
+async Task<byte[]?> Hand(byte[] server, bool parts)
+{
+    int turn = 0; using var http = new HttpClient(new Flaky(server)); HttpRequestMessage Ask() => new(HttpMethod.Get, "https://a.be/x");
+    await using var stream = new HandoverStream(new PiecesStream(_ => turn == 3 ? throw new IOException("weg") : Task.FromResult((dlData[(turn * 100)..(++turn * 100)], false)), new(), 100_000),
+        async (have, hash, stop) => parts ? new ResumingStream(http, Ask, 100_000, "\"1\"", new(), _ => { }, from: have) : await HandoverStream.SkipAsync(http, Ask(), have, hash, 100_000, new(), stop));
+    var copy = new MemoryStream(); try { await stream.CopyToAsync(copy); return copy.ToArray(); } catch (IOException) { return null; }
+}
+var dlFirst = dlData[..100_000];
+Check("Download: tabblad weg, server kan in stukken", (await Hand(dlFirst, true))!.AsSpan().SequenceEqual(dlFirst));
+Check("Download: tabblad weg, opnieuw en het begin overslaan", (await Hand(dlFirst, false))!.AsSpan().SequenceEqual(dlFirst));
+Check("Download: begin is anders, dus niet aan elkaar plakken", await Hand(dlData[1..100_001], false) is null);
 
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");

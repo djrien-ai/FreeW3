@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -31,6 +32,9 @@ public sealed record DownloadAnswer(string Url, string Method, int Status, IRead
 
     /// <summary>Mag je dit gerust nog eens vragen, en in stukken?</summary>
     public bool Repeatable => Method == "GET" && Length > 0 && Get("accept-ranges").Equals("bytes", StringComparison.OrdinalIgnoreCase) && Mark.Length > 0;
+
+    /// <summary>Een gewone vraag: valt het tabblad weg, dan mag FreeW3 het bestand zelf nog eens vragen.</summary>
+    public bool AskAgain => Method == "GET";
 
     /// <summary>Waaraan je ziet dat het nog hetzelfde bestand is. Een zwakke etag telt niet.</summary>
     public string Mark => Get("etag") is { Length: > 0 } tag && !tag.StartsWith("W/") ? tag : Get("last-modified");
@@ -82,11 +86,11 @@ public abstract class ForwardStream : Stream
 /// <summary>Leest een bestand van een server, en gaat na een verbroken verbinding verder waar het gebleven was.</summary>
 /// <param name="ask">Maakt een verzoek met dezelfde aanmelding als de browser.</param>
 /// <param name="lost">De verbinding is weg en vanzelf lukt het niet meer: wachten tot je op Resume drukt.</param>
-public sealed class ResumingStream(HttpClient http, Func<HttpRequestMessage> ask, long length, string mark, PauseGate gate, Action<bool> lost, TimeSpan? rest = null) : ForwardStream
+public sealed class ResumingStream(HttpClient http, Func<HttpRequestMessage> ask, long length, string mark, PauseGate gate, Action<bool> lost, TimeSpan? rest = null, long from = 0) : ForwardStream
 {
     private HttpResponseMessage? _answer;
     private Stream? _body;
-    private long _have;
+    private long _have = from;
     private int _fails;
 
     /// <summary>De eerste aanvraag, apart: lukt die niet, dan kan de browser het nog op de gewone manier doen.</summary>
@@ -158,4 +162,59 @@ public sealed class PiecesStream(Func<CancellationToken, Task<(byte[] Data, bool
         (_at, _have) = (_at + count, _have + count);
         return count;
     }
+}
+
+/// <summary>Leest eerst uit het tabblad. Valt dat weg, dan komt de rest ergens anders vandaan.</summary>
+/// <param name="rest">Geeft de rest: hoeveel er al is, en de hash daarvan.</param>
+public sealed class HandoverStream(Stream first, Func<long, byte[], CancellationToken, Task<Stream>> rest) : ForwardStream
+{
+    private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+    private Stream? _rest;
+    private long _have;
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default)
+    {
+        if (_rest is null)
+            try
+            {
+                int read = await first.ReadAsync(buffer, stop);
+                _hash.AppendData(buffer.Span[..read]);
+                _have += read;
+                return read;
+            }
+            catch (IOException) when (!stop.IsCancellationRequested) { _rest = await rest(_have, _hash.GetCurrentHash(), stop); }
+        return await _rest.ReadAsync(buffer, stop);
+    }
+
+    /// <summary>De server kan niet halverwege beginnen: opnieuw vragen, en het begin overslaan als dat nog hetzelfde is.</summary>
+    public static async Task<Stream> SkipAsync(HttpClient http, HttpRequestMessage ask, long have, byte[] hash, long length, PauseGate gate, CancellationToken stop)
+    {
+        var answer = await http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, stop);
+        try
+        {
+            if (answer.StatusCode != HttpStatusCode.OK || length > 0 && answer.Content.Headers.ContentLength != length) throw new IOException("The site gives this file only once. Download it again and leave the page open.");
+            var body = await answer.Content.ReadAsStreamAsync(stop);
+            using var again = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[1 << 16];
+            for (long left = have; left > 0;)
+            {
+                await gate.PassAsync(stop);
+                int read = await body.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, left)), stop);
+                if (read == 0) break;
+                again.AppendData(buffer, 0, read);
+                left -= read;
+            }
+            if (!again.GetCurrentHash().AsSpan().SequenceEqual(hash)) throw new IOException("The file changed on the server. Download it again.");
+            return new Rest(answer, body, gate);
+        }
+        catch { answer.Dispose(); throw; }
+    }
+
+    private sealed class Rest(HttpResponseMessage answer, Stream body, PauseGate gate) : ForwardStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default) { await gate.PassAsync(stop); return await body.ReadAsync(buffer, stop); }
+        protected override void Dispose(bool disposing) { if (disposing) answer.Dispose(); base.Dispose(disposing); }
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) { first.Dispose(); _rest?.Dispose(); _hash.Dispose(); } base.Dispose(disposing); }
 }

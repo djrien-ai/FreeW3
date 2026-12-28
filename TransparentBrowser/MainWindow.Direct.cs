@@ -33,11 +33,11 @@ public partial class MainWindow
                 var answer = new DownloadAnswer(request.GetProperty("url").GetString()!, request.GetProperty("method").GetString()!, status.GetInt32(), headers);
                 if (answer.IsDownload && tab.LeaveDownload != answer.Url)
                 {
-                    if (answer.Length <= DownloadAnswer.Small) { ours = true; await TakeFromTabAsync(tab, core, id, answer); return; }
+                    var asked = request.GetProperty("headers").EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString() ?? "");
+                    if (answer.Length <= DownloadAnswer.Small) { ours = true; await TakeFromTabAsync(tab, core, id, answer, asked); return; }
                     if (answer.Repeatable)
                     {
-                        var asked = request.GetProperty("headers").EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString() ?? "");
-                        ours = true;
+                        ours = tab.Caught = true;
                         await FailAsync(core, id);
                         await FetchApartAsync(tab, core, answer, asked);
                         return;
@@ -57,58 +57,93 @@ public partial class MainWindow
     }
 
     /// <summary>Kleinere bestanden: het antwoord zelf lezen, dus ook als je het maar één keer mag ophalen.</summary>
-    private async Task TakeFromTabAsync(BrowserTab tab, CoreWebView2 core, string id, DownloadAnswer answer)
+    private async Task TakeFromTabAsync(BrowserTab tab, CoreWebView2 core, string id, DownloadAnswer answer, Dictionary<string, string> asked)
     {
         string handle = "";
+        using var left = new CancellationTokenSource(); // De pagina of de motor is weg.
+        HttpClient? http = null;
         try
         {
+            var ask = answer.AskAgain ? await AskerAsync(core, answer, asked) : null;
             await StoreAsync(tab, answer, holds: true, async (gate, active, stop) =>
             {
+                active.PageGone = left.Cancel;
                 using (var taken = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Fetch.takeResponseBodyAsStream", JsonSerializer.Serialize(new { requestId = id })))) handle = taken.RootElement.GetProperty("stream").GetString()!;
-                var ask = JsonSerializer.Serialize(new { handle, size = 1 << 20 });
-                return new PiecesStream(async cancel =>
+                var read = JsonSerializer.Serialize(new { handle, size = 1 << 20 });
+                var pieces = new PiecesStream(async cancel =>
                 {
                     cancel.ThrowIfCancellationRequested();
                     string piece;
-                    try { piece = await await Dispatcher.InvokeAsync(() => core.CallDevToolsProtocolMethodAsync("IO.read", ask)); }
-                    catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { throw new IOException("The page was left before the file was complete. Download it again."); }
+                    using var either = CancellationTokenSource.CreateLinkedTokenSource(cancel, left.Token);
+                    try
+                    {
+                        either.Token.ThrowIfCancellationRequested();
+                        piece = await (await Dispatcher.InvokeAsync(() => core.CallDevToolsProtocolMethodAsync("IO.read", read))).WaitAsync(either.Token);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException || ex is OperationCanceledException && !cancel.IsCancellationRequested) { throw new IOException("The page was left before the file was complete. Download it again."); }
                     using var json = JsonDocument.Parse(piece);
                     var text = json.RootElement.GetProperty("data").GetString()!;
                     bool coded = json.RootElement.TryGetProperty("base64Encoded", out var b) && b.GetBoolean();
                     return (coded ? Convert.FromBase64String(text) : System.Text.Encoding.UTF8.GetBytes(text), json.RootElement.GetProperty("eof").GetBoolean());
                 }, gate, answer.Length);
+                if (ask is null) return pieces;
+                return new HandoverStream(pieces, async (have, hash, cancel) =>
+                {
+                    // Je surfte verder, sloot het tabblad of de verbinding viel weg: FreeW3 haalt de rest zelf op.
+                    http = await Dispatcher.InvokeAsync(() => _settings.VpnEnabled && _route is null ? throw new IOException("The VPN is not connected.") : VpnRoute.CreateHttpClient(_route, redirect: false));
+                    http.Timeout = Timeout.InfiniteTimeSpan;
+                    return answer.Repeatable ? new ResumingStream(http, ask, answer.Length, answer.Mark, gate, gone => ShowLost(active, gone), from: have)
+                        : await HandoverStream.SkipAsync(http, ask(), have, hash, answer.Length, gate, cancel);
+                });
             });
         }
         finally
         {
+            http?.Dispose();
+            tab.Caught = !left.IsCancellationRequested;
             if (handle.Length > 0) try { await core.CallDevToolsProtocolMethodAsync("IO.close", JsonSerializer.Serialize(new { handle })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { }
             await FailAsync(core, id); // Voor de pagina is het klaar; die blijft gewoon staan.
         }
+    }
+
+    private void ShowLost(ActiveDownload active, bool gone) => Dispatcher.InvokeAsync(() =>
+    {
+        active.Enter(gone ? TransferPhase.Lost : TransferPhase.Busy);
+        if (gone) { StatusText.Text = $"Connection lost: {active.Name}. Press Resume to continue."; ShowActive(); }
+    });
+
+    /// <summary>Verzoeken zoals de browser ze zou doen, met dezelfde aanmelding.</summary>
+    private static async Task<Func<HttpRequestMessage>> AskerAsync(CoreWebView2 core, DownloadAnswer answer, Dictionary<string, string> asked)
+    {
+        var cookies = string.Join("; ", (await core.CookieManager.GetCookiesAsync(answer.Url)).Select(c => $"{c.Name}={c.Value}"));
+        return () =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, answer.Url);
+            foreach (var (name, value) in asked)
+                if (!name.StartsWith("sec-fetch", StringComparison.OrdinalIgnoreCase) && name.ToLowerInvariant() is not ("cookie" or "accept-encoding" or "range")) request.Headers.TryAddWithoutValidation(name, value);
+            if (cookies.Length > 0) request.Headers.TryAddWithoutValidation("Cookie", cookies);
+            return request;
+        };
+    }
+
+    /// <summary>Het tabblad gaat naar een ander adres. Een download die nog uit de oude pagina leest, gaat dan apart verder.</summary>
+    private void HandOver(BrowserTab tab)
+    {
+        foreach (var active in _active.Where(a => a.Owner == tab && a.HoldsPage).ToList()) active.PageGone?.Invoke();
     }
 
     /// <summary>Grote bestanden: zelf ophalen langs dezelfde weg en met dezelfde aanmelding. Je kunt intussen verder surfen.</summary>
     private async Task FetchApartAsync(BrowserTab tab, CoreWebView2 core, DownloadAnswer answer, Dictionary<string, string> asked)
     {
         if (_settings.VpnEnabled && _route is null) { StatusText.Text = "Not downloaded: the VPN is on but not connected."; return; }
-        var cookies = string.Join("; ", (await core.CookieManager.GetCookiesAsync(answer.Url)).Select(c => $"{c.Name}={c.Value}"));
-        HttpRequestMessage Ask()
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, answer.Url);
-            foreach (var (name, value) in asked) if (!name.StartsWith("sec-fetch", StringComparison.OrdinalIgnoreCase) && !name.Equals("cookie", StringComparison.OrdinalIgnoreCase)) request.Headers.TryAddWithoutValidation(name, value);
-            if (cookies.Length > 0) request.Headers.TryAddWithoutValidation("Cookie", cookies);
-            return request;
-        }
+        var ask = await AskerAsync(core, answer, asked);
         // Niet doorsturen: anders zouden je cookies naar een ander adres kunnen gaan.
         using var http = VpnRoute.CreateHttpClient(_route, redirect: false);
         http.Timeout = Timeout.InfiniteTimeSpan;
         bool other = false;
         await StoreAsync(tab, answer, holds: false, async (gate, active, stop) =>
         {
-            var stream = new ResumingStream(http, Ask, answer.Length, answer.Mark, gate, gone => Dispatcher.InvokeAsync(() =>
-            {
-                active.Enter(gone ? TransferPhase.Lost : TransferPhase.Busy);
-                if (gone) { StatusText.Text = $"Connection lost: {answer.Name}. Press Resume to continue."; ShowActive(); }
-            }));
+            var stream = new ResumingStream(http, ask, answer.Length, answer.Mark, gate, gone => ShowLost(active, gone));
             try { await stream.BeginAsync(stop); return stream; }
             catch (Exception ex) when (ex is IOException or HttpRequestException or InvalidDataException) { stream.Dispose(); other = true; throw new OperationCanceledException("anders", ex); }
         }, () => other);
@@ -126,7 +161,7 @@ public partial class MainWindow
         var gate = new PauseGate();
         var name = answer.Name;
         ActiveDownload active = null!;
-        active = new ActiveDownload(name, stop.Cancel, () => { gate.Pause(); active.Enter(TransferPhase.Paused); }, () => { gate.Resume(); active.Enter(TransferPhase.Busy); }) { Owner = holds ? tab : null, Source = answer.Url, Inside = true, HoldsPage = holds, EngineGone = holds ? stop.Cancel : null };
+        active = new ActiveDownload(name, stop.Cancel, () => { gate.Pause(); active.Enter(TransferPhase.Paused); }, () => { gate.Resume(); active.Enter(TransferPhase.Busy); }) { Owner = holds ? tab : null, Source = answer.Url, Inside = true, HoldsPage = holds, EngineGone = stop.Cancel }; // Een andere motor kan een andere verbinding zijn: dan nooit stil verder.
         BeginActive(active);
         StatusText.Text = $"Downloading: {name}";
         try

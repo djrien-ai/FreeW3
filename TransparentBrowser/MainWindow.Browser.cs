@@ -199,6 +199,7 @@ public partial class MainWindow
         core.NavigationStarting += (_, args) =>
         {
             if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
             DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
@@ -218,6 +219,7 @@ public partial class MainWindow
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }
+            if (tab.Caught && args.WebErrorStatus is CoreWebView2WebErrorStatus.ConnectionAborted) { tab.Caught = false; if (tab == _tab) { ShowBasics(); ShowDocBar(); } return; }
             if (tab.RefusedRedirect is { } refused)
             {
                 tab.RefusedRedirect = null;
