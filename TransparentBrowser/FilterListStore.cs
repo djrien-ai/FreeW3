@@ -62,7 +62,7 @@ public sealed class FilterListStore(string folder)
             var line = lines[i].Trim();
             if (line.Length == 0 || line[0] == '!') continue;
             var one = FilterEngine.Load([line]);
-            if (one.NetworkCount + one.CosmeticCount + one.ScriptCount > 0) count++; else wrong.Add(i + 1);
+            if (one.NetworkCount + one.UnderstoodCount > 0) count++; else wrong.Add(i + 1);
         }
         return (count, wrong);
     }

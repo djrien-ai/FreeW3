@@ -80,10 +80,10 @@
     return data;
   };
 
-  const read2d = [];
+  // In een worker bestaat alleen de tweede.
+  const readPage = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.getImageData, readOff = window.OffscreenCanvasRenderingContext2D && OffscreenCanvasRenderingContext2D.prototype.getImageData;
   for (const type of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
     if (!type) continue;
-    read2d.push(type.prototype.getImageData);
     method(type.prototype, 'getImageData', (old, self, args) => {
       const image = apply(old, self, args);
       if (image.data instanceof Uint8ClampedArray) noise(image.data);
@@ -102,7 +102,7 @@
       other.width = width; other.height = height;
       const pen = apply(getContext, other, ['2d']);
       apply(draw, pen, [canvas, 0, 0]);
-      const image = apply(read2d[0], pen, [0, 0, width, height]);
+      const image = apply(readPage, pen, [0, 0, width, height]);
       noise(image.data);
       apply(put, pen, [image, 0, 0]);
       return other;
@@ -111,7 +111,7 @@
   if (getContext) for (const name of ['toDataURL', 'toBlob'])
     method(HTMLCanvasElement.prototype, name, (old, self, args) => apply(old, copy(self), args));
   if (window.OffscreenCanvas) {
-    const context = OffscreenCanvas.prototype.getContext, pen2d = window.OffscreenCanvasRenderingContext2D.prototype, readOff = read2d[1];
+    const context = OffscreenCanvas.prototype.getContext, pen2d = window.OffscreenCanvasRenderingContext2D.prototype;
     method(OffscreenCanvas.prototype, 'convertToBlob', (old, self, args) => {
       let from = self;
       try {

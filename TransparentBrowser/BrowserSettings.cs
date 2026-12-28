@@ -81,11 +81,16 @@ public sealed class BrowserSettings
     public bool ExtensionsInPrivate { get; set; }
     public bool AdBlockEnabled { get; set; } = true;
     public List<string> AdBlockAllowedSites { get; set; } = new();
-    public List<string> FilterLists { get; set; } =
+    /// <summary>De standaardlijsten tot en met 0.23. Wie er zelf andere koos, houdt die.</summary>
+    private static readonly string[] OldLists =
     [
         "https://easylist.to/easylist/easylist.txt",
         "https://easylist.to/easylist/easyprivacy.txt",
-        "https://easylist-downloads.adblockplus.org/easylistdutch.txt",
+        "https://easylist-downloads.adblockplus.org/easylistdutch.txt"
+    ];
+    public List<string> FilterLists { get; set; } =
+    [
+        .. OldLists,
         .. FilterListStore.UblockLists
     ];
     public bool VpnEnabled { get; set; }
@@ -180,7 +185,7 @@ public sealed class BrowserSettings
         // 0.11 zette een donkere achtergrond; sinds 0.12 is de foto van Transparent Browser weer de standaard.
         if (settings.SettingsVersion < 12) (settings.Start.Background, settings.SettingsVersion) = (settings.Start.Background == "freew3" ? "foto" : settings.Start.Background, 12);
         // De lijsten van uBlock Origin erbij, behalve voor wie zelf koos wat er in de lijst staat.
-        if (settings.SettingsVersion is >= 12 and < 13 && settings.FilterLists.Count == 3 && settings.FilterLists.All(l => l.Contains("easylist"))) settings.FilterLists.AddRange(FilterListStore.UblockLists);
+        if (settings.SettingsVersion is >= 12 and < 13 && settings.FilterLists.ToHashSet().SetEquals(OldLists)) settings.FilterLists.AddRange(FilterListStore.UblockLists);
         if (settings.SettingsVersion == 12) settings.SettingsVersion = 13;
         // Tot 0.21.0 hadden de schakelaars van de motor Nederlandse namen.
         settings.EngineFlags = settings.EngineFlags.Select(TransparentBrowser.EngineFlags.Rename).Distinct().ToList();

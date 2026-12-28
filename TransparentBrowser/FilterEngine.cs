@@ -30,6 +30,8 @@ public sealed class FilterEngine
     public int CosmeticCount { get; private set; }
     public int ScriptCount => _scripts.Count;
     public int SkippedCount { get; private set; }
+    /// <summary>Elke regel die we begrijpen, ook een uitzondering of een badfilter.</summary>
+    public int UnderstoodCount { get; private set; }
 
     public static FilterEngine Load(IEnumerable<string> lists) => Load(lists.Select(l => (l, false)));
 
@@ -39,12 +41,17 @@ public sealed class FilterEngine
         var engine = new FilterEngine();
         var all = lists.Select(l => (Lines: FilterConditions.Read(l.Text).ToList(), l.Trusted)).ToList();
         // Een regel met badfilter schakelt precies die ene andere regel uit, in welke lijst die ook staat.
-        var bad = all.SelectMany(l => l.Lines).Where(l => l.Contains("badfilter") && l[0] != '!').Select(Normal).ToHashSet();
+        var bad = all.SelectMany(l => l.Lines).Where(IsBadFilter).Select(Normal).ToHashSet();
         foreach (var (lines, trusted) in all)
             foreach (var line in lines)
-                if (!line.Contains("badfilter") && (bad.Count == 0 || !bad.Contains(Normal(line)))) engine.Add(line, trusted);
+                if (IsBadFilter(line)) engine.UnderstoodCount++;
+                else if (bad.Count == 0 || !bad.Contains(Normal(line))) engine.Add(line, trusted);
         return engine;
     }
+
+    /// <summary>Alleen als optie: in een adres of een script is het een gewoon woord.</summary>
+    private static bool IsBadFilter(string line) =>
+        line.Contains("badfilter") && line[0] != '!' && CosmeticIndex.FindMarker(line, out _) < 0 && line.LastIndexOf('$') is >= 0 and var at && line[(at + 1)..].Split(',').Contains("badfilter");
 
     /// <summary>Dezelfde regel met de opties in een vaste volgorde, zonder badfilter.</summary>
     private static string Normal(string line)
@@ -120,8 +127,8 @@ public sealed class FilterEngine
         if (hash >= 0)
         {
             var rest = line[(hash + marker.Length)..];
-            if (rest.StartsWith("+js(")) { if (marker is not ("##" or "#@#") || !_scripts.Add(line[..hash], marker == "#@#", rest, trusted)) SkippedCount++; }
-            else if (_cosmetic.Add(line[..hash], marker, rest)) CosmeticCount++;
+            if (rest.StartsWith("+js(")) { if (marker is not ("##" or "#@#") || !_scripts.Add(line[..hash], marker == "#@#", rest, trusted)) SkippedCount++; else UnderstoodCount++; }
+            else if (_cosmetic.Add(line[..hash], marker, rest)) { CosmeticCount++; UnderstoodCount++; }
             else SkippedCount++;
             return;
         }
