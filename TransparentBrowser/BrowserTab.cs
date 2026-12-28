@@ -55,6 +55,8 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
     /// <summary>De navigatie is afgebroken omdat onze eigen lezer het bestand opent.</summary>
     public bool TakenOver { get; set; }
     /// <summary>De browser kan de video in dit tabblad niet of niet helemaal afspelen.</summary>
+    /// <summary>Deze ene download doet de motor zelf.</summary>
+    public string LeaveDownload { get; set; } = "";
     public bool NeedsVlc { get; set; }
     public string LoggedFailure { get; set; } = "";
     public string FirewallCode { get; set; } = "";

@@ -723,6 +723,27 @@ foreach (var kind in Enum.GetValues<CloudKind>())
 }
 Directory.Delete(clFolder, true);
 
+// Downloads rechtstreeks versleuteld.
+DownloadAnswer Dl(string url, params string[] h) => new(url, "GET", 200, h.Select(x => x.Split(": ", 2)).ToDictionary(x => x[0], x => x[1], StringComparer.OrdinalIgnoreCase));
+Check("Download: herkend", Dl("https://a.be/x", "Content-Disposition: attachment").IsDownload && Dl("https://a.be/x.zip", "content-type: application/zip").IsDownload && Dl("https://a.be/x", "content-type: application/vnd.openxmlformats-officedocument.wordprocessingml.document").IsDownload);
+Check("Download: gewone pagina's niet", !Dl("https://a.be/", "content-type: text/html").IsDownload && !Dl("https://a.be/a.pdf", "content-type: application/pdf").IsDownload && !Dl("https://a.be/x", "content-type: application/octet-stream", "content-disposition: inline; filename=x.txt").IsDownload && !(Dl("https://a.be/x", "content-disposition: attachment") with { Status = 302 }).IsDownload);
+Check("Download: naam", Dl("https://a.be/x", "content-disposition: attachment; filename=\"a \\\"b\\\".zip\"; filename*=UTF-8''caf%C3%A9%20+1.zip").Name == "café +1.zip" && Dl("https://a.be/x", "content-disposition: attachment; filename=brief.docx; size=3").Name == "brief.docx" && Dl("https://a.be/map/mijn%20bestand.7z?t=1").Name == "mijn bestand.7z" && Dl("https://a.be/x", "content-disposition: attachment; filename=\"..\\..\\kwaad.exe\"").Name == "kwaad.exe" && Dl("https://a.be/").Name == "download");
+Check("Download: naam in losse utf-8", Dl("https://a.be/x", "content-disposition: attachment; filename=\"" + System.Text.Encoding.Latin1.GetString("é.txt"u8) + "\"").Name == "é.txt");
+Check("Download: opnieuw vragen mag alleen zo", Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: \"1\"").Repeatable && !Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: W/\"1\"").Repeatable && !(Dl("https://a.be/x", "content-length: 5", "accept-ranges: bytes", "etag: \"1\"") with { Method = "POST" }).Repeatable && Dl("https://a.be/x", "content-length: 5", "content-encoding: gzip").Length == 0);
+var dlData = new byte[900_000]; Random.Shared.NextBytes(dlData);
+using (var dlHttp = new HttpClient(new Flaky(dlData)))
+{
+    int dlLost = 0; var dlGate = new PauseGate(); var dlCopy = new MemoryStream();
+    await using var dlStream = new ResumingStream(dlHttp, () => new(HttpMethod.Get, "https://a.be/groot"), dlData.Length, "\"1\"", dlGate, gone => { if (gone) { dlLost++; dlGate.Resume(); } }, TimeSpan.FromMilliseconds(5));
+    await dlStream.BeginAsync(default); await dlStream.CopyToAsync(dlCopy); Check($"Download: verder na verbroken verbindingen (gewacht {dlLost})", dlCopy.ToArray().AsSpan().SequenceEqual(dlData) && dlLost == 1);
+}
+using (var dlHttp = new HttpClient(new Flaky(dlData) { Changed = true }))
+{
+    await using var dlStream = new ResumingStream(dlHttp, () => new(HttpMethod.Get, "https://a.be/groot"), dlData.Length, "\"1\"", new(), _ => { }, TimeSpan.FromMilliseconds(5)); bool dlCaught = false;
+    await dlStream.BeginAsync(default); try { await dlStream.CopyToAsync(Stream.Null); } catch (InvalidDataException) { dlCaught = true; } Check("Download: ander bestand op de server wordt niet aan elkaar geplakt", dlCaught);
+}
+int dlTurn = 0; var dlPieces = new PiecesStream(_ => Task.FromResult((dlData[(dlTurn * 100)..(++dlTurn * 100)], dlTurn == 5)), new(), 600); bool dlShort = false; try { await dlPieces.CopyToAsync(Stream.Null); } catch (IOException) { dlShort = true; } Check("Download: onvolledig antwoord valt op", dlShort);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");

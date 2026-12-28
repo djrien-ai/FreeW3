@@ -272,6 +272,7 @@ public partial class MainWindow
             var frame = args.Frame;
             frame.WebMessageReceived += (_, message) => OnHideMessage(core, message, frame.PostWebMessageAsJson);
         };
+        await CatchDownloadsAsync(tab, core);
         await GuardSocketsAsync(tab, core);
         using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("hide.js")!;
         using var reader = new StreamReader(stream);

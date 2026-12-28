@@ -153,7 +153,7 @@ public partial class MainWindow
         view.Visibility = Visibility.Hidden;
         BrowserHost.Children.Add(view);
         core.IsMuted = true;
-        core.Navigate("about:blank");
+        if (_active.All(a => a.Owner != tab || !a.HoldsPage)) core.Navigate("about:blank");
         _lingering.Add(tab);
         return true;
     }

@@ -74,6 +74,9 @@ public sealed class ActiveDownload(string name, Action cancel, Action? pause = n
     public Action? Replaced { get; set; }
     public bool Resuming { get; private set; }
 
+    /// <summary>Loopt binnen de pagina zelf: die mag intussen niet naar een ander adres.</summary>
+    public bool HoldsPage { get; init; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Cancel() => cancel();
