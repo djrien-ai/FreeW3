@@ -28,10 +28,14 @@ public abstract class Component(string root)
     /// <summary>Pakt uit in de opgegeven, lege map.</summary>
     protected abstract Task UnpackAsync(string package, string folder, CancellationToken stop);
 
-    public async Task<string> NewestAsync(HttpClient http, CancellationToken stop) => (await LatestAsync(http, stop)).Version;
+    /// <summary>Sommige servers (VideoLAN) weigeren wie niet zegt welk programma het is.</summary>
+    private static void Introduce(HttpClient http) { if (http.DefaultRequestHeaders.UserAgent.Count == 0) http.DefaultRequestHeaders.UserAgent.ParseAdd("FreeW3"); }
+
+    public async Task<string> NewestAsync(HttpClient http, CancellationToken stop) { Introduce(http); return (await LatestAsync(http, stop)).Version; }
 
     public async Task InstallAsync(HttpClient http, IProgress<(string Text, double Part)> progress, CancellationToken stop)
     {
+        Introduce(http);
         progress.Report(("Looking for the latest version…", 0));
         var (version, url, sha) = await LatestAsync(http, stop);
         var work = Path.Combine(root, "onderdelen", $"{Name}-{Guid.NewGuid():N}");
