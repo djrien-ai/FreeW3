@@ -98,6 +98,10 @@ public sealed class BrowserSettings
     public List<string> ShieldOffSites { get; set; } = new();
     /// <summary>DNT en Sec-GPC meesturen. Weinig browsers doen dat, dus het maakt je ook herkenbaarder.</summary>
     public bool PrivacySignals { get; set; }
+    /// <summary>Camera, microfoon en zo: "adres|soort" met ja of nee.</summary>
+    public Dictionary<string, bool> SiteRights { get; set; } = new();
+    /// <summary>Bij het starten de tabbladen van de vorige keer openen.</summary>
+    public bool RestoreTabs { get; set; }
     public int SettingsVersion { get; set; }
     public string Theme { get; set; } = Themes[0];
     public static readonly string[] Themes = ["freew3", "windows", "licht"];

@@ -684,6 +684,13 @@ ofLists.Remember("||nog.be^"); Check("Eigen filters: rechtermuisknop voegt toe e
 Check("Eigen filters: foute regels aangewezen", FilterListStore.Check("! uitleg\n||a.be^\n\nb.be##\nc.be##.x") is { Count: 2, Wrong: [4] });
 Directory.Delete(ofFolder, true);
 
+// Tabbladen van de vorige keer, en toestemmingen.
+var ktFile = Path.Combine(Path.GetTempPath(), "fw3tabs.dat");
+new KeptTabs([new("https://a.be/x", "A"), new("file:///c:/geheim", "B"), new("https://c.be/", "C")], 7).Write(ktFile);
+Check("Tabbladen: terug, zonder vreemde adressen", KeptTabs.Read(ktFile) is { Tabs: [{ Url: "https://a.be/x", Title: "A" }, { Url: "https://c.be/" }], Active: 1 });
+File.WriteAllBytes(ktFile, [1, 2, 3]); Check("Tabbladen: beschadigd is gewoon niets", KeptTabs.Read(ktFile) is null); File.Delete(ktFile);
+Check("Toestemming: per adres, ingebed apart", SiteRights.Key("https://a.be/x?y", "https://a.be/z", "Camera") == "https://a.be|Camera" && SiteRights.Key("https://b.be:8443/", "https://a.be/", "Geolocation") == "https://b.be:8443 in https://a.be|Geolocation" && SiteRights.Key("about:blank", "https://a.be/", "Camera") is null);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");

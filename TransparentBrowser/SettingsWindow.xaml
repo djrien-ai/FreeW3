@@ -47,6 +47,7 @@
                         <ComboBoxItem Content="Dark"/><ComboBoxItem Content="Same as Windows"/><ComboBoxItem Content="Light"/>
                     </ComboBox>
                 </DockPanel>
+                <CheckBox x:Name="RestoreBox" Content="At startup, open the tabs of last time" ToolTip="The list is stored encrypted. Not in Privacy, and not if you erase everything on exit."/>
                 <CheckBox x:Name="BasicsBox" Content="IT basics: show short tips above the page" Margin="0,0,0,6"/>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition/></Grid.ColumnDefinitions>

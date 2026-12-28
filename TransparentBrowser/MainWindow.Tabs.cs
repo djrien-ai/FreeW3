@@ -91,6 +91,7 @@ public partial class MainWindow
         ShowNavigation();
         ShowBasics();
         ShowDocBar();
+        ShowRights();
         ShowPanel();
     }
 
@@ -109,6 +110,7 @@ public partial class MainWindow
                 _profileReady = true;
                 if (_wipedProfile) await view.CoreWebView2.Profile.ClearBrowsingDataAsync(); // Ook na een crash begin je schoon.
                 await LoadExtensionsAsync(view.CoreWebView2);
+                await TakeOverRightsAsync(view.CoreWebView2);
             }
             view.ZoomFactor = _settings.Edge.Zoom / 100.0;
             if (tab.StartUrl is { } url && !tab.IsClosed) view.CoreWebView2.Navigate(url);
@@ -129,6 +131,7 @@ public partial class MainWindow
         if (tab.IsClosed || !_tabs.Contains(tab)) return;
         if (_tabs.Count > 1 && !MayLose([tab])) return;
         if (_tabs.Count == 1) { Close(); return; }
+        RememberClosed(tab);
         tab.Shut();
         if (_consentTab == tab) _consent?.Close();
         int index = _tabs.IndexOf(tab);
@@ -252,6 +255,7 @@ public partial class MainWindow
         if (show is null && e.Key is not (Key.T or Key.W or Key.L or Key.H)) return;
         e.Handled = true;
         if (show is not null) TabList.SelectedItem = show;
+        else if (e.Key == Key.T && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) await ReopenAsync();
         else if (e.Key == Key.T) NewTab_Click(sender, e);
         else if (e.Key == Key.H) History_Click(sender, e);
         else if (e.Key == Key.W) await CloseTabAsync(_tab);

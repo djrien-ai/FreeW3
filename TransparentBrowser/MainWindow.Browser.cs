@@ -45,6 +45,7 @@ public partial class MainWindow
     /// <summary>Start de motor en heropent de tabbladen van voor de herstart, of de startpagina.</summary>
     private async Task StartBrowserAsync()
     {
+        ReadTabs();
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
             _tabs.Add(new BrowserTab(_waiting[0]) { Title = new Uri(_waiting[0]) is { IsFile: false } site ? site.Host : System.IO.Path.GetFileName(new Uri(_waiting[0]).LocalPath) });
@@ -133,6 +134,7 @@ public partial class MainWindow
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (!_leaving && !_left && !_locked && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
+        SaveTabs(last: true); // Nu nog: straks weten de pagina's hun adres niet meer.
         if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
         e.Cancel = true;
         if (_leaving) return;
@@ -188,6 +190,7 @@ public partial class MainWindow
         core.NavigationStarting += (_, args) =>
         {
             if (AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
+            DropRights(tab);
             _ = GuardSocketsAsync(tab, core);
             _ = ShieldAsync(tab, core);
             tab.MainNavigation = WithoutFragment(args.Uri);
@@ -224,6 +227,7 @@ public partial class MainWindow
             if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"
                 : args.IsSuccess ? $"Loaded: {core.Source}" : $"Navigation error: {args.WebErrorStatus}";
         };
+        core.PermissionRequested += (_, args) => OnPermission(tab, core, args);
         core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
         core.ContainsFullScreenElementChanged += (_, _) => PageFullScreen(tab, core);
@@ -498,6 +502,8 @@ public partial class MainWindow
         _panelTab = null; // Ook de chat naast de pagina begint opnieuw.
         HideDownloadBar(); // Daar kan nog een naam uit de privésessie staan.
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
+        _closed.RemoveAll(t => t.Private);
+        _privateRights.Clear();
         _traffic.Clear();
         for (int i = 0; i < _beforePrivate.Count; i++)
             _tabs.Insert(i, new BrowserTab(_beforePrivate[i]) { Title = StartPage.Is(_beforePrivate[i]) ? StartPage.TitleOf(_beforePrivate[i]) : new Uri(_beforePrivate[i]).Host });
@@ -529,6 +535,7 @@ public partial class MainWindow
         {
             await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
             _history.Remove(_history.Entries.ToList());
+            ForgetClosed();
             foreach (var tab in AllTabs) tab.Visit = null;
             _history.Save();
             RefreshHistory();

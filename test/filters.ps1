@@ -42,6 +42,7 @@ function Dlg($name, $n = 20) { for ($i=0; $i -lt $n; $i++) { $d = El $A::RootEle
 function DWin($name, $n = 20) { $c = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window))); for ($i=0; $i -lt $n; $i++) { $d = $A::RootElement.FindFirst($T::Descendants, $c); if ($d) { return $d }; sleep -m 500 } }
 
 
+function Val($w, $id, $v) { $x = (Id $w $id).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern); if ($PSBoundParameters.ContainsKey('v')) { $x.SetValue($v) } else { $x.Current.Value } }
 Say '== eigen filters'
 $srv = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8595/'); $l.Start(); while ($true) { $c = $l.GetContext(); $c.Response.ContentType = 'text/html'; $b = [Text.Encoding]::UTF8.GetBytes('<title>weg?</title><h1 class="proefreclame">RECLAME</h1><p>gewone tekst</p><script>setInterval(()=>document.title=getComputedStyle(document.querySelector("h1")).display=="none"?"verborgen":"zichtbaar",300)</script>'); $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close() } }
 $p = Start-Process $exe -PassThru; sleep 40; Go 'http://localhost:8595/'; sleep 5; function Titel { (Id (Main) 'TabList').FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))) | % { $_.Current.Name } }
