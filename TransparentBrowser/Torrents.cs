@@ -290,7 +290,11 @@ public sealed class Torrents : IDisposable
             try
             {
                 if (run && (manager.State is TorrentState.Stopped or TorrentState.Paused)) await manager.StartAsync();
-                else if (!run && manager.State is not (TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error)) await manager.StopAsync(TimeSpan.FromSeconds(3));
+                else if (!run && manager.State is not (TorrentState.Stopped or TorrentState.Stopping or TorrentState.Error))
+                {
+                    Count(0); // Na een nieuwe start telt de motor weer vanaf nul.
+                    await manager.StopAsync(TimeSpan.FromSeconds(3));
+                }
             }
             catch (Exception ex) when (ex is TorrentException or InvalidOperationException or OperationCanceledException) { }
         }
@@ -356,7 +360,7 @@ public sealed class Torrents : IDisposable
         finally { _gate.Release(); }
     }
 
-    private static async Task HaltAsync(TorrentManager manager) { if (manager.State != TorrentState.Stopped) await manager.StopAsync(TimeSpan.FromSeconds(3)); }
+    private async Task HaltAsync(TorrentManager manager) { Count(0); if (manager.State != TorrentState.Stopped) await manager.StopAsync(TimeSpan.FromSeconds(3)); }
 
     /// <summary>Kiest per bestand: niet, laag, gewoon of hoog.</summary>
     public async Task PrioritiseAsync(string id, IReadOnlyDictionary<int, int> priorities)
