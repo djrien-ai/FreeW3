@@ -202,7 +202,7 @@ public partial class MainWindow
             ShowPanel();
         };
         core.WebResourceResponseReceived += (_, args) => { OnAnswer(tab, args); NoteVideo(tab, args); };
-        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); };
+        core.ContextMenuRequested += (_, args) => { OfferBlocking(tab, core, args); OfferVideo(tab, core, args); OfferTor(core, args); };
         core.NavigationCompleted += (_, args) =>
         {
             if (tab.TakenOver) { tab.TakenOver = false; return; }

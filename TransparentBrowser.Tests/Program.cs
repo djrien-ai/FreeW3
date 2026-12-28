@@ -670,6 +670,12 @@ Check("VPN-bestand: geen opdrachten en geen andere poorten naar wireproxy", forP
 var wgFolder = Directory.CreateTempSubdirectory("fw3wg").FullName;
 Check("VPN-bestand: nog niets", WireGuardFile.Load(wgFolder) is null); WireGuardFile.Save(wgFolder, wgText); Check("VPN-bestand: bewaard en terug", WireGuardFile.Load(wgFolder) == wgText); Directory.Delete(wgFolder, true);
 
+// Tor Browser.
+string Feed(string v, string u) => $$"""{"binary":"{{u}}","version":"{{v}}"}""";
+Check("Tor: versie en adres", TorSuite.Newest(Feed("16.0.4", "https://dist.torproject.org/torbrowser/16.0.4/tor-browser-windows-x86_64-portable-16.0.4.exe")) is ("16.0.4", _));
+Check("Tor: ander adres geweigerd", TorSuite.Newest(Feed("16.0.4", "https://example.com/torbrowser/16.0.4/tor-browser-windows-x86_64-portable-16.0.4.exe")) is null && TorSuite.Newest(Feed("16/../x", "x")) is null && TorSuite.Newest("[]") is null && TorSuite.Newest("nee") is null);
+Check("Tor: controlesom", TorSuite.SumOf($"{new string('a', 64)}  b.exe\n{new string('c', 64)}  a.exe\r\n", "a.exe") == new string('c', 64) && TorSuite.SumOf("x a.exe", "a.exe") is null);
+
 // Voordoen als gewone Edge.
 Check("Merk: WebView2 verdwijnt, de rest blijft", Disguise.PlainBrands("\"Microsoft Edge\";v=\"143\", \"Microsoft Edge WebView2\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"") == "\"Microsoft Edge\";v=\"143\", \"Chromium\";v=\"143\", \"Not A(Brand\";v=\"24\"");
 Check("Merk: gekke tekens in een naam", Disguise.PlainBrands("\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"") == "\"Not;A=Brand\";v=\"8\", \"a, b\";v=\"1\"" && Disguise.PlainBrands("") == "");

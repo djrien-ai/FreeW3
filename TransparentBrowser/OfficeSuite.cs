@@ -20,6 +20,9 @@ public abstract class Component(string root)
     public string? Version => File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : null;
     public abstract string? Program { get; }
 
+    /// <summary>Het programma houdt zichzelf bij; wij vervangen het dan niet.</summary>
+    public virtual bool UpdatesItself => false;
+
     protected abstract Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop);
 
     /// <summary>Pakt uit in de opgegeven, lege map.</summary>
@@ -103,6 +106,20 @@ public abstract class Component(string root)
         }
     }
 
+    protected static async Task RunAsync(string program, string arguments, TimeSpan limit, CancellationToken stop)
+    {
+        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true })!;
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        both.CancelAfter(limit);
+        try { await process.WaitForExitAsync(both.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("That took too long.");
+        }
+        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
+    }
+
     public void Remove()
     {
         if (Directory.Exists(Folder)) Directory.Delete(Folder, true);
@@ -181,18 +198,4 @@ public sealed class OfficeSuite(string root) : Component(root)
     /// <summary>Opent het bestand om te bewerken, in een eigen venster.</summary>
     public void Edit(string file) =>
         Process.Start(new ProcessStartInfo(Program!, $"-env:UserInstallation={Profile("bewerken")} --norestore \"{file}\"") { UseShellExecute = false })?.Dispose();
-
-    private static async Task RunAsync(string program, string arguments, TimeSpan limit, CancellationToken stop)
-    {
-        using var process = Process.Start(new ProcessStartInfo(program, arguments) { UseShellExecute = false, CreateNoWindow = true })!;
-        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        both.CancelAfter(limit);
-        try { await process.WaitForExitAsync(both.Token); }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("That took too long.");
-        }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
-    }
 }

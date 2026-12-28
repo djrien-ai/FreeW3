@@ -198,6 +198,7 @@
                         <Button.ContextMenu>
                             <ContextMenu Opened="PrivacyMenu_Opened">
                                 <MenuItem x:Name="ShieldSiteItem" Header="Turn off fingerprint protection on this site" IsCheckable="True" Click="ShieldSite_Click"/>
+                                <MenuItem x:Name="TorPageItem" Header="Open this page in Tor Browser" Click="TorPage_Click"/>
                                 <MenuItem Header="Erase cookies, cache and history" Click="ClearData_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>

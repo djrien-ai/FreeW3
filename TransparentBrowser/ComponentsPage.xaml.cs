@@ -39,10 +39,10 @@ public partial class ComponentsPage : UserControl
         void Show(string? text = null)
         {
             var version = component.Version;
-            state.Text = text ?? (version is not null ? $"Added: version {version}." : component.Program is not null ? $"{component.Name} is already on this PC; FreeW3 uses that one. No need to add it."
+            state.Text = text ?? (version is not null ? component.UpdatesItself ? $"Added. {component.Name} keeps itself up to date." : $"Added: version {version}." : component.Program is not null ? $"{component.Name} is already on this PC; FreeW3 uses that one. No need to add it."
                 : $"Not added yet ({component.Size}).");
             add.Content = version is null ? "Add" : "Update";
-            add.Visibility = busy is null ? Visibility.Visible : Visibility.Collapsed;
+            add.Visibility = busy is null && !(component.UpdatesItself && version is not null) ? Visibility.Visible : Visibility.Collapsed;
             remove.Visibility = busy is null && version is not null ? Visibility.Visible : Visibility.Collapsed;
             stop.Visibility = bar.Visibility = busy is null ? Visibility.Collapsed : Visibility.Visible;
         }
