@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0
+- **Translate pages** on your own PC with Firefox's translator (Ctrl+Shift+Y). The text goes nowhere. You can add and update languages. DeepL or your own LibreTranslate server is possible, but off until you set it up, and FreeW3 asks you for every site.
+- **Word, Excel, PowerPoint and OpenDocument** files open in a tab with ZetaOffice, and you can edit them there. No readable copy on your disk, and macros never run.
+- **Downloads are encrypted straight away.** No ordinary copy on your disk first, except when a site leaves no other way. You can keep browsing, and a broken connection continues where it stopped.
+- **Check a program** before you trust it: signature, contents and virus scanner, without starting it. You can also run it in isolation with Sandboxie, on Windows Home too, and see what it did.
+- Your virus scanner looks along with new downloads.
+- **Favorites:** merge duplicates, check for dead and moved pages, and sync with the app Bookmarks on your own Nextcloud, together with Floccus in other browsers.
+- **Torrents:** watch or listen while they are still downloading.
+- Fixed: the torrent list sometimes counted downloads twice.
+
 ## 0.22.0
 - **Fingerprint protection:** every site sees a slightly different PC, and FreeW3 presents itself as ordinary Edge. You can turn it off per site. Background scripts (workers) are not covered yet.
 - **Get a free VPN:** help in three steps. FreeW3 recognizes the downloaded WireGuard file and stores it encrypted.

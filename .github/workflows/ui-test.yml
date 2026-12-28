@@ -74,6 +74,21 @@ jobs:
         run: .\test\config.ps1
       - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
         shell: powershell
+        run: .\test\direct.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\taal.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\ruim.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\zeta.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel4', matrix.deel) }}
+        shell: powershell
+        run: .\test\afzonder.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
         run: .\test\schild.ps1
       - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
         shell: powershell

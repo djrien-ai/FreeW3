@@ -93,8 +93,8 @@
                 <CheckBox x:Name="ContainerBox" Content="Keep downloads in FreeW3"/>
                 <CheckBox x:Name="WindowsAppsBox" Content="Windows apps may open files from FreeW3 (not recommended)" Click="WindowsApps_Click"/>
                 <TextBlock Text="Files and components" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Ctrl+O opens a file from your PC. Viewing and editing pdf is built in; add LibreOffice for Word, Excel and PowerPoint, and VLC for more video formats."/>
-                <Button x:Name="ComponentsButton" Content="Add or manage LibreOffice and VLC" HorizontalAlignment="Left" Click="Components_Click"/>
+                <TextBlock Style="{StaticResource Note}" Text="Ctrl+O opens a file from your PC. Viewing and editing pdf is built in; add ZetaOffice for Word, Excel and PowerPoint, and VLC for more video formats."/>
+                <Button x:Name="ComponentsButton" Content="Add or manage ZetaOffice, VLC and more" HorizontalAlignment="Left" Click="Components_Click"/>
                 <TextBlock Text="Default browser" Style="{StaticResource Head}"/>
                 <TextBlock Style="{StaticResource Note}" Text="Windows does not let a program set this itself. The button opens the right screen; choose FreeW3 there for HTTP, HTTPS, .html and, if you like, .pdf. Links from other programs then open here in a tab."/>
                 <Button x:Name="DefaultButton" Content="Choose default browser" HorizontalAlignment="Left" Click="Default_Click"/>
