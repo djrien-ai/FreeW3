@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -78,11 +79,17 @@ public partial class MainWindow
     private async void ManageFavorites(Favorite? edit = null)
     {
         var open = AllTabs.FirstOrDefault(t => t.Inner is FavoritesPage);
-        var page = open?.Inner as FavoritesPage ?? new FavoritesPage(_settings, async url => await OpenTabAsync(url), FavoritesChanged);
+        var page = open?.Inner as FavoritesPage ?? new FavoritesPage(_settings, async url => await OpenTabAsync(url), FavoritesChanged, FavoriteHelp());
         if (open is not null) await ShowTabAsync(open);
         else await OpenInnerAsync(page, "Favorites");
         if (edit is not null) page.Edit(edit);
     }
+
+    private static string SyncFile => Path.Combine(DataFolder, "bladwijzers.dat");
+
+    private FavoriteTools FavoriteHelp() => new(CloudHttp, () => { if (_settings.VpnEnabled && _route is null) return null; var http = VpnRoute.CreateHttpClient(_route, redirect: false); http.Timeout = Timeout.InfiniteTimeSpan; return http; },
+        () => _settings.PrivacyEnabled ? null : Cloud.Links.FirstOrDefault(l => l.Kind == CloudKind.WebDav), () => _ = ShowConnectionsAsync("Connect your Nextcloud here first. After that you can sync your favorites."), SyncFile,
+        async (name, html) => { using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(html)); await Files.AddAsync(data, name, "Favorites"); });
 
     // ---- Balk ----
 

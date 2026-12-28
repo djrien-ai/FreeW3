@@ -95,7 +95,7 @@ public partial class MainWindow
         _signInStop?.Cancel();
         _addingLanguage?.Cancel();
         foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }
-        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); }
+        foreach (var page in AllTabs.Select(t => t.Inner)) { (page as ConnectionsPage)?.Stop(); (page as ScanPage)?.StopDownload(); (page as FavoritesPage)?.StopCare(); }
     }
 
     private async Task RouteChangedAsync()

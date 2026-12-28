@@ -1,0 +1,166 @@
+using System.IO;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+
+namespace TransparentBrowser;
+
+/// <param name="Http">Voor Nextcloud.</param>
+/// <param name="Plain">Volgt zelf geen verwijzingen; null als de VPN aan staat maar niet verbonden is.</param>
+/// <param name="Link">De gekoppelde server, of null.</param>
+/// <param name="Keep">Zet een kopie in Files.</param>
+public sealed record FavoriteTools(Func<HttpClient?> Http, Func<HttpClient?> Plain, Func<CloudLink?> Link, Action Connect, string SyncFile, Func<string, string, Task> Keep);
+
+// Favorieten opruimen, nakijken en gelijk houden met Nextcloud. Elke stap toont eerst wat er zal gebeuren.
+public partial class FavoritesPage
+{
+    private Dictionary<string, LinkResult>? _checked;
+    private CancellationTokenSource? _busy;
+
+    private void Ask(string text, params (string Id, string Text, Action Do)[] choices)
+    {
+        CareText.Text = text;
+        CareButtons.Children.Clear();
+        foreach (var (id, label, action) in choices)
+        {
+            var button = new Button { Content = label, Margin = new Thickness(0, 0, 8, 0) };
+            AutomationProperties.SetAutomationId(button, id);
+            button.Click += (_, _) => action();
+            CareButtons.Children.Add(button);
+        }
+        CareProgress.Visibility = _busy is null ? Visibility.Collapsed : Visibility.Visible;
+        CareBar.Visibility = Visibility.Visible;
+        ShowEditor();
+    }
+
+    private void EndCare(string state)
+    {
+        CareBar.Visibility = Visibility.Collapsed;
+        StateText.Text = state;
+        ShowEditor();
+    }
+
+    public void StopCare() => _busy?.Cancel();
+
+    private static bool Known(Exception ex) => ex is HttpRequestException or IOException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or OperationCanceledException or TimeoutException or CryptographicException or UnauthorizedAccessException or FormatException;
+
+    // ---- Dubbele ----
+
+    private void Doubles_Click(object sender, RoutedEventArgs e)
+    {
+        var gone = FavoriteCare.Doubles(_settings.Favorites);
+        if (gone.Count == 0) { EndCare("No duplicates found."); return; }
+        var names = string.Join(", ", gone.Select(f => f.Title).Take(8)) + (gone.Count > 8 ? "…" : "");
+        Ask($"{gone.Count} favorites open a page that you also have in another place: {names}. FreeW3 keeps one of each, preferably with https and in a folder.",
+            ("DoublesYes", $"Merge {gone.Count}", () =>
+            {
+                Change($"{gone.Count} duplicates merged. Undo puts them back.", () => { foreach (var f in gone) _settings.Favorites.Remove(f); return []; });
+                EndCare(StateText.Text);
+            }), ("DoublesNo", "Leave them", () => EndCare("Nothing changed.")));
+    }
+
+    // ---- Nakijken ----
+
+    private async void Check_Click(object sender, RoutedEventArgs e)
+    {
+        using var http = _tools.Plain();
+        if (http is null) { EndCare("The VPN is on but not connected. Nothing was checked."); return; }
+        using var stop = _busy = new CancellationTokenSource();
+        var urls = _settings.Favorites.Select(f => f.Url).Distinct().ToList();
+        CareProgress.Value = 0;
+        Ask($"Checking {urls.Count} pages, without your cookies…", ("CareStop", "Stop", StopCare));
+        try
+        {
+            _checked = await FavoriteCare.CheckAsync(http, urls, new Progress<int>(n => { if (_busy is not null) (CareProgress.Value, CareText.Text) = ((double)n / urls.Count, $"Checked {n} of {urls.Count} pages, without your cookies…"); }), stop.Token);
+        }
+        catch (Exception ex) when (Known(ex)) { _busy = null; EndCare(stop.IsCancellationRequested ? "Stopped." : $"Could not check: {ex.Message}"); return; }
+        _busy = null;
+        ShowList();
+        ShowChecked();
+    }
+
+    private void ShowChecked()
+    {
+        if (_checked is null) return;
+        LinkState? Of(Favorite f) => _checked.GetValueOrDefault(f.Url)?.State;
+        var all = _settings.Favorites;
+        var moved = all.Where(f => Of(f) == LinkState.Moved).ToList();
+        var gone = all.Where(f => Of(f) == LinkState.Gone && !FavoriteCare.IsInactive(f.Folder)).ToList();
+        var choices = new List<(string, string, Action)>();
+        if (moved.Count > 0) choices.Add(("MovedYes", $"Update {moved.Count} moved", () =>
+        {
+            Change($"{moved.Count} addresses updated.", () => Replace(moved.Contains, f => f with { Url = _checked!.GetValueOrDefault(f.Url)?.Target ?? f.Url }));
+            ShowChecked();
+        }));
+        if (gone.Count > 0) choices.Add(("GoneYes", $"Move {gone.Count} to Inactive", () =>
+        {
+            Change($"{gone.Count} favorites moved to the folder {FavoriteCare.Inactive}. Nothing was removed.", () => Replace(gone.Contains, f => f with { Folder = FavoriteCare.InactiveOf(f.Folder) }));
+            ShowChecked();
+        }));
+        choices.Add(("CareDone", "Done", () => { _checked = null; ShowList(); EndCare(""); }));
+        Ask($"{all.Count(f => Of(f) == LinkState.Works)} work, {moved.Count} moved, {all.Count(f => Of(f) == LinkState.Gone)} gone, {all.Count(f => Of(f) == LinkState.Unsure)} uncertain. The list shows why. Some sites refuse a check but open normally.", [.. choices]);
+    }
+
+    // ---- Nextcloud ----
+
+    private List<SyncMark>? Before(CloudLink link) => Secrets.Load<SyncState>(_tools.SyncFile, out _) is { } state && state.Server == Server(link) ? state.Marks : null;
+    private static string Server(CloudLink link) => $"{link.Account}|{link.Address}";
+    private sealed record SyncState(string Server, List<SyncMark> Marks);
+
+    private async void Sync_Click(object sender, RoutedEventArgs e)
+    {
+        if (_tools.Link() is not { } link) { EndCare("FreeW3 needs a connection with your Nextcloud. Privacy has to be off."); _tools.Connect(); return; }
+        if (NextcloudBookmarks.BaseOf(link.Address) is null) { EndCare("The connected server is not a Nextcloud, so it has no app Bookmarks."); return; }
+        await SyncAsync(link, "Looking at your Nextcloud…", async (http, stop) =>
+        {
+            var plan = SyncBook.Plan(SyncBook.Of(_settings.Favorites), await new NextcloudBookmarks(http, link).ReadAsync(stop), Before(link));
+            _busy = null;
+            if (plan.Empty) { Remember(link, plan); EndCare("Your favorites are the same in both places."); return; }
+            Ask($"{plan.Text}{(plan.Touches ? "\nFirst FreeW3 puts a copy of both lists in Files." : "")}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
+        });
+    }
+
+    private async void Apply(CloudLink link, SyncPlan seen) => await SyncAsync(link, "Syncing…", async (http, stop) =>
+    {
+        var server = new NextcloudBookmarks(http, link);
+        var there = await server.ReadAsync(stop);
+        var plan = SyncBook.Plan(SyncBook.Of(_settings.Favorites), there, Before(link));
+        if (plan.Text != seen.Text)
+        {
+            // Een ander toestel was je voor: opnieuw laten zien in plaats van iets anders te doen dan je goedkeurde.
+            _busy = null;
+            Ask($"Something changed in the meantime. Now:\n{plan.Text}", ("SyncYes", "Sync", () => Apply(link, plan)), ("SyncNo", "Not now", () => EndCare("Nothing changed.")));
+            return;
+        }
+        if (plan.Touches)
+        {
+            var moment = DateTime.Now.ToString("yyyy-MM-dd HH.mm");
+            await _tools.Keep($"Favorites in FreeW3 before sync {moment}.html", FavoriteBook.ToHtml(_settings.Favorites));
+            await _tools.Keep($"Favorites in Nextcloud before sync {moment}.html", FavoriteBook.ToHtml(there.SelectMany(m => m.Folders.Select(f => new Favorite(m.Title, m.Url, f))).ToList()));
+        }
+        int all = Math.Max(1, plan.AddThere.Count + plan.ChangeThere.Count + plan.RemoveThere.Count);
+        await server.ApplyAsync(plan, new Progress<int>(n => CareProgress.Value = (double)n / all), stop);
+        var now = SyncBook.Apply(_settings.Favorites, plan);
+        _busy = null;
+        Change("Synced with Nextcloud.", () => { _settings.Favorites.Clear(); _settings.Favorites.AddRange(now); return []; });
+        Remember(link, plan);
+        EndCare($"Synced with Nextcloud. {plan.Text.Split('\n')[0]}");
+    });
+
+    private void Remember(CloudLink link, SyncPlan plan) => Secrets.Write(_tools.SyncFile, Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(new SyncState(Server(link), plan.After))));
+
+    private async Task SyncAsync(CloudLink link, string text, Func<HttpClient, CancellationToken, Task> work)
+    {
+        using var http = _tools.Http();
+        if (http is null) { EndCare("The VPN is on but not connected. Nothing was synced."); return; }
+        using var stop = _busy = new CancellationTokenSource(TimeSpan.FromMinutes(20));
+        CareProgress.Value = 0;
+        Ask(text, ("CareStop", "Stop", StopCare));
+        try { await work(http, stop.Token); }
+        catch (Exception ex) when (Known(ex)) { _busy = null; EndCare(ex is OperationCanceledException ? "Stopped. Sync again to finish." : $"Could not sync: {ex.Message}"); }
+        finally { _busy = null; ShowEditor(); }
+    }
+}

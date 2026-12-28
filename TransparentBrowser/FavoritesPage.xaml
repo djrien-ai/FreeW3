@@ -15,7 +15,17 @@
                 <Button x:Name="UndoButton" Content="Undo" Margin="0,0,8,8" Click="Undo_Click"/>
                 <Button x:Name="ImportButton" Content="Import" Margin="0,0,8,8" Click="Import_Click" ToolTip="A bookmarks file (HTML) from Edge, Chrome or Firefox"/>
                 <Button x:Name="ExportButton" Content="Export" Margin="0,0,8,8" Click="Export_Click" ToolTip="A bookmarks file (HTML) that every browser can import"/>
+                <Button x:Name="DoublesButton" Content="Merge duplicates" Margin="0,0,8,8" Click="Doubles_Click" ToolTip="Finds favorites that open the same page"/>
+                <Button x:Name="CheckButton" Content="Check links" Margin="0,0,8,8" Click="Check_Click" ToolTip="Asks every site whether the page is still there"/>
+                <Button x:Name="SyncButton" Content="Sync with Nextcloud" Margin="0,0,8,8" Click="Sync_Click" ToolTip="With the app Bookmarks on your own Nextcloud. Floccus uses the same one in your other browsers."/>
             </WrapPanel>
+            <Border x:Name="CareBar" Visibility="Collapsed" Margin="0,0,0,8" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                <StackPanel>
+                    <TextBlock x:Name="CareText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar x:Name="CareProgress" Height="5" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed"/>
+                    <WrapPanel x:Name="CareButtons" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
         <ListView x:Name="List" Grid.Row="1" Margin="0,4,0,0" SelectionMode="Extended" SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_MouseDoubleClick" PreviewKeyDown="List_KeyDown" AutomationProperties.Name="Favorites">
             <ListView.ItemContainerStyle>
@@ -30,6 +40,7 @@
                 <GridView>
                     <GridViewColumn Header="Name" Width="300" DisplayMemberBinding="{Binding Title}"/>
                     <GridViewColumn Header="Folder" Width="170" DisplayMemberBinding="{Binding Folder}"/>
+                    <GridViewColumn x:Name="CheckColumn" Header="Check" Width="0" DisplayMemberBinding="{Binding State}"/>
                     <GridViewColumn Header="Address" Width="460" DisplayMemberBinding="{Binding Url}"/>
                 </GridView>
             </ListView.View>

@@ -7,13 +7,14 @@ using System.Windows.Input;
 namespace TransparentBrowser;
 
 /// <summary>Een regel in de lijst. Een eigen object, want dezelfde favoriet kan twee keer voorkomen.</summary>
-public sealed class FavoriteRow(Favorite favorite)
+public sealed class FavoriteRow(Favorite favorite, string state = "")
 {
+    public string State => state;
     public Favorite Favorite => favorite;
     public string Title => favorite.Title;
     public string Folder => favorite.Folder;
     public string Url => favorite.Url;
-    public override string ToString() => string.Join("  ", new[] { Title, Folder, Url }.Where(x => x.Length > 0));
+    public override string ToString() => string.Join("  ", new[] { Title, Folder, State, Url }.Where(x => x.Length > 0));
 }
 
 /// <summary>Favorieten hernoemen, in mappen zetten, ordenen, verwijderen en uitwisselen met andere browsers.</summary>
@@ -22,14 +23,15 @@ public partial class FavoritesPage : UserControl
     private readonly BrowserSettings _settings;
     private readonly Action<string> _open;
     private readonly Action _changed;
+    private readonly FavoriteTools _tools;
     private readonly Stack<List<Favorite>> _undo = new();
     private bool _loading;
 
     /// <param name="changed">Na elke wijziging: opslaan en de balk en ster bijwerken.</param>
-    public FavoritesPage(BrowserSettings settings, Action<string> open, Action changed)
+    public FavoritesPage(BrowserSettings settings, Action<string> open, Action changed, FavoriteTools tools)
     {
         InitializeComponent();
-        (_settings, _open, _changed) = (settings, open, changed);
+        (_settings, _open, _changed, _tools) = (settings, open, changed, tools);
         IsVisibleChanged += (_, _) => { if (IsVisible) ShowList(); };
         ShowList();
     }
@@ -42,7 +44,8 @@ public partial class FavoritesPage : UserControl
         var search = SearchBox.Text.Trim();
         bool Match(string text) => text.Contains(search, StringComparison.CurrentCultureIgnoreCase);
         // Per map bij elkaar; binnen een map jouw volgorde.
-        var rows = _settings.Favorites.Where(f => search.Length == 0 || Match(f.Title) || Match(f.Url) || Match(f.Folder)).OrderBy(f => f.Folder, StringComparer.CurrentCultureIgnoreCase).Select(f => new FavoriteRow(f)).ToList();
+        var rows = _settings.Favorites.Where(f => search.Length == 0 || Match(f.Title) || Match(f.Url) || Match(f.Folder)).OrderBy(f => f.Folder, StringComparer.CurrentCultureIgnoreCase).Select(f => new FavoriteRow(f, _checked?.GetValueOrDefault(f.Url)?.Text ?? "")).ToList();
+        CheckColumn.Width = _checked is null ? 0 : 230;
         List.ItemsSource = rows;
         foreach (var row in rows.Where(r => chosen.Contains(r.Favorite))) List.SelectedItems.Add(row);
         if (List.SelectedItem is { } first) List.ScrollIntoView(first);
@@ -67,6 +70,8 @@ public partial class FavoritesPage : UserControl
         bool searching = SearchBox.Text.Trim().Length > 0;
         OpenButton.IsEnabled = RemoveButton.IsEnabled = chosen.Count > 0;
         UpButton.IsEnabled = DownButton.IsEnabled = chosen.Count > 0 && !searching;
+        DoublesButton.IsEnabled = CheckButton.IsEnabled = _busy is null && _settings.Favorites.Count > 0;
+        SyncButton.IsEnabled = _busy is null;
         SortButton.IsEnabled = ExportButton.IsEnabled = _settings.Favorites.Count > 0;
         UndoButton.IsEnabled = _undo.Count > 0;
         TitleBox.IsEnabled = UrlBox.IsEnabled = chosen.Count < 2;
