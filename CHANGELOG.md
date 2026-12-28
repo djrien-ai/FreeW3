@@ -11,6 +11,7 @@
 - **Backup to Google Drive, OneDrive or your own Nextcloud/WebDAV server** from the new Connections tab. A backup is encrypted before it leaves your PC, and FreeW3 only sees its own files there. A connection needs a lock.
 - **Check this PC:** a fresh scanner from Microsoft, or a scan outside Windows.
 - **Installer:** choose shortcuts and Secure or Relaxed, and start FreeW3 or read the introduction at the end.
+- Fixed: adding VLC failed, because its server refused FreeW3.
 - "Do Not Track" and "Global Privacy Control" are now a setting and off by default, because they make you easier to recognize.
 
 ## 0.21.1
