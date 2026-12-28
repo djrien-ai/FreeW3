@@ -46,8 +46,8 @@ Say '== tor browser'
 $p = Start-Process $exe -PassThru; sleep 25; Go 'https://example.com/'; sleep 6
 function PrivMenu { $r = (Id (Main) 'PrivacyButton').Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X + 20), [int]($r.Y + 10)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 1 }
 PrivMenu; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 3; Say "nog niet toegevoegd: $(Status)"
-Click (Id (Main) 'Tor BrowserAdd'); for ($i = 0; $i -lt 150; $i++) { sleep 2; $t = (Id (Main) 'Tor BrowserState').Current.Name; if ($i % 10 -eq 0) { Say "  $t" }; if ($t -match 'Added|Could not') { break } }; Say "toegevoegd: $t"; Shot 'to-onderdeel'
-$map = "$data\onderdelen\Tor Browser"; if (Test-Path $map) { Say "inhoud: $((Get-ChildItem $map).Name -join ', ')"; Say "ondertekend: $((Get-AuthenticodeSignature "$map\Browser\firefox.exe").SignerCertificate.Subject)" }
+Click (Id (Main) 'Tor BrowserAdd'); for ($i = 0; $i -lt 150; $i++) { sleep 2; $stand = (Id (Main) 'Tor BrowserState').Current.Name; if ($i % 10 -eq 0) { Say "  $stand" }; if ($stand -match 'Added|Could not') { break } }; Say "toegevoegd: $stand"; Shot 'to-onderdeel'
+$map = "$data\onderdelen\Tor Browser"; if (Test-Path $map) { Say "inhoud: $((Get-ChildItem $map).Name -join ', ')"; Say "ondertekend: $((Get-AuthenticodeSignature "$map\Browser\firefox.exe").SignerCertificate.Subject); programma: $(Test-Path "$map\Browser\firefox.exe")" }
 Say "op bureaublad of menu: $((Get-ChildItem "$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter '*Tor*' -ErrorAction SilentlyContinue).FullName -join ', ')"
 (Id (Main) 'AddressBox').SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('^t'); sleep 5; Go 'https://example.com/'; sleep 6; PrivMenu; Shot 'to-menu'; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 3; Say (Status); sleep 45; Shot 'to-venster'
 Say "vensters: $(($A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' | ')"
