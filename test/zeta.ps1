@@ -85,7 +85,7 @@ foreach ($f in 'brief.docx','som.xlsx') {
   sleep 5; Shot "ze-$($f -replace '\W','')"; Say "$f open na $([int]$klok.Elapsed.TotalSeconds) s"
   $k = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Save'))) | ? { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | select -First 1
   if (-not $k) { Say "FOUT geen knop Save bij $f"; continue }
-  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; sleep 3; Say "$f na typen: $(Tekst)"; Shot "ze-$($f -replace '\W','')-getypt"
+  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; $klok.Restart(); while ($klok.Elapsed.TotalSeconds -lt 15 -and (Tekst) -notmatch 'Not saved yet') { sleep -m 300 }; Say "$f na typen: $(Tekst) na $([Math]::Round($klok.Elapsed.TotalSeconds, 1)) s"; Shot "ze-$($f -replace '\W','')-getypt"
   Toets '^s'; sleep 5; Say "$f na Ctrl+S: $(Tekst)"; Shot "ze-$($f -replace '\W','')-bewaard"
 }
 Say "leesbaar op schijf: $((Leesbaar | ? { $_ -notmatch 'monsters' }) -join ', ')."
