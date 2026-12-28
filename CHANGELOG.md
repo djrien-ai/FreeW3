@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+- **Stronger ad blocker.** FreeW3 now uses the filter lists of uBlock Origin as well, and its scripts against stubborn ads and sites that detect ad blockers. If you chose your own lists, nothing is added.
+- **Toolbox:** one menu for everything, with headings. Cookies, Firewall, Network, passwords, translating, SSH, torrents, IRC, Tor Browser and components are in it. Drag anything to the bar, the firewall with its slider too. The button with the squares is gone.
+- **Fingerprint protection** now also covers background scripts of a site (workers), except the rare kind that several tabs share.
+- The title bar shows the real version number.
+
 ## 0.23.0
 - **Translate pages** on your own PC with Firefox's translator (Ctrl+Shift+Y). The text goes nowhere. You can add and update languages. DeepL or your own LibreTranslate server is possible, but off until you set it up, and FreeW3 asks you for every site.
 - **Word, Excel, PowerPoint and OpenDocument** files open in a tab with ZetaOffice, and you can edit them there. No readable copy on your disk, and macros never run.

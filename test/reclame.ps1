@@ -57,8 +57,9 @@ Get-Process FreeW3 -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2;
 [IO.File]::WriteAllText("$data\filters\eigen-filters.txt", "localhost##+js(set, adblockOn, false)`nlocalhost##+js(aopr, reclame.laad)`n127.0.0.1##+js(set, kader, 5)`n||127.0.0.1:8596/ad.js`$script,redirect=noopjs`n||127.0.0.1:8596/erg.js`$script`nlocalhost##div:has-text(Gesponsord)`n", $enc)
 $p = Start-Process $exe -PassThru; sleep 45; Say "titel venster: $((Main).Current.Name)"; Go 'http://localhost:8596/'; sleep 8; Say "aan: $(Titel)"; Shot 're-aan'
 Go 'http://localhost:8596/?twee'; sleep 6; Say "nog eens: $(Titel)"
-$ub = Get-ChildItem "$data\filters" -Filter '*.txt'; foreach ($f in $ub) { $x = [IO.File]::ReadAllText($f.FullName); Say "lijst $($f.Name) $([int]($f.Length/1KB)) kB scripts=$([regex]::Matches($x, '##\+js\(').Count) nog in te voegen=$([regex]::Matches($x, '(?m)^!#include').Count) begin=$($x.Substring(0,[Math]::Min(60,$x.Length)) -replace '\s+',' ')" }
-Say "scripts samen: $(($ub | % { [regex]::Matches([IO.File]::ReadAllText($_.FullName), '##\+js\(').Count } | measure -Sum).Sum -gt 5000)"
+$samen = 0; $ub = Get-ChildItem "$data\filters" -Filter '*.txt'
+foreach ($f in $ub) { $x = [IO.File]::ReadAllText($f.FullName); $n = [regex]::Matches($x, '[+]js[(]').Count; $m = [regex]::Matches($x, '(?m)^!#include').Count; $k = $x.Substring(0, [Math]::Min(60, $x.Length)) -replace '\s+', ' '; $samen += $n; Say "lijst $($f.Name) $($x.Length) tekens, scripts $n, nog in te voegen $m, begin $k" }
+Say "scripts samen: $($samen -gt 5000)"
 Click (Id (Main) 'AdBlockButton'); sleep 6; Go 'http://localhost:8596/?uit'; sleep 7; Say "uit: $(Titel)"; Click (Id (Main) 'AdBlockButton'); sleep 5
 foreach ($u in 'https://www.youtube.com/','https://www.hln.be/','https://www.nieuwsblad.be/','https://www.twitch.tv/') { Go $u; sleep 14; Say "echt: $(Titel) | $(Status)"; Shot "re-$(([Uri]$u).Host.Split('.')[1])" }
 Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime' } -MaxEvents 2 -ErrorAction SilentlyContinue | % { Say "FOUT crash: $($_.Message.Substring(0,[Math]::Min(900,$_.Message.Length)) -replace '\s+',' ')" }
