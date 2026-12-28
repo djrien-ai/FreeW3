@@ -9,7 +9,7 @@ using System.Windows.Media;
 
 namespace TransparentBrowser;
 
-public sealed record TorrentActions(Func<string, byte[]?, Task> Add, Func<Task> Pick, Func<Task> Restart, Func<string> Status, Func<HttpClient> Http, Func<Task> ReadFeeds, Func<WhenDone> Done, Action<WhenDone> SetDone);
+public sealed record TorrentActions(Func<string, byte[]?, Task> Add, Func<Task> Pick, Func<Task> Restart, Func<string> Status, Func<HttpClient> Http, Func<Task> ReadFeeds, Func<WhenDone> Done, Action<WhenDone> SetDone, Func<string, TorrentFileRow, Task> Play);
 
 /// <summary>Eén regel in de lijst. De regel blijft dezelfde en alleen de inhoud verandert, zodat je keuze en een open menu blijven staan.</summary>
 public sealed class TorrentLine(TorrentRow row) : INotifyPropertyChanged
@@ -207,6 +207,16 @@ public partial class TorrentPage : UserControl
         if (level == 0 && _torrents.FilesOf(Current).All(f => f.Priority == "no" || chosen.Any(c => c.Index == f.Index))) { Say("At least one file must remain. Otherwise remove the torrent."); return; }
         await _torrents.PrioritiseAsync(Current, chosen.ToDictionary(f => f.Index, _ => level));
         await RefreshAsync();
+    }
+
+    private async void Play_Click(object sender, RoutedEventArgs e)
+    {
+        var chosen = FileList.SelectedItems.OfType<TorrentFileRow>().ToList();
+        // Meestal zit er één film in: dan hoef je niets te kiezen.
+        if (chosen.Count == 0) chosen = _torrents.FilesOf(Current).Where(f => FileKinds.Of(f.Name) == FileKind.Media && !f.Name.Contains("sample", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (chosen is not [var file]) { Say("Choose one video or sound file first."); return; }
+        if (FileKinds.Of(file.Name) != FileKind.Media) { Say("Only video and sound can be played while downloading."); return; }
+        await _actions.Play(Current, file);
     }
 
     private async void Peer_Click(object sender, RoutedEventArgs e)

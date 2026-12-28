@@ -60,11 +60,18 @@ public sealed class Isolation(string root) : Component(root)
         await process.WaitForExitAsync(stop);
     }
 
-    /// <summary>Sandboxie heeft zijn eigen verwijderprogramma; dat vraagt zelf om bevestiging.</summary>
+    /// <summary>Ook de driver gaat weg; Windows vraagt daarvoor je toestemming.</summary>
     public override void Remove()
     {
         var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Installer", "SandboxieInstall64.exe");
-        if (Program is not null && File.Exists(own)) Process.Start(new ProcessStartInfo(own, "/remove") { UseShellExecute = true, Verb = "runas" })?.Dispose();
+        if (Program is not null && File.Exists(own))
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo(own, "/remove /S") { UseShellExecute = true, Verb = "runas" });
+                if (process?.WaitForExit(TimeSpan.FromMinutes(1)) != true) throw new IOException("Sandboxie is still being removed.");
+            }
+            catch (System.ComponentModel.Win32Exception ex) { throw new UnauthorizedAccessException("Windows did not allow it.", ex); }
+        if (Program is not null) throw new IOException("Sandboxie is still in use.");
         base.Remove();
     }
 
@@ -86,6 +93,8 @@ public sealed class Isolation(string root) : Component(root)
     private static async Task PrepareAsync(string data, bool internet)
     {
         var ini = Path.Combine(Home, "SbieIni.exe");
+        // Het venster van Sandboxie zelf is niet nodig: FreeW3 bedient het. Gebruik je Sandboxie ook zelf, dan blijven jouw eigen instellingen gelden.
+        foreach (var key in new[] { "SbieCtrl_EnableAutoStart", "SbieCtrl_AutoRunSoftCompat" }) await CallAsync(ini, "set", "UserSettings_Default", key, "n");
         async Task Set(string how, string key, string value) { if (await CallAsync(ini, how, Box, key, value) != 0) throw new InvalidOperationException("Sandboxie does not accept the settings. Was it changed to accept them only from an administrator?"); }
         foreach (var (key, value) in new[] { ("Enabled", "y"), ("ConfigLevel", "10"), ("AutoRecover", "n"), ("AutoDelete", "n"), ("BlockNetworkFiles", "y"), ("DropAdminRights", "y"), ("FakeAdminRights", "y"), ("NotifyInternetAccessDenied", "n"), ("FileRootPath", BoxFolder), ("BorderColor", "#00E5FF,ttl,4") }) await Set("set", key, value);
         var closed = new List<string> { data, "%Personal%", "%Desktop%", "%My Pictures%", "%My Video%", "%My Music%", "%UserProfile%\\Downloads", "%UserProfile%\\.ssh", "%UserProfile%\\OneDrive*", "%AppData%\\Mozilla", "%AppData%\\Thunderbird", "%Local AppData%\\Google\\Chrome", "%Local AppData%\\Microsoft\\Edge", "%Local AppData%\\BraveSoftware", "%AppData%\\Microsoft\\Credentials", "%Local AppData%\\Microsoft\\Credentials" };

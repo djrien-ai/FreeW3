@@ -1042,6 +1042,16 @@ using (var torrents = new Torrents(Path.Combine(tdir, "fw3"), tstore) { AllowLoc
     Check("Torrent: alles door de VPN", socksUsed > before);
     Check("Torrent: onderweg niets leesbaar op schijf, en niets blijft achter", !leaked && Directory.GetDirectories(Path.Combine(tdir, "fw3", "torrents")).All(d => Path.GetFileName(d) == "werk"));
 }
+// Afspelen terwijl het binnenkomt, met een trage verbinding.
+{
+    var playRoot = Path.Combine(tdir, "speel"); using var torrents = new Torrents(playRoot, new FileStore(playRoot)) { AllowLocalPeers = true }; torrents.Problem += m => Console.WriteLine("   speel: " + m);
+    await torrents.AddAsync("", tfile); var playId = torrents.Saved[0].Id; torrents.Saved[0].MaxDown = 700; await torrents.StartAsync(null); await torrents.PauseAsync(playId, true); int playBig = torrents.FilesOf(playId).First(f => f.Name.EndsWith("groot.bin")).Index;
+    using var pump = new CancellationTokenSource(); _ = Task.Run(async () => { while (!pump.IsCancellationRequested) { await torrents.AddPeerAsync(playId, $"ipv4://127.0.0.1:{seedPort}"); await Task.Delay(700); } });
+    var play = await torrents.PlayAsync(playId, playBig); var tail = new byte[50_000]; play.Position = tdata.Length - tail.Length; await Task.Run(() => play.ReadExactly(tail)); var had = torrents.FilesOf(playId).First(f => f.Index == playBig).Done; play.Position = 0; var front = new byte[400_000]; await Task.Run(() => play.ReadExactly(front));
+    Check($"Torrent: het einde en het begin lezen terwijl de rest nog komt (toen {had})", tail.AsSpan().SequenceEqual(tdata.AsSpan(^50_000..)) && front.AsSpan().SequenceEqual(tdata.AsSpan(0, 400_000)) && had != "100%");
+    var stuck = Task.Run(() => { try { while (play.Read(front) > 0) { } return "einde"; } catch (IOException) { return "gestopt"; } catch (ObjectDisposedException) { return "gestopt"; } }); play.Dispose(); Check("Torrent: sluiten laat de speler niet hangen", await Task.WhenAny(stuck, Task.Delay(5000)) == stuck);
+    pump.Cancel(); await torrents.StopAsync(); bool stopped = false; try { await torrents.PlayAsync(playId, playBig); } catch (InvalidOperationException) { stopped = true; } Check("Torrent: afspelen vraagt een lopende torrent", stopped);
+}
 // De torrentmotor zoekt hier ook echt op internet; daarom telt alleen wie er bij ons eigen toestel aanklopt.
 int knocks = 0; var door = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); door.Start(); int doorPort = ((System.Net.IPEndPoint)door.LocalEndpoint).Port; _ = Task.Run(async () => { while (true) { (await door.AcceptTcpClientAsync()).Dispose(); Interlocked.Increment(ref knocks); } });
 foreach (bool local in (bool[])[true, false])

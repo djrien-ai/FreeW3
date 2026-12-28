@@ -122,11 +122,25 @@ public partial class MainWindow
         if (AllTabs.FirstOrDefault(t => t.Inner is TorrentPage) is { } open) { await ShowTabAsync(open); return; }
         try
         {
-            var actions = new TorrentActions(AddTorrentAsync, PickTorrentAsync, RestartTorrentsAsync, TorrentStatus, TorrentHttp, ReadFeedsAsync, () => _whenDone, w => _whenDone = w);
+            var actions = new TorrentActions(AddTorrentAsync, PickTorrentAsync, RestartTorrentsAsync, TorrentStatus, TorrentHttp, ReadFeedsAsync, () => _whenDone, w => _whenDone = w, PlayTorrentAsync);
             await OpenInnerAsync(new TorrentPage(TorrentEngine, _settings, actions), "Torrents");
             if (!TorrentEngine.Running) await RestartTorrentsAsync();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException) { StatusText.Text = $"The torrents cannot be read: {ex.Message}"; }
+    }
+
+    private async Task PlayTorrentAsync(string id, TorrentFileRow file)
+    {
+        var name = Path.GetFileName(file.Name.Replace('\\', '/'));
+        if (Vlc.Program is not { } folder) { StatusText.Text = $"FreeW3 needs VLC for {name}. Click Add and then play it again."; await OpenComponentsAsync(); return; }
+        try
+        {
+            var player = new PlayerPage(folder, await TorrentEngine.PlayAsync(id, file.Index), null);
+            player.FullScreenAsked += () => { if (AllTabs.FirstOrDefault(t => t.Inner == player) is { } tab) ToggleFull(tab); };
+            await OpenInnerAsync(player, name);
+            StatusText.Text = $"{name}: plays while it downloads. It waits when a piece has not arrived yet.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or MonoTorrent.TorrentException or ArgumentException) { StatusText.Text = $"Could not play: {ex.Message}"; }
     }
 
     /// <summary>Voor RSS en blokkeerlijsten: langs dezelfde weg als de torrents, of niet.</summary>
