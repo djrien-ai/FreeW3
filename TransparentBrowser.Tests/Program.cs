@@ -817,6 +817,7 @@ var ubNet = FilterEngine.Load(["||ad.be/x.js$script,redirect=noopjs:10\n*$script
 (bool, string?) Dec(string url, RequestType type = RequestType.Script, string method = "GET") { var d = ubNet.Decide(url, "https://p.be/", type, method); return (d.Block, d.Redirect); }
 Check("Vervangbestanden", Dec("https://ad.be/x.js") == (true, "noopjs") && Dec("https://ad.be/y.js") == (false, null) && Dec("https://stat.be/p", RequestType.Image) == (true, "1x1.gif") && Dec("https://stat.be/p") == (true, null) && Dec("https://vrij.be/a.js") == (true, null));
 Check("Nieuwe opties", !Dec("https://kwaad.be/").Item1 && !Dec("https://post.be/").Item1 && Dec("https://post.be/", method: "POST").Item1 && Dec("https://x.cdn.be/").Item1 && !Dec("https://goed.cdn.be/").Item1 && Dec("https://zelf.be/").Item1 && !ubNet.ShouldBlock("https://zelf.be/", "https://zelf.be/", RequestType.Script));
+Check("Bescherming in een worker krijgt de site mee", Disguise.Script("__TOP__", "s", [], true, "https://a.be") == "\"https://a.be\"" && Disguise.Script("__TOP__", "s", [], true) == "null");
 Check("Vervangbestand: alleen onze eigen", ScriptLibrary.Shared.Replacement("noopjs", false) is { Type: "text/javascript; charset=utf-8" } && ScriptLibrary.Shared.Replacement("../scriptlets.json", true) is null && ScriptLibrary.Shared.Replacement("google-ima-dai.js", false) is null && ScriptLibrary.Shared.Replacement("google-ima-dai.js", true) is not null);
 if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse, met de echte lijsten.
 {
