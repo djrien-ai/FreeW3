@@ -6,4 +6,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - run: npm i @browsermt/bergamot-translator@0.4.9 && node p.mjs
+      - run: npm i @browsermt/bergamot-translator@0.4.9 && echo '{"type":"commonjs"}' > node_modules/@browsermt/bergamot-translator/worker/package.json && node p.mjs | sed -n '/etag/,$p'
