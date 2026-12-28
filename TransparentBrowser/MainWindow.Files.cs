@@ -60,6 +60,7 @@ public partial class MainWindow
                 stored = await Files.AddAsync(counted, name, from, stop);
             }
             ShowDownloaded(stored);
+            _ = Dispatcher.InvokeAsync(() => OfferVpnFileAsync(stored.Name, () => Files.Open(stored), () => Files.Remove([stored])));
             // De motor houdt zelf ook een lijst van downloads bij, met de namen leesbaar op schijf.
             if (AnyCore is { } core) await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DownloadHistory);
         }, () => PutAway(file));

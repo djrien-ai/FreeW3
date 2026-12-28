@@ -90,6 +90,7 @@ public sealed class BrowserSettings
     public bool VpnEnabled { get; set; }
     public VpnMode VpnMode { get; set; } = VpnMode.WireGuard;
     public string WireGuardConfig { get; set; } = "";
+    public string WireGuardName { get; set; } = ""; // Naam van het bestand dat FreeW3 zelf bewaart.
     public string ProxyAddress { get; set; } = "";
     public bool PrivacyEnabled { get; set; }
     /// <summary>Elke site een eigen, lichtjes andere vingerafdruk, en voordoen als gewone Edge.</summary>

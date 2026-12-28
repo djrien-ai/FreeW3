@@ -19,7 +19,7 @@ public partial class MainWindow
         if (old?.Inside ?? _settings.Container) { KeepInside(tab, args, old); return; }
         if (old is not null) args.ResultFilePath = old.Path;
         var download = args.DownloadOperation;
-        Track(tab, download, Path.GetFileName(args.ResultFilePath), args.ResultFilePath, (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); return Task.CompletedTask; });
+        Track(tab, download, Path.GetFileName(args.ResultFilePath), args.ResultFilePath, (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); _ = Dispatcher.InvokeAsync(() => OfferVpnFileAsync(Path.GetFileName(download.ResultFilePath), () => File.OpenRead(download.ResultFilePath), () => File.Delete(download.ResultFilePath))); return Task.CompletedTask; });
 
         void Remember()
         {

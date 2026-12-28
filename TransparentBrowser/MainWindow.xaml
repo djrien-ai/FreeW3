@@ -238,6 +238,7 @@
                             <TextBlock x:Name="VpnText" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <Button x:Name="VpnToggleButton" HorizontalAlignment="Stretch" Click="VpnToggle_Click"/>
                             <Button x:Name="VpnSettingsButton" Content="VPN settings" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="VpnSettings_Click"/>
+                            <Button x:Name="FreeVpnButton" Content="Get a free VPN" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="FreeVpn_Click"/>
                         </StackPanel>
                     </Border>
                 </Popup>

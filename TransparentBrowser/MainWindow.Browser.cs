@@ -382,8 +382,9 @@ public partial class MainWindow
                 _route = VpnRoute.Parse(_settings.ProxyAddress);
             else
             {
+                string? inside = !WireGuardFile.IsInside(_settings.WireGuardConfig) ? null : WireGuardFile.Load(DataFolder) ?? throw new InvalidDataException("The stored WireGuard file is gone. Choose it again in VPN settings.");
                 _tunnel = await WireGuardTunnel.StartAsync(Path.Combine(AppContext.BaseDirectory, "wireproxy.exe"),
-                    _settings.WireGuardConfig, Path.Combine(DataFolder, "vpn"));
+                    _settings.WireGuardConfig, inside, inside is null ? Path.Combine(DataFolder, "vpn") : WorkFolder);
                 _tunnel.Stopped += () => Dispatcher.InvokeAsync(() =>
                 {
                     Log.Error(Log.VpnLost, "The VPN connection was lost. Nothing is loaded anymore.");
@@ -414,11 +415,12 @@ public partial class MainWindow
     private void VpnButton_Click(object sender, RoutedEventArgs e)
     {
         bool proxy = _settings.VpnMode == VpnMode.Proxy;
-        var target = proxy ? _settings.ProxyAddress : Path.GetFileName(_settings.WireGuardConfig);
+        var target = proxy ? _settings.ProxyAddress : WireGuardFile.IsInside(_settings.WireGuardConfig) ? _settings.WireGuardName : Path.GetFileName(_settings.WireGuardConfig);
         VpnText.Text = (_settings.VpnEnabled ? _route is null ? "The VPN is on but not connected. Nothing is loaded." : "The VPN is on, for this browser only." : "The VPN is off.")
             + (target.Length > 0 ? $"\n{(proxy ? "Proxy" : "WireGuard")}: {target}" : "\nNo VPN has been set up yet.");
         VpnToggleButton.Content = _settings.VpnEnabled ? "Turn off" : "Turn on";
         VpnToggleButton.SetResourceReference(StyleProperty, _settings.VpnEnabled ? "DefaultButtonStyle" : "AccentButtonStyle");
+        FreeVpnButton.Visibility = target.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         VpnPopup.IsOpen = true;
     }
 
@@ -427,14 +429,22 @@ public partial class MainWindow
         VpnPopup.IsOpen = false;
         bool enable = !_settings.VpnEnabled;
         bool configured = _settings.VpnMode == VpnMode.Proxy ? _settings.ProxyAddress.Length > 0 : _settings.WireGuardConfig.Length > 0;
-        if (enable && !configured && new VpnWindow(_settings) { Owner = this }.ShowDialog() != true) return;
+        if (enable && !configured && !AskVpn()) return;
         await SwitchVpnAsync(enable);
     }
 
     private async void VpnSettings_Click(object sender, RoutedEventArgs e)
     {
         VpnPopup.IsOpen = false;
-        if (new VpnWindow(_settings) { Owner = this }.ShowDialog() == true && _settings.VpnEnabled) await SwitchVpnAsync(true);
+        if (AskVpn() && _settings.VpnEnabled) await SwitchVpnAsync(true);
+    }
+
+    private bool AskVpn()
+    {
+        var window = new VpnWindow(_settings, DataFolder) { Owner = this };
+        bool saved = window.ShowDialog() == true;
+        if (window.Free) ShowFreeVpn();
+        return saved;
     }
 
     private Task SwitchVpnAsync(bool enable) => RunExclusiveAsync(async () =>

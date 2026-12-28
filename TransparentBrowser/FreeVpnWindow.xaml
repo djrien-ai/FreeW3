@@ -1,0 +1,21 @@
+<Window x:Class="TransparentBrowser.FreeVpnWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="app.ico" Title="Get a free VPN" Width="460" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False">
+    <StackPanel Margin="20">
+        <TextBlock Text="Get a free VPN" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="FreeW3 has no servers of its own. Proton VPN has a free plan and lets you use it in other programs. You make your own free account there; FreeW3 is not connected to Proton and earns nothing from it."/>
+        <TextBlock Text="1. Make an account" FontWeight="SemiBold" Margin="0,18,0,0"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Text="Choose the Free plan. Already have an account? Go to step 2."/>
+        <Button x:Name="AccountButton" Content="Open Proton VPN" HorizontalAlignment="Left" Click="Account_Click"/>
+        <TextBlock Text="2. Download the WireGuard file" FontWeight="SemiBold" Margin="0,18,0,0"/>
+        <TextBlock TextWrapping="Wrap" Margin="0,4,0,8" Text="Go to Downloads, then WireGuard configuration. Give it a name such as FreeW3, choose Windows and a free server, click Create, then Download."/>
+        <Button x:Name="DownloadsButton" Content="Open the download page" HorizontalAlignment="Left" Click="Downloads_Click"/>
+        <TextBlock Text="3. FreeW3 does the rest" FontWeight="SemiBold" Margin="0,18,0,0"/>
+        <TextBlock x:Name="WaitText" TextWrapping="Wrap" Margin="0,4,0,8" Text="As soon as the file is downloaded, FreeW3 asks whether to use it. You can also choose a file yourself."/>
+        <Button x:Name="ChooseButton" Content="Choose a file…" HorizontalAlignment="Left" Click="Choose_Click"/>
+        <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,18,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="A VPN hides your IP address from websites, but the VPN provider can see which sites you connect to. It does not make you anonymous."/>
+        <Button Content="Close" HorizontalAlignment="Right" MinWidth="90" Margin="0,14,0,0" IsCancel="True" Click="Close_Click"/>
+    </StackPanel>
+</Window>

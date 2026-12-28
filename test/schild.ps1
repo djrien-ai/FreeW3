@@ -70,7 +70,7 @@ $e = Start-Process $edge -ArgumentList '--no-first-run','--user-data-dir=C:\edge
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2
 Say '== herkenning: FreeW3'
 $p = Start-Process $exe -PassThru; sleep 25; Go 'http://127.0.0.1:8597/'; Toon 'beschermd'; Shot 'sc-pagina'
-Click (Nm (Main) 'Reload'); Toon 'herladen, zelfde sessie'
+Go 'http://127.0.0.1:8597/?weer'; Toon 'herladen, zelfde sessie'
 $b = Id (Main) 'PrivacyButton'; $r = $b.Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X + 20), [int]($r.Y + 10)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 1; Shot 'sc-menu'
 $m = El $A::RootElement $A::NameProperty 'Turn off fingerprint protection on this site'; if ($m) { MuisOp $m } else { Say 'FOUT geen menukeuze' }; Toon 'uit op deze site'; Say (Status)
 $p.Kill(); sleep 3; $p = Start-Process $exe -PassThru; sleep 25; Go 'http://localhost:8597/'; Toon 'nieuwe sessie, andere site'

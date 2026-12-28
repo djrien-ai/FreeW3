@@ -108,6 +108,7 @@ public static class ConfigBook
         new("ClearCookiesOnExit", "Erase cookies on exit, except from protected sites."),
         new("VpnEnabled", "VPN for this browser only."), new("VpnMode", "Type of VPN.") { Elsewhere = "VPN settings" },
         new("WireGuardConfig", "WireGuard configuration. Contains your key and is not shown.") { Elsewhere = "VPN settings", Hidden = true },
+        new("WireGuardName", "Name of the WireGuard file FreeW3 keeps.") { Elsewhere = "VPN settings" },
         new("ProxyAddress", "Address of the proxy.") { Elsewhere = "VPN settings", Hidden = true },
         new("Firewall", "Firewall level.") { Elsewhere = "Firewall" }, new("FirewallCustom", "Firewall parts you chose yourself.") { Elsewhere = "Firewall" },
         new("FirewallSites", "Sites allowed to open in Lockdown.") { Elsewhere = "Firewall" }, new("FirewallInsecure", "Sites allowed without HTTPS.") { Elsewhere = "Firewall" }, new("FirewallRules", "Your own rules.") { Elsewhere = "Firewall" },
