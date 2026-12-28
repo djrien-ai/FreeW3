@@ -55,7 +55,7 @@ Go 'http://localhost:8596/melding'; sleep 4; Say "vraagt opnieuw: $(Balk)"; Clic
 Go 'http://localhost:8596/melding'; sleep 4; Say "onthouden: $(Titel); balk: $(Balk)"
 $r = (Id (Main) 'PrivacyButton').Current.BoundingRectangle; [void][M]::SetCursorPos([int]($r.X + 20), [int]($r.Y + 10)); [M]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(16,0,0,0,[UIntPtr]::Zero); sleep 1; MuisOp (El $A::RootElement $A::NameProperty 'Site permissions'); sleep 3; Shot 'ta-lijst'; Say (Id (Main) 'RightsState').Current.Name
 [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); $p.WaitForExit(20000) | Out-Null
-$s = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; Say "regel: $($s.SiteRights | ConvertTo-Json -Compress)"; $s.RestoreTabs = $true; $s | ConvertTo-Json -Depth 9 | Set-Content "$data\settings.json" -Encoding utf8
+$s = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; Say "regel: $($s.SiteRights | ConvertTo-Json -Compress)"; $s.RestoreTabs = $true; [IO.File]::WriteAllText("$data\settings.json", ($s | ConvertTo-Json -Depth 9)) # Zonder BOM.
 $p = Start-Process $exe -PassThru; sleep 25; Go 'http://localhost:8596/een'; sleep 4; Toets '^t'; Go 'http://localhost:8596/twee'; sleep 4
 [void](Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); $p.WaitForExit(20000) | Out-Null
 $ruw = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes("$data\tabbladen.dat")); Say "adres leesbaar op schijf: $($ruw.Contains('localhost'))"

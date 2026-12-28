@@ -51,5 +51,5 @@ $map = "$data\onderdelen\Tor Browser"; if (Test-Path $map) { Say "inhoud: $((Get
 Say "op bureaublad of menu: $((Get-ChildItem "$env:USERPROFILE\Desktop","$env:PUBLIC\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter '*Tor*' -ErrorAction SilentlyContinue).FullName -join ', ')"
 (Id (Main) 'AddressBox').SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('^t'); sleep 5; Go 'https://example.com/'; sleep 6; PrivMenu; Shot 'to-menu'; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 3; Say (Status); sleep 45; Shot 'to-venster'
 Say "vensters: $(($A::RootElement.FindAll($T::Children, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ' | ')"
-PrivMenu; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 2; Say "tweede keer: $(Status)"
+(Id (Main) 'AddressBox').SetFocus(); sleep 2; PrivMenu; MuisOp (El $A::RootElement $A::NameProperty 'Open this page in Tor Browser'); sleep 2; Say "tweede keer: $(Status)"
 Get-Process firefox, tor -ErrorAction SilentlyContinue | Stop-Process -Force; $p.Kill()
