@@ -99,6 +99,6 @@ Click (Id (Main) 'FeedsButton'); $w = DWin 'RSS for torrents'; Shot 'n-rss'; $w.
 Click (Id (Main) 'FileButton'); Dialoog 'Torrent file' "$env:TEMP\deel.torrent"; $w = DWin 'Add torrent'; Shot 'n-kiezen'; Say "kiezen: $(($w.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::CheckBox))) | % { $_.Current.Name }) -join ' / ')"; Click (Id $w 'OkButton'); sleep 2; Say "dubbel: $((Id (Main) 'StateText').Current.Name)"
 
 Say '== privacy uit'; $voor = Namen; Click (Id (Main) 'PrivacyButton'); sleep 16; Click (Nm (Main) 'New tab'); sleep 3; Go 'http://localhost:8711/stiekem'; sleep 4; Say "in privacy: $(Namen)"; Click (Id (Main) 'PrivacyButton'); sleep 16; Say "voor: $voor"; Say "na: $(Namen)"; Shot 'n-privacy'
-Weg; Stop-Job $srv
+Weg; Stop-Job $srv; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue # Er staat een slot op.
 Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime'} -MaxEvents 3 -ErrorAction SilentlyContinue | % { Say "CRASH $($_.Message.Substring(0, [Math]::Min(1500, $_.Message.Length)))" }
 Say 'klaar'; exit 0

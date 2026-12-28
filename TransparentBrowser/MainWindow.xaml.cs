@@ -60,6 +60,7 @@ public partial class MainWindow : Window
                 StopInner(tab);
                 tab.View?.Dispose();
             }
+            foreach (var tab in _lingering) tab.View?.Dispose();
             SaveHistory();
             _tunnel?.Dispose();
             _torrentTimer.Stop();
@@ -124,7 +125,12 @@ public partial class MainWindow : Window
 
     private async void Core_WebResourceRequested(BrowserTab tab, CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        if (tab.IsClosed) return;
+        if (tab.IsClosed)
+        {
+            // Een gesloten pagina die alleen nog voor haar download bestaat, mag zelf niets meer ophalen.
+            if (_lingering.Contains(tab)) e.Response = core.Environment.CreateWebResourceResponse(null, 403, "Closed", "");
+            return;
+        }
         if (StartPage.Is(e.Request.Uri))
         {
             if (DocPage.Is(e.Request.Uri) && e.Request.Method == "POST") { SaveDocument(core, e); return; }

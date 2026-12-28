@@ -673,7 +673,8 @@ tick += TimeSpan.FromMinutes(5); load.PauseOrResume(); load.Enter(TransferPhase.
 for (int i = 1; i <= 8; i++) { tick += TimeSpan.FromMilliseconds(250); load.Report(100_000_000 + i * 250_000L, 200_000_000); }
 Check("Voortgang: na een pauze telt de pauze niet mee", resumedTimes == 1 && load.Text == "51% · 102 MB of 200 MB · 1 MB/s · 2 min left");
 load.Enter(TransferPhase.Lost); Check("Voortgang: verbinding weg", load.Text.StartsWith("Connection lost · 51%") && load.PauseText == "Resume");
-load.Enter(TransferPhase.Busy); load.Report(200_000_000, 200_000_000); Check("Voortgang: het einde komt altijd in beeld", load.Percent == 100);
+load.PauseOrResume(); Check("Voortgang: hervatten na een breuk wacht op een opvolger", load.Resuming && resumedTimes == 2);
+load.Enter(TransferPhase.Busy); load.Report(110_000_000, 200_000_000); Check("Voortgang: loopt hij zelf verder, dan komt er geen opvolger", !load.Resuming); load.Report(200_000_000, 200_000_000); Check("Voortgang: het einde komt altijd in beeld", load.Percent == 100);
 load.Enter(TransferPhase.Encrypting); tick += TimeSpan.FromSeconds(1); load.Report(50_000_000, 200_000_000); Check("Voortgang: versleutelen", load.Text == "Encrypting: 25%" && !load.CanPause);
 var loose = new ActiveDownload("x", () => { }, clock: () => tick); for (int i = 0; i <= 8; i++) { tick += TimeSpan.FromMilliseconds(250); loose.Report(i * 250_000L, 0); }
 Check("Voortgang: grootte niet bekend", loose.Text == "2 MB · 1 MB/s" && loose.Unknown && !loose.CanPause && ActiveDownload.Together([load, loose]) is null && ActiveDownload.Together([load]) == 25 && ActiveDownload.Together([]) is null);

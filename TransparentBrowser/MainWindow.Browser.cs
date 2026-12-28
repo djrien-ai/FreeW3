@@ -131,7 +131,7 @@ public partial class MainWindow
     /// <summary>Wist eerst wat niet mag blijven en sluit dan pas echt.</summary>
     private async void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_leaving && !_left && !MayLose(AllTabs)) { e.Cancel = true; return; }
+        if (!_leaving && !_left && (!MayLose(AllTabs) || !MayStopDownloads())) { e.Cancel = true; return; }
         if (_left || !_wipedProfile && !ClearsOnExit && Secrets.Vault is null) return;
         e.Cancel = true;
         if (_leaving) return;
@@ -150,9 +150,10 @@ public partial class MainWindow
 
     private async Task StopBrowserAsync()
     {
-        var views = AllTabs.Select(t => t.View).OfType<Microsoft.Web.WebView2.Wpf.WebView2>().ToList();
+        var views = AllTabs.Select(t => t.View).OfType<Microsoft.Web.WebView2.Wpf.WebView2>().Concat(_lingering.Select(t => t.View!)).ToList();
         if (_fullTab is { Inner: null } || _floats.Any(f => f.Tab.Inner is null && f.Full.On)) LeaveAllFull();
         foreach (var active in _active.ToList()) active.EngineGone?.Invoke();
+        _lingering.Clear(); // Hun weergaven zitten al in de lijst hierboven.
         foreach (var tab in AllTabs) if (tab.Inner is null) tab.Shut();
         // Ook de terminal draait op de motor en zou hem anders openhouden.
         bool terminals = false;
@@ -224,7 +225,7 @@ public partial class MainWindow
         core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
         core.LaunchingExternalUriScheme += (_, args) => OnExternalLink(args);
         core.ContainsFullScreenElementChanged += (_, _) => PageFullScreen(tab, core);
-        core.DownloadStarting += (_, args) => FollowDownload(args);
+        core.DownloadStarting += (_, args) => FollowDownload(tab, args);
         core.HistoryChanged += (_, _) => { if (tab == _tab) ShowNavigation(); tab.Float?.Refresh(); };
         core.SourceChanged += (_, args) =>
         {

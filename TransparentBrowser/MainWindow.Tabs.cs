@@ -149,6 +149,7 @@ public partial class MainWindow
         tab.Page?.Stop();
         StopInner(tab);
         if (tab.Inner is { } inner) HostOf(tab).Children.Remove(inner);
+        if (Linger(tab)) return;
         if (tab.View is { } view)
         {
             // De laatste website, met alleen nog hulpmiddelen open: nu wissen, want straks is er geen pagina meer om dat mee te doen.

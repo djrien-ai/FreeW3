@@ -32,16 +32,25 @@ public partial class MainWindow
 
     // ---- Downloaden ----
 
-    private void KeepInside(CoreWebView2DownloadStartingEventArgs args)
+    /// <summary>Een verbroken download die je hervatte, komt bij de motor als een nieuwe binnen: dan geen tweede regel, maar de oude overnemen.</summary>
+    private ActiveDownload? TakeOver(string url)
     {
-        var name = FileKinds.CleanName(Path.GetFileName(args.ResultFilePath));
+        var old = _active.FirstOrDefault(a => a.Resuming && a.Source == url);
+        old?.Replaced?.Invoke();
+        return old;
+    }
+
+    private void KeepInside(BrowserTab tab, CoreWebView2DownloadStartingEventArgs args)
+    {
+        var old = TakeOver(args.DownloadOperation.Uri);
+        var name = old?.Name ?? FileKinds.CleanName(Path.GetFileName(args.ResultFilePath));
         var from = Uri.TryCreate(args.DownloadOperation.Uri, UriKind.Absolute, out var uri) ? uri.Host : "";
-        var folder = Path.Combine(WorkFolder, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, "download");
+        // Wat er al binnen is, staat bij een overgenomen download nog op zijn plaats.
+        var file = old?.Path ?? Path.Combine(WorkFolder, Guid.NewGuid().ToString("N"), "download");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         args.ResultFilePath = file;
         args.Handled = true; // Onze eigen lijst in plaats van het venstertje van Edge.
-        Track(args.DownloadOperation, name, async (active, stop) =>
+        Track(tab, args.DownloadOperation, name, file, async (active, stop) =>
         {
             active.Enter(TransferPhase.Encrypting);
             StoredFile stored;
@@ -60,15 +69,16 @@ public partial class MainWindow
     /// <summary>Volgt een download van de motor tot het einde, en toont die van begin tot einde.</summary>
     /// <param name="completed">Wat er gebeurt als alles binnen is.</param>
     /// <param name="cleanup">Loopt altijd, ook na een fout.</param>
-    private void Track(CoreWebView2DownloadOperation download, string name, Func<ActiveDownload, CancellationToken, Task> completed, Action? cleanup = null)
+    private void Track(BrowserTab tab, CoreWebView2DownloadOperation download, string name, string path, Func<ActiveDownload, CancellationToken, Task> completed, Action? cleanup = null)
     {
         var stop = new CancellationTokenSource();
         bool over = false;
         static void Engine(Action act) { try { act(); } catch (Exception ex) when (ex is InvalidOperationException or COMException) { } } // De motor stopte net.
         // De motor meldt het niet altijd als een gepauzeerde of afgebroken download gestopt wordt. Daarom hier zelf afronden.
         ActiveDownload active = null!;
-        active = new ActiveDownload(name, () => { stop.Cancel(); Engine(download.Cancel); End($"Download stopped: {name}"); }, () => Engine(download.Pause), () => Engine(download.Resume));
+        active = new ActiveDownload(name, () => { stop.Cancel(); Engine(download.Cancel); End($"Download stopped: {name}"); }, () => Engine(download.Pause), () => Engine(download.Resume)) { Owner = tab, Source = download.Uri, Path = path };
         active.EngineGone = () => End("A download stopped because the browser engine restarted.");
+        active.Replaced = () => { over = true; EndActive(active, dispose: false); stop.Dispose(); }; // Zonder opruimen: het bestand loopt verder.
         BeginActive(active);
         StatusText.Text = $"Downloading: {name}";
         download.BytesReceivedChanged += (_, _) => { if (!over) active.Report(download.BytesReceived, (long)(download.TotalBytesToReceive ?? 0)); };
@@ -120,12 +130,43 @@ public partial class MainWindow
         _activeTimer.Start();
     }
 
-    private void EndActive(ActiveDownload active)
+    /// <param name="dispose">false: er komt meteen een vervanger, dus het tabblad moet nog blijven.</param>
+    private void EndActive(ActiveDownload active, bool dispose = true)
     {
         _active.Remove(active);
+        if (dispose && active.Owner is BrowserTab tab && _lingering.Contains(tab) && _active.All(a => a.Owner != tab)) Dispatcher.InvokeAsync(() => EndLingerAsync(tab));
         if (_active.Count == 0) { _activeTimer.Stop(); ActiveBar.Visibility = Visibility.Collapsed; }
         ShowFileCount();
     }
+
+    // ---- Een gesloten tabblad waar nog een download uit komt ----
+
+    /// <summary>De motor stopt een download als zijn pagina verdwijnt. Daarom blijft die leeg en onzichtbaar bestaan tot de download klaar is.</summary>
+    private readonly List<BrowserTab> _lingering = new();
+
+    private bool Linger(BrowserTab tab)
+    {
+        if (_closing || _leaving || tab is not { View: { } view, Core: { } core } || _active.All(a => a.Owner != tab)) return false;
+        if (_lingering.Contains(tab)) return true;
+        HostOf(tab).Children.Remove(view);
+        tab.Float = null;
+        view.Visibility = Visibility.Hidden;
+        BrowserHost.Children.Add(view);
+        core.IsMuted = true;
+        core.Navigate("about:blank");
+        _lingering.Add(tab);
+        return true;
+    }
+
+    private async Task EndLingerAsync(BrowserTab tab)
+    {
+        if (!_lingering.Remove(tab)) return;
+        try { await DisposeTabAsync(tab); }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+    }
+
+    /// <summary>Bij het sluiten van FreeW3.</summary>
+    private bool MayStopDownloads() => _active.Count == 0 || MessageBox.Show(this, $"{(_active.Count == 1 ? $"{_active[0].Name} is" : $"{_active.Count} downloads are")} not finished yet. Close FreeW3 anyway? What has been downloaded so far is then lost.", "Download running", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void ShowActive() { ActiveBar.Visibility = Visibility.Visible; ShowFileCount(); }
     private void ActiveClose_Click(object sender, RoutedEventArgs e) => ActiveBar.Visibility = Visibility.Collapsed; // Loopt gewoon verder; te zien bij Files.

@@ -60,14 +60,31 @@ public sealed class ActiveDownload(string name, Action cancel, Action? pause = n
     /// <summary>Wat er moet gebeuren als de browsermotor stopt: dan komt er geen bericht meer.</summary>
     public Action? EngineGone { get; set; }
 
+    /// <summary>Het tabblad waar de download vandaan komt.</summary>
+    public object? Owner { get; init; }
+
+    /// <summary>Het adres, en waar het bestand intussen staat.</summary>
+    public string Source { get; init; } = "";
+    public string Path { get; init; } = "";
+
+    /// <summary>Na een verbroken verbinding meldt de motor een hervatte download als een nieuwe. Dan neemt die het hier over.</summary>
+    public Action? Replaced { get; set; }
+    public bool Resuming { get; private set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public void Cancel() => cancel();
-    public void PauseOrResume() { if (CanPause) (Phase == TransferPhase.Busy ? pause : resume)?.Invoke(); }
+    public void PauseOrResume() 
+    {
+        if (!CanPause) return;
+        if (Phase == TransferPhase.Lost) Resuming = true;
+        (Phase == TransferPhase.Busy ? pause : resume)?.Invoke();
+    }
 
     /// <param name="total">0: niet bekend.</param>
     public void Report(long have, long total)
     {
+        if (have > _have) Resuming = false; // Hij loopt gewoon hier verder.
         (_have, _total) = (have, total);
         _meter.Add(have, _now());
         if (_shown is not { } shown || _now() - shown >= TimeSpan.FromMilliseconds(250) || total > 0 && have >= total) Show();

@@ -13,11 +13,12 @@ public partial class MainWindow
     private readonly HashSet<string> _downloads = new(StringComparer.OrdinalIgnoreCase);
     private bool _downloadsRead;
 
-    private void FollowDownload(CoreWebView2DownloadStartingEventArgs args)
+    private void FollowDownload(BrowserTab tab, CoreWebView2DownloadStartingEventArgs args)
     {
-        if (_settings.Container) { KeepInside(args); return; }
+        if (_settings.Container) { KeepInside(tab, args); return; }
+        TakeOver(args.DownloadOperation.Uri);
         var download = args.DownloadOperation;
-        Track(download, Path.GetFileName(args.ResultFilePath), (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); return Task.CompletedTask; });
+        Track(tab, download, Path.GetFileName(args.ResultFilePath), args.ResultFilePath, (_, _) => { Remember(); ShowDownloadMessage($"{Path.GetFileName(download.ResultFilePath)} is in your download folder.", download.ResultFilePath); return Task.CompletedTask; });
 
         void Remember()
         {
