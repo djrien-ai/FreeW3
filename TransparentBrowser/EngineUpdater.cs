@@ -18,7 +18,7 @@ public static class EngineUpdater
 
     public static async Task<Version> GetLatestAsync(HttpClient http) =>
         ParseLatest(await http.GetStringAsync(VersionApi))
-        ?? throw new InvalidDataException("Microsoft gaf geen Edge-versie door.");
+        ?? throw new InvalidDataException("Microsoft did not provide an Edge version.");
 
     public static Version? ParseLatest(string json)
     {
@@ -46,11 +46,11 @@ public static class EngineUpdater
             // Open houden zonder schrijfrechten te delen: zo kan niemand het bestand na de controle nog verwisselen.
             using (var guard = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (!IsSignedByMicrosoft(file)) throw new InvalidDataException("De installer heeft geen geldige Microsoft-handtekening.");
+                if (!IsSignedByMicrosoft(file)) throw new InvalidDataException("The installer has no valid Microsoft signature.");
                 using var process = Process.Start(new ProcessStartInfo(file, "/silent /install") { UseShellExecute = false })!;
                 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
                 await process.WaitForExitAsync(timeout.Token);
-                if (process.ExitCode != 0) throw new InvalidOperationException($"De installer stopte met code {process.ExitCode}.");
+                if (process.ExitCode != 0) throw new InvalidOperationException($"The installer stopped with code {process.ExitCode}.");
             }
         }
         finally

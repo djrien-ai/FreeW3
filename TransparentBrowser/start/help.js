@@ -5,7 +5,7 @@ zoek.oninput = () => {
   const woorden = plat(zoek.value).split(/\s+/).filter(Boolean);
   const raak = items.filter(i => { const past = woorden.every(w => tekst.get(i).includes(w)); i.hidden = !past; return past; });
   for (const i of items) i.open = woorden.length > 0 && raak.length <= 3 && !i.hidden;
-  stand.textContent = !woorden.length ? '' : raak.length === 0 ? 'Niets gevonden. Probeer een ander woord.' : raak.length === 1 ? '1 onderwerp' : raak.length + ' onderwerpen';
+  stand.textContent = !woorden.length ? '' : raak.length === 0 ? 'Nothing found. Try another word.' : raak.length === 1 ? '1 topic' : raak.length + ' topics';
 };
 const toon = () => { const doel = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (doel && doel.matches('details')) { doel.hidden = false; doel.open = true; doel.scrollIntoView(); } };
 addEventListener('hashchange', toon);

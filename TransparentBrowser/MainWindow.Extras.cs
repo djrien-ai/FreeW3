@@ -28,16 +28,16 @@ public partial class MainWindow
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        Add("Bestand van de pc openen…", "Ctrl+O", AskOpenFile);
-        Add("Bestanden in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
+        Add("Open file from PC…", "Ctrl+O", AskOpenFile);
+        Add("Files in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
-        Add("Wachtwoorden", "", () => _ = ShowPasswordsAsync());
-        Add("SSH-terminal", "", () => _ = ShowSshAsync());
+        Add("Passwords", "", () => _ = ShowPasswordsAsync());
+        Add("SSH terminal", "", () => _ = ShowSshAsync());
         Add("Torrents", "", () => _ = ShowTorrentsAsync());
         Add("IRC", "", () => _ = ShowIrcAsync());
-        Add("Onderdelen: LibreOffice en VLC", "", () => _ = OpenComponentsAsync());
+        Add("Components: LibreOffice and VLC", "", () => _ = OpenComponentsAsync());
         menu.Items.Add(new System.Windows.Controls.Separator());
-        Add("Help en veelgestelde vragen", "F1", () => _ = OpenTabAsync(StartPage.Help));
+        Add("Help and FAQ", "F1", () => _ = OpenTabAsync(StartPage.Help));
         menu.IsOpen = true;
     }
 
@@ -50,13 +50,19 @@ public partial class MainWindow
     {
         if (Vlc.Program is not { } folder)
         {
-            StatusText.Text = $"Voor {document.Name} heeft FreeW3 VLC nodig. Klik op Toevoegen en open het bestand daarna opnieuw.";
+            StatusText.Text = $"FreeW3 needs VLC for {document.Name}. Click Add and then open the file again.";
             await OpenComponentsAsync();
             return;
         }
         if (document.Stored is { } stored && AllTabs.FirstOrDefault(t => t.Inner is PlayerPage p && p.File == stored) is { } open) { await ShowTabAsync(open); return; }
-        try { await OpenInnerAsync(new PlayerPage(folder, document.Open(), document.Stored), document.Name); StatusText.Text = $"{document.Name}, afgespeeld door VLC."; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Afspelen lukte niet: {ex.Message}"; }
+        try
+        {
+            var player = new PlayerPage(folder, document.Open(), document.Stored);
+            player.FullScreenAsked += () => { if (AllTabs.FirstOrDefault(t => t.Inner == player) is { } tab) ToggleFull(tab); };
+            await OpenInnerAsync(player, document.Name);
+            StatusText.Text = $"{document.Name}, played by VLC.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StatusText.Text = $"Could not play: {ex.Message}"; }
     }
 
     /// <summary>Een magneetlink op een site. Andere programma's start een site nooit zonder dat Windows het vraagt.</summary>
@@ -68,7 +74,7 @@ public partial class MainWindow
         bool clicked = args.IsUserInitiated;
         Dispatcher.InvokeAsync(async () =>
         {
-            if (clicked && MessageBox.Show(this, $"Deze torrent toevoegen?\n\n{(link.Length > 200 ? link[..200] + "…" : link)}", "Magneetlink", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) await AddTorrentAsync(link, null);
+            if (clicked && MessageBox.Show(this, $"Add this torrent?\n\n{(link.Length > 200 ? link[..200] + "…" : link)}", "Magnet link", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) await AddTorrentAsync(link, null);
         });
     }
 
@@ -83,8 +89,8 @@ public partial class MainWindow
     /// <summary>De weg naar buiten is veranderd: wat nog langs de oude ging, stopt.</summary>
     private async Task RouteChangedAsync()
     {
-        foreach (var page in AllTabs.Select(t => t.Inner).OfType<IrcPage>()) if (page.Connected) page.Stop("de VPN is veranderd. Verbind opnieuw.");
-        foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.ViaVpn) page.Stop("De VPN is veranderd. Verbind opnieuw.");
+        foreach (var page in AllTabs.Select(t => t.Inner).OfType<IrcPage>()) if (page.Connected) page.Stop("the VPN has changed. Connect again.");
+        foreach (var page in AllTabs.Select(t => t.Inner).OfType<SshPage>()) if (page.ViaVpn) page.Stop("The VPN has changed. Connect again.");
         await RestartTorrentsAsync();
     }
 
@@ -97,7 +103,7 @@ public partial class MainWindow
         if (AllTabs.FirstOrDefault(t => t.Inner is SshPage { Connected: false }) is { } open) { await ShowTabAsync(open); if (host.Length > 0) ((SshPage)open.Inner!).Prepare(host); return; }
         SshPage? page = null;
         page = new SshPage(_sshBook ??= SshBook.Load(Path.Combine(DataFolder, "ssh.dat")), () => (!_settings.VpnEnabled || _route is not null, _route), () => _environment, title => { if (AllTabs.FirstOrDefault(t => t.Inner == page) is { } tab) tab.Title = title; });
-        await OpenInnerAsync(page, "SSH-terminal");
+        await OpenInnerAsync(page, "SSH terminal");
         if (host.Length > 0) page.Prepare(host);
     }
 }

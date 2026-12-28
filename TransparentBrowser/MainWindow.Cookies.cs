@@ -62,10 +62,10 @@ public partial class MainWindow
         if (_resetting || VisiblePage is not { } core || !Uri.TryCreate(core.Source, UriKind.Absolute, out var uri)) return;
         var site = Domains.Registrable(uri.IdnHost.ToLowerInvariant());
         if (_settings.ProtectedCookieSites.Contains(site)
-            && MessageBox.Show(this, $"{site} is beschermd bij Cookies. Toch alles van deze site wissen? Je wordt er afgemeld.", "Site resetten", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            && MessageBox.Show(this, $"{site} is protected in Cookies. Erase everything of this site anyway? You will be signed out there.", "Reset site", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         _resetting = true;
         SiteResetButton.IsEnabled = false;
-        StatusText.Text = $"Alles van {site} wissen…";
+        StatusText.Text = $"Erasing everything of {site}…";
         try
         {
             // Ook wat anderen binnen deze site bewaren, zoals een ingebed kader, hoort erbij.
@@ -79,14 +79,14 @@ public partial class MainWindow
             {
                 core.NavigationCompleted -= Loaded;
                 _ = core.CallDevToolsProtocolMethodAsync("Page.disable", "{}");
-                StatusText.Text = done.IsSuccess ? $"{site} is gereset: cookies ({cookies.Count}), cache en opgeslagen gegevens zijn weg." : $"{site} is gereset, maar de pagina laadt niet: {done.WebErrorStatus}.";
+                StatusText.Text = done.IsSuccess ? $"{site} has been reset: cookies ({cookies.Count}), cache and stored data are gone." : $"{site} has been reset, but the page does not load: {done.WebErrorStatus}.";
             }
             core.NavigationCompleted += Loaded;
             await core.CallDevToolsProtocolMethodAsync("Page.reload", JsonSerializer.Serialize(new { ignoreCache = true, scriptToEvaluateOnLoad = "try{localStorage.clear();sessionStorage.clear()}catch{}" }));
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            StatusText.Text = $"Resetten lukte niet: {ex.Message}";
+            StatusText.Text = $"Could not reset: {ex.Message}";
         }
         finally
         {

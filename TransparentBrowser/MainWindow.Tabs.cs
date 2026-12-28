@@ -16,7 +16,7 @@ public partial class MainWindow
     private BrowserTab? _tab;                     // Het zichtbare tabblad.
     private WebView2? _browser => _tab?.View;
 
-    private IEnumerable<CoreWebView2> Cores => AllTabs.Select(t => t.Core).OfType<CoreWebView2>();
+    private IEnumerable<CoreWebView2> Cores => AllTabs.Concat(_lingering).Select(t => t.Core).OfType<CoreWebView2>();
 
     /// <summary>De motor via een pagina; bij voorkeur de zichtbare. Alle pagina's delen één profiel.</summary>
     private CoreWebView2? AnyCore => _tab?.Core ?? Cores.FirstOrDefault();
@@ -27,7 +27,7 @@ public partial class MainWindow
     {
         if (_environment is null)
         {
-            StatusText.Text = "De browsermotor draait nu niet. Controleer de VPN of klik op 'Update'.";
+            StatusText.Text = "The browser engine is not running now. Check the VPN or click 'Update'.";
             return null;
         }
         var tab = new BrowserTab(url) { ForClaude = forClaude };
@@ -39,7 +39,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Tabblad openen lukte niet: {ex.Message}";
+            StatusText.Text = $"Could not open tab: {ex.Message}";
             if (_tabs.Count > 1) await CloseTabAsync(tab);
             return null;
         }
@@ -61,6 +61,7 @@ public partial class MainWindow
             await LoadFloatAsync(window);
             return;
         }
+        if (_fullTab is { } big && big != tab) LeaveFull(big);
         _tab = tab;
         TabList.SelectedItem = tab;
         TabList.ScrollIntoView(tab);
@@ -75,7 +76,7 @@ public partial class MainWindow
         if (tab.Inner is not null) return;
         if (_environment is null)
         {
-            StatusText.Text = "De browsermotor draait nu niet. Controleer de VPN of klik op 'Update'.";
+            StatusText.Text = "The browser engine is not running now. Check the VPN or click 'Update'.";
             return;
         }
         await (tab.Ready ??= CreateViewAsync(tab));
@@ -135,7 +136,7 @@ public partial class MainWindow
         _tabs.Remove(tab);
         // Eerst het andere tabblad tonen: zonder één levende pagina stopt de motor en is een privésessie weg.
         try { if (wasActive) await ShowTabAsync(_tabs[Math.Min(index, _tabs.Count - 1)]); }
-        catch (Exception ex) { StatusText.Text = $"Tabblad tonen lukte niet: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Could not show the tab: {ex.Message}"; }
         if (DocPage.Of(tab.Core?.Source) is { } document) DocPage.Remove(document);
         await DisposeTabAsync(tab);
         SizeTabs();
@@ -148,6 +149,7 @@ public partial class MainWindow
         tab.Page?.Stop();
         StopInner(tab);
         if (tab.Inner is { } inner) HostOf(tab).Children.Remove(inner);
+        if (Linger(tab)) return;
         if (tab.View is { } view)
         {
             // De laatste website, met alleen nog hulpmiddelen open: nu wissen, want straks is er geen pagina meer om dat mee te doen.
@@ -195,7 +197,7 @@ public partial class MainWindow
     {
         if (TabList.SelectedItem is not BrowserTab tab || tab == _tab) return;
         try { await ShowTabAsync(tab); }
-        catch (Exception ex) { StatusText.Text = $"Tabblad tonen lukte niet: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Could not show the tab: {ex.Message}"; }
     }
 
     private async void NewTab_Click(object sender, RoutedEventArgs e)
@@ -225,6 +227,7 @@ public partial class MainWindow
     {
         // In een terminal horen de toetsen bij de server, behalve wisselen van tabblad en het slot.
         if (_tab?.Inner is SshPage terminal && terminal.Takes(e.OriginalSource) && !(Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && (e.Key == Key.Tab || e.Key == Key.L && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)))) return;
+        if (FullKey(_tab, e)) return;
         // F1 op een hulpmiddel toont meteen de uitleg daarvan.
         if (e.Key == Key.F1) { e.Handled = true; await OpenTabAsync(_tab?.Inner is ToolPage tool ? $"{StartPage.Help}#tool-{tool.Tool.Id}" : StartPage.Help); return; }
         if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) || _tab is null) return;
@@ -310,10 +313,10 @@ public partial class MainWindow
         var selected = TrafficList.SelectedItems.Cast<TrafficEntry>().OrderBy(t => t.Time).ToList();
         if (selected.Count == 0)
         {
-            StatusText.Text = "Selecteer eerst een of meer regels in het netwerkpaneel (Ctrl of Shift ingedrukt houden voor meer).";
+            StatusText.Text = "First select one or more lines in the network panel (hold Ctrl or Shift for more).";
             return;
         }
-        AskClaude(string.Join('\n', selected.Select(t => $"{t.Line}   ({string.Join(", antwoord: ", new[] { t.Detail, t.Answer }.Where(x => x.Length > 0))})")));
+        AskClaude(string.Join('\n', selected.Select(t => $"{t.Line}   ({string.Join(", response: ", new[] { t.Detail, t.Answer }.Where(x => x.Length > 0))})")));
     }
 
     /// <summary>Opent een nieuwe chat op claude.ai en vult de vraag in. Krijgt alleen tekst die al gemaskeerd is.</summary>
@@ -359,17 +362,17 @@ public partial class MainWindow
             catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException) { return; }
             if (result == "\"ok\"")
             {
-                StatusText.Text = "Je vraag staat klaar bij Claude. Kijk ze na en druk op Enter om te versturen.";
+                StatusText.Text = "Your question is ready at Claude. Check it and press Enter to send.";
                 return;
             }
             if (result == "\"bezet\"")
             {
-                StatusText.Text = "Er staat al tekst bij Claude. Je vraag staat op het klembord: plak met Ctrl+V.";
+                StatusText.Text = "There is already text at Claude. Your question is on the clipboard: paste with Ctrl+V.";
                 return;
             }
-            if (tab == _tab || tab == _panelTab) StatusText.Text = result == "\"login\"" ? "Meld je aan bij Claude; daarna wordt je vraag vanzelf ingevuld."
-                : DateTime.UtcNow - opened > TimeSpan.FromSeconds(20) ? "Invullen lukt nog niet. Je vraag staat ook op het klembord: plak met Ctrl+V."
-                : "Claude openen…";
+            if (tab == _tab || tab == _panelTab) StatusText.Text = result == "\"login\"" ? "Sign in to Claude; your question is then filled in automatically."
+                : DateTime.UtcNow - opened > TimeSpan.FromSeconds(20) ? "Filling in does not work yet. Your question is also on the clipboard: paste with Ctrl+V."
+                : "Opening Claude…";
         }
     }
 

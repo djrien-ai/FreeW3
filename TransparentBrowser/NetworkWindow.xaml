@@ -1,7 +1,7 @@
 <Window x:Class="TransparentBrowser.NetworkWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Icon="app.ico" Title="Netwerkinstellingen" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        Icon="app.ico" Title="Network settings" Width="640" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner">
     <Window.Resources>
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -18,54 +18,54 @@
         </Style>
     </Window.Resources>
     <StackPanel Margin="18">
-        <TextBlock Text="NETWERKINSTELLINGEN" FontSize="17" FontWeight="Bold"/>
-        <TextBlock Text="Deze instellingen gelden voor heel Windows, niet alleen voor de browser. Windows vraagt om toestemming en de verbinding valt even weg."
+        <TextBlock Text="NETWORK SETTINGS" FontSize="17" FontWeight="Bold"/>
+        <TextBlock Text="These settings apply to all of Windows, not just the browser. Windows asks for permission and the connection drops briefly."
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
         <ComboBox x:Name="AdapterBox" VerticalContentAlignment="Center" SelectionChanged="AdapterBox_SelectionChanged"/>
 
-        <TextBlock Text="IP-ADRES (IPv4)" Style="{StaticResource Head}"/>
-        <CheckBox x:Name="DhcpBox" Click="Mode_Click" Content="Automatisch (DHCP)"/>
+        <TextBlock Text="IP ADDRESS (IPv4)" Style="{StaticResource Head}"/>
+        <CheckBox x:Name="DhcpBox" Click="Mode_Click" Content="Automatic (DHCP)"/>
         <Grid x:Name="AddressGrid" Margin="20,2,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-            <TextBlock Text="IP-adres" Style="{StaticResource Label}"/>
+            <TextBlock Text="IP address" Style="{StaticResource Label}"/>
             <TextBox x:Name="AddressBox" Grid.Column="1"/>
-            <TextBlock Text="Subnetmasker" Grid.Row="1" Style="{StaticResource Label}"/>
+            <TextBlock Text="Subnet mask" Grid.Row="1" Style="{StaticResource Label}"/>
             <TextBox x:Name="MaskBox" Grid.Row="1" Grid.Column="1"/>
             <TextBlock Text="Gateway" Grid.Row="2" Style="{StaticResource Label}"/>
             <TextBox x:Name="GatewayBox" Grid.Row="2" Grid.Column="1"/>
         </Grid>
 
         <TextBlock Text="DNS" Style="{StaticResource Head}"/>
-        <CheckBox x:Name="AutoDnsBox" Click="Mode_Click" Content="Automatisch"/>
+        <CheckBox x:Name="AutoDnsBox" Click="Mode_Click" Content="Automatic"/>
         <Grid x:Name="DnsGrid" Margin="20,2,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-            <TextBlock Text="Eerste server" Style="{StaticResource Label}"/>
+            <TextBlock Text="First server" Style="{StaticResource Label}"/>
             <TextBox x:Name="Dns1Box" Grid.Column="1"/>
-            <TextBlock Text="Tweede server" Grid.Row="1" Style="{StaticResource Label}"/>
+            <TextBlock Text="Second server" Grid.Row="1" Style="{StaticResource Label}"/>
             <TextBox x:Name="Dns2Box" Grid.Row="1" Grid.Column="1"/>
         </Grid>
 
-        <TextBlock Text="MAC-ADRES" Style="{StaticResource Head}"/>
+        <TextBlock Text="MAC ADDRESS" Style="{StaticResource Head}"/>
         <DockPanel>
             <ComboBox x:Name="MacModeBox" Width="230" VerticalContentAlignment="Center" SelectionChanged="MacModeBox_SelectionChanged">
-                <ComboBoxItem Content="Niet wijzigen"/>
-                <ComboBoxItem Content="Origineel van de fabrikant"/>
-                <ComboBoxItem Content="Nu een willekeurig adres"/>
-                <ComboBoxItem Content="Eigen adres"/>
+                <ComboBoxItem Content="Do not change"/>
+                <ComboBoxItem Content="Original from the manufacturer"/>
+                <ComboBoxItem Content="A random address now"/>
+                <ComboBoxItem Content="Own address"/>
             </ComboBox>
             <TextBox x:Name="MacBox" Margin="8,0,0,0"/>
         </DockPanel>
-        <CheckBox x:Name="BootMacBox" Margin="0,10,0,0" Content="Willekeurig MAC-adres bij elke start van Windows"/>
-        <TextBlock Text="Let op: een vast IP-adres dat je router aan het oude MAC-adres koppelt, werkt daarna niet meer. Een bedrijfsnetwerk kan een onbekend adres weigeren."
+        <CheckBox x:Name="BootMacBox" Margin="0,10,0,0" Content="Random MAC address at every Windows start"/>
+        <TextBlock Text="Note: a fixed IP address that your router ties to the old MAC address stops working. A company network may refuse an unknown address."
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="20,3,0,0" TextWrapping="Wrap"/>
 
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,12,0,8"/>
         <DockPanel LastChildFill="False">
-            <Button Content="Windows-instellingen" Padding="12,0" Click="Windows_Click"/>
-            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Toepassen" Width="110" Style="{DynamicResource AccentButtonStyle}" Click="Apply_Click"/>
-            <Button DockPanel.Dock="Right" Content="Sluiten" Width="100" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="Windows settings" Padding="12,0" Click="Windows_Click"/>
+            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Apply" Width="110" Style="{DynamicResource AccentButtonStyle}" Click="Apply_Click"/>
+            <Button DockPanel.Dock="Right" Content="Close" Width="100" Margin="0,0,8,0" IsCancel="True"/>
         </DockPanel>
     </StackPanel>
 </Window>

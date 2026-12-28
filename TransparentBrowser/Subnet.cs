@@ -43,7 +43,7 @@ public sealed record Subnet(IPAddress Address, int Prefix)
                 if (ones == 32 || value == ~(uint.MaxValue >> ones)) return new(ip, ones);
             }
         }
-        throw new FormatException("Gebruik bijvoorbeeld 192.168.1.20/24, 10.0.0.1 255.255.0.0 of 2001:db8::1/48.");
+        throw new FormatException("Use for example 192.168.1.20/24, 10.0.0.1 255.255.0.0 or 2001:db8::1/48.");
     }
 
     public static bool IsPrivate(IPAddress ip)

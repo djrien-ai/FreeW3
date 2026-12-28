@@ -18,7 +18,7 @@ public static class StartPage
         ["/logo.png"] = ("logo.png", "image/png"), ["/over"] = ("over.html", "text/html; charset=utf-8"), ["/basis"] = ("basis.html", "text/html; charset=utf-8"), ["/help"] = ("help.html", "text/html; charset=utf-8"), ["/help.js"] = ("help.js", "text/javascript; charset=utf-8"), ["/help.css"] = ("help.css", "text/css; charset=utf-8"), ["/pagina.css"] = ("pagina.css", "text/css; charset=utf-8")
     };
 
-    public static string TitleOf(string url) => url.StartsWith(About) ? "Over FreeW3" : url.StartsWith(Help) ? "Help" : url.StartsWith(Basics) ? "ICT-basics" : "Startpagina";
+    public static string TitleOf(string url) => url.StartsWith(About) ? "About FreeW3" : url.StartsWith(Help) ? "Help" : url.StartsWith(Basics) ? "IT basics" : "Start page";
 
     /// <summary>De eigen achtergrond, een kopie in de gegevensmap van de browser.</summary>
     public static string OwnImage { get; set; } = "";
@@ -30,7 +30,7 @@ public static class StartPage
     public static bool IsStart(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Host == Host;
 
     /// <summary>Wat er in de adresbalk komt.</summary>
-    public static string Shown(string url) => DocPage.Of(url) is { } document ? document.Office ?? ((document.OfficeStored ?? document.Stored) is { } stored ? $"FreeW3 > Bestanden > {stored.Name}" : document.Target ?? document.Name) : Is(url) ? "" : url;
+    public static string Shown(string url) => DocPage.Of(url) is { } document ? document.Office ?? ((document.OfficeStored ?? document.Stored) is { } stored ? $"FreeW3 > Files > {stored.Name}" : document.Target ?? document.Name) : Is(url) ? "" : url;
 
     public static (Stream? Content, string Headers) Get(string url)
     {
@@ -42,7 +42,7 @@ public static class StartPage
         var stream = typeof(StartPage).Assembly.GetManifestResourceStream("start/" + file.File);
         if (stream is null || file.File is not ("over.html" or "help.html")) return (stream, headers);
         using var reader = new StreamReader(stream);
-        var version = typeof(StartPage).Assembly.GetName().Version?.ToString(2) ?? "";
+        var version = typeof(StartPage).Assembly.GetName().Version?.ToString(3) ?? "";
         return (new MemoryStream(System.Text.Encoding.UTF8.GetBytes(reader.ReadToEnd().Replace("{versie}", $"beta v1 ({version})"))), headers);
     }
 }

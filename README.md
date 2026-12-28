@@ -1,42 +1,50 @@
-# FreeW3
+# FreeW3 Browser
 
-*Free privacy browser for Windows, from Basic to Pro. The program and this documentation are in Dutch.*
+*Free privacy browser for Windows, from Basic to Pro.*
 
-FreeW3 is een gratis privacybrowser voor Windows 10 en 11, gebouwd op Microsoft Edge WebView2. In **Basic** is het een rustige browser. In **Pro** zie en bepaal je wat er over het net gaat.
+**FreeW3 stands for a free World Wide Web. No crypto, no wallet, no token.**
 
-> **Dit is een hobbyproject in testfase.** Niemand heeft de beveiliging onafhankelijk nagekeken. Bewaar er niets in waarvan je geen andere kopie hebt, en vertrouw er niet op als je veiligheid ervan afhangt.
+FreeW3 is a free privacy browser for Windows 10 and 11, built on Microsoft Edge WebView2. In **Basic** it is a calm, simple browser. In **Pro** you see and decide what goes over the network.
 
-## Wat zit erin
-- **Adblocker**, bescherming tegen trackers en cookies van derden, en een privémodus
-- **VPN voor alleen deze browser**, met WireGuard of een proxy. Valt hij weg, dan stopt het verkeer.
-- **Firewall** per site, soort en poort, die websites weghoudt van je thuisnetwerk
-- **Versleutelde downloads** en een **slot** met wachtwoord, USB-sleutel en herstelcode
-- **18 netwerktools**, een **SSH-terminal**, een pdf-bewerker, torrents en IRC
-- LibreOffice en VLC voeg je zelf toe
-- **Help** met uitleg bij elk onderdeel (F1)
+> **This is a hobby project in beta.** Nobody has independently reviewed its security. Do not keep anything in it that you have no other copy of, and do not rely on it if your safety depends on it.
 
-Wat er per versie veranderde, staat in [CHANGELOG.md](CHANGELOG.md).
+## Download
+Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windows 64-bit only.
 
-## Beperkingen
-- De motor is van Microsoft. Die vraagt met SmartScreen na of adressen gevaarlijk zijn; dat kun je uitzetten.
-- FreeW3 maakt je niet anoniem. Sites kunnen je browser nog herkennen.
-- De firewall ziet niet elke verbinding: WebSockets naar andere sites en verkeer uit sommige achtergrondscripts ontbreken.
-- Je virusscanner kan niet in de versleutelde downloads kijken. Hij controleert een bestand pas als je het exporteert.
-- Niets beschermt je op een pc die al besmet is terwijl FreeW3 open staat.
-- De installatie is niet digitaal ondertekend. Windows kan daarom waarschuwen.
+**This repository is the only official source.** [TRADEMARK.md](TRADEMARK.md) explains how to check that your copy is genuine.
 
-## Een fout of lek gevonden?
-Meld een fout bij [Issues](../../issues). Zet er geen wachtwoorden, adressen of logbestanden met persoonlijke gegevens in. Een beveiligingslek meld je beter niet openbaar; zie [SECURITY.md](SECURITY.md).
+## What it does
+- **Ad blocker**, protection against trackers and third-party cookies, and a private mode
+- **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops.
+- **Firewall** per site, type and port, which keeps websites away from your home network
+- **Encrypted downloads** and a **lock** with password, USB key and recovery code
+- **Password vault** and **encrypted backups**
+- **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
+- You can add LibreOffice and VLC yourself
+- **Help** that explains every part (F1)
 
-## Zelf bouwen
-Nodig: Windows, de .NET 10 SDK en voor de MSI WiX Toolset 5.0.2.
+[CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
+
+## Limitations
+- The engine is Microsoft's. It uses SmartScreen to ask whether addresses are dangerous; you can turn that off.
+- FreeW3 does not make you anonymous. Sites can still recognize your browser.
+- The firewall does not see every connection: WebSockets to other sites and traffic from some background scripts are missing.
+- Your virus scanner cannot look inside the encrypted downloads. It only checks a file when you export it.
+- Nothing protects you on a PC that is already infected while FreeW3 is open.
+- The installer is not digitally signed, so Windows may show a warning.
+
+## Found a bug or a vulnerability?
+Report a bug in [Issues](../../issues). Do not include passwords, addresses or log files with personal data. Please do not report a vulnerability in public; see [SECURITY.md](SECURITY.md).
+
+## Building it yourself
+You need Windows, the .NET 10 SDK and, for the MSI, WiX Toolset 5.0.2.
 
 ```powershell
 dotnet run --project .\TransparentBrowser.Tests\TransparentBrowser.Tests.csproj   # tests
-dotnet run --project .\TransparentBrowser\TransparentBrowser.csproj               # starten
+dotnet run --project .\TransparentBrowser\TransparentBrowser.csproj               # run
 ```
 
-Elke wijziging op `main` test en bouwt de MSI via GitHub Actions. Op takken die met `test/` beginnen, bedient een script het echte programma op Windows. De mappen heten nog TransparentBrowser, naar de oude naam van het project.
+Every change on `main` runs the tests and builds the MSI with GitHub Actions. On branches starting with `test/`, a script operates the real program on Windows. The folders are still called TransparentBrowser, after the old name of the project. Comments in the source code are in Dutch.
 
-## Licentie
-FreeW3 valt onder de [GNU General Public License v3.0](LICENSE). De licenties van gebruikte onderdelen staan in [LICENTIES-VAN-ANDEREN.txt](LICENTIES-VAN-ANDEREN.txt). FreeW3 is niet verbonden met Microsoft of Anthropic.
+## License
+FreeW3 is licensed under the [GNU General Public License v3.0](LICENSE). The licenses of the components used are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). The name and logo are not covered by that license: a modified version must use a different name and icon, see [TRADEMARK.md](TRADEMARK.md). FreeW3 is not affiliated with Microsoft or Anthropic.

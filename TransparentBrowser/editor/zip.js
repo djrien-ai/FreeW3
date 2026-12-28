@@ -3,14 +3,14 @@ try {
   const { name } = await info();
   document.title = $('naam').textContent = name;
   const answer = await fetch(`/inhoud/${id}`);
-  if (!answer.ok) throw new Error('Dit archief is niet te lezen.');
+  if (!answer.ok) throw new Error('This archive cannot be read.');
   const files = await answer.json();
   const show = () => {
     const word = $('filter').value.toLowerCase(), found = files.filter(f => f.naam.toLowerCase().includes(word));
-    $('aantal').textContent = `${found.length} van ${files.length} bestanden`;
+    $('aantal').textContent = `${found.length} of ${files.length} files`;
     $('lijst').replaceChildren(...found.slice(0, 3000).map(f => {
       const row = document.createElement('tr'), cells = [f.naam, sizeText(f.grootte), ''].map(t => { const c = document.createElement('td'); c.textContent = t; return c; });
-      const open = document.createElement('button'); open.textContent = 'Openen'; open.setAttribute('aria-label', `${f.naam} openen`); open.onclick = () => send({ pdf: 'zip', nummer: f.nummer });
+      const open = document.createElement('button'); open.textContent = 'Open'; open.setAttribute('aria-label', `Open ${f.naam}`); open.onclick = () => send({ pdf: 'zip', nummer: f.nummer });
       cells[2].append(open); row.append(...cells); return row;
     }));
   };

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Deze versie ondertekenen en uitgeven
+        description: Sign and publish this version
         type: boolean
         default: false
   push:
@@ -19,6 +19,10 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,18 +59,18 @@ jobs:
       - name: Add licenses of .NET, WPF and WebView2
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force publish\licenties | Out-Null
+          New-Item -ItemType Directory -Force publish\licenses | Out-Null
           $root = Split-Path (Get-Command dotnet).Source
-          Copy-Item "$root\LICENSE.txt" publish\licenties\dotnet-LICENSE.txt
-          Copy-Item "$root\ThirdPartyNotices.txt" publish\licenties\dotnet-ThirdPartyNotices.txt
+          Copy-Item "$root\LICENSE.txt" publish\licenses\dotnet-LICENSE.txt
+          Copy-Item "$root\ThirdPartyNotices.txt" publish\licenses\dotnet-ThirdPartyNotices.txt
           $packages = Join-Path $env:USERPROFILE ".nuget\packages"
           foreach ($name in "microsoft.web.webview2", "microsoft.windowsdesktop.app.runtime.win-x64") {
             $files = @(Get-ChildItem (Join-Path $packages $name) -Recurse -File -Include LICENSE*, THIRD-PARTY-NOTICES*, NOTICE* -ErrorAction SilentlyContinue)
-            foreach ($file in $files) { Copy-Item $file.FullName "publish\licenties\$name-$($file.Name)" -Force }
+            foreach ($file in $files) { Copy-Item $file.FullName "publish\licenses\$name-$($file.Name)" -Force }
             "$name $($files.Count)"
           }
-          if (-not (Test-Path publish\licenties\microsoft.web.webview2-*)) { throw "WebView2 license missing" }
-          if (-not (Test-Path publish\LICENTIES-VAN-ANDEREN.txt)) { throw "Third-party licenses missing" }
+          if (-not (Test-Path publish\licenses\microsoft.web.webview2-*)) { throw "WebView2 license missing" }
+          if (-not (Test-Path publish\THIRD-PARTY-LICENSES.txt)) { throw "Third-party licenses missing" }
 
       - name: Install WiX Toolset
         run: dotnet tool install --global wix --version 5.0.2
@@ -83,6 +87,11 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { throw "Install failed ($($p.ExitCode))" }
           $p = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait -PassThru
           if ($p.ExitCode -ne 0 -or (Test-Path $exe)) { throw "Uninstall failed ($($p.ExitCode))" }
+
+      - name: Attest that this MSI was built here
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ${{ env.MSI_NAME }}.msi
 
       - name: Upload MSI
         uses: actions/upload-artifact@v4
@@ -111,8 +120,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if (-not $env:SIGNING_KEY) { throw "Het geheim UPDATE_SIGNING_KEY ontbreekt." }
+          if (-not $env:SIGNING_KEY) { throw "The secret UPDATE_SIGNING_KEY is missing." }
           $version = ([xml](Get-Content installer\Product.wxs)).Wix.Package.Version
           .\tools\onderteken.ps1 -Msi "msi\FreeW3-$version-x64.msi" -Version $version -Out uit
-          gh release create "v$version" (Get-ChildItem uit).FullName --title "FreeW3 $version" --notes-file uit-notes.md --target $env:GITHUB_SHA
-          if ($LASTEXITCODE) { throw "Uitgeven mislukte" }
+          gh release create "v$version" (Get-ChildItem uit).FullName --title "FreeW3 Browser $version" --notes-file uit-notes.md --target $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw "Publishing failed" }

@@ -7,7 +7,7 @@ namespace TransparentBrowser;
 /// <summary>Maskeert gevoelige waarden voordat ze in de UI verschijnen. Wijzigt nooit het echte verzoek.</summary>
 public static class Redactor
 {
-    public const string Mask = "[GEMASKEERD]";
+    public const string Mask = "[MASKED]";
 
     private const string Keys =
         "passw|passwd|pwd|wachtwoord|token|secret|authorization|api[_-]?key|credential|cookie";
@@ -77,7 +77,7 @@ public static class Redactor
         }
         catch (RegexMatchTimeoutException)
         {
-            return "[body niet getoond: maskeren duurde te lang]";
+            return "[body not shown: masking took too long]";
         }
     }
 

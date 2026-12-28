@@ -9,7 +9,7 @@ namespace TransparentBrowser;
 /// <summary>Eén tabblad. De WebView wordt pas gemaakt als het tabblad voor het eerst getoond wordt.</summary>
 public sealed class BrowserTab(string? url) : INotifyPropertyChanged
 {
-    private string _title = "Nieuw tabblad";
+    private string _title = "New tab";
     private ImageSource? _icon;
 
     public string? StartUrl { get; } = url;
@@ -22,6 +22,9 @@ public sealed class BrowserTab(string? url) : INotifyPropertyChanged
 
     /// <summary>Het eigen venster, als dit tabblad losgemaakt is.</summary>
     public TabWindow? Float { get; set; }
+
+    /// <summary>De pagina zelf heeft volledig scherm gevraagd.</summary>
+    public bool PageIsFull { get; set; }
 
     /// <summary>De laatste regel van dit tabblad in de geschiedenis.</summary>
     public HistoryEntry? Visit { get; set; }

@@ -26,7 +26,7 @@ public partial class SearchWindow : Window
         var url = UrlBox.Text.Trim();
         if (NameBox.Text.Trim().Length == 0 || !SearchEngines.IsValidTemplate(url))
         {
-            ErrorText.Text = "Vul een naam in en een https-adres met %s erin.";
+            ErrorText.Text = "Enter a name and an https address containing %s.";
             return;
         }
         (_settings.CustomSearchName, _settings.CustomSearchUrl) = (NameBox.Text.Trim(), url);

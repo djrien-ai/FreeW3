@@ -13,22 +13,22 @@ $publiek = [Convert]::ToBase64String([byte[]]($kop + $punt.X + $punt.Y))
 if ($env:FREEW3_PROEF) { return @{ prive = $prive; publiek = $publiek } } # Voor de automatische test.
 
 $kiezen = New-Object Windows.Forms.SaveFileDialog
-$kiezen.Title = 'Bewaar de privesleutel, liefst op een USB-stick'
-$kiezen.FileName = 'FreeW3-ondertekensleutel.txt'
-if ($kiezen.ShowDialog() -ne 'OK') { Write-Host 'Gestopt. Er is geen sleutel bewaard.'; return }
+$kiezen.Title = 'Save the private key, preferably on a USB stick'
+$kiezen.FileName = 'FreeW3-signing-key.txt'
+if ($kiezen.ShowDialog() -ne 'OK') { Write-Host 'Stopped. No key was saved.'; return }
 [IO.File]::WriteAllText($kiezen.FileName, $prive)
 [Windows.Forms.Clipboard]::SetText($prive)
 Write-Host ''
-Write-Host '1. De PRIVEsleutel staat op je klembord. Plak hem alleen op de pagina van GitHub die nu opent:'
+Write-Host '1. The PRIVATE key is on your clipboard. Paste it only on the GitHub page that opens now:'
 Write-Host '   Name:   UPDATE_SIGNING_KEY'
-Write-Host '   Secret: plakken met Ctrl+V, en daarna Add secret'
-Write-Host '   Geef hem aan niemand, ook niet in een chat.'
+Write-Host '   Secret: paste with Ctrl+V, then Add secret'
+Write-Host '   Never give it to anyone, not even in a chat.'
 Start-Process 'https://github.com/enasnimai/FreeW3/settings/secrets/actions/new'
-Read-Host 'Klaar? Druk op Enter'
+Read-Host 'Done? Press Enter'
 [Windows.Forms.Clipboard]::SetText($publiek)
 Write-Host ''
-Write-Host '2. Nu staat de PUBLIEKE sleutel op je klembord. Die mag iedereen zien. Plak hem in de chat:'
+Write-Host '2. The PUBLIC key is now on your clipboard. Anyone may see it. Paste it in the chat:'
 Write-Host "   $publiek"
 Write-Host ''
-Write-Host "3. Berg het bestand $($kiezen.FileName) veilig op, niet op deze pc."
-Read-Host 'Druk op Enter om te sluiten'
+Write-Host "3. Store the file $($kiezen.FileName) safely, not on this PC."
+Read-Host 'Press Enter to close'

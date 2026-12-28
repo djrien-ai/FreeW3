@@ -6,7 +6,7 @@ namespace TransparentBrowser;
 /// <summary>Filteren en exporteren van de verkeerslijst. Adressen en headers zijn al gemaskeerd voor ze in de lijst komen.</summary>
 public static class TrafficFilter
 {
-    public static readonly string[] Kinds = ["Alles", "Toegelaten", "Alles geweigerd", "Reclame en trackers", "Firewall", "Door jou geblokkeerd", "Aangepast", "Fouten (4xx en 5xx)"];
+    public static readonly string[] Kinds = ["Everything", "Allowed", "Everything denied", "Ads and trackers", "Firewall", "Blocked by you", "Edited", "Errors (4xx and 5xx)"];
 
     public static bool Match(TrafficEntry entry, string search, int kind, string site)
     {
@@ -33,7 +33,7 @@ public static class TrafficFilter
 
     public static string Result(TrafficEntry entry) => entry.Kind switch
     {
-        "Ad" => "reclame geweigerd", "Firewall" => "firewall geweigerd", "Blocked" => "geblokkeerd", "Edited" => "aangepast", "Own" => "FreeW3 zelf", _ => "toegelaten"
+        "Ad" => "ad denied", "Firewall" => "firewall denied", "Blocked" => "blocked", "Edited" => "edited", "Own" => "FreeW3 itself", _ => "allowed"
     };
 
     /// <summary>Met puntkomma's, zoals Excel met Belgische of Nederlandse instellingen verwacht.</summary>
@@ -45,14 +45,14 @@ public static class TrafficFilter
             if (text.Length > 0 && "=+-@\t\r".Contains(text[0])) text = "'" + text;
             return $"\"{text.Replace("\"", "\"\"")}\"";
         }
-        var csv = new StringBuilder("Tijd;Resultaat;Methode;Adres;Pagina;Antwoord;Server;Details\r\n");
+        var csv = new StringBuilder("Time;Result;Method;Address;Page;Response;Server;Details\r\n");
         foreach (var e in entries) csv.AppendJoin(';', new[] { $"{e.Time:yyyy-MM-dd HH:mm:ss}", Result(e), e.Method, e.Address, e.Page, e.Answer, e.Place, e.Detail }.Select(Cell)).Append("\r\n");
         return csv.ToString();
     }
 
     public static string Json(IEnumerable<TrafficEntry> entries) => JsonSerializer.Serialize(entries.Select(e => new
     {
-        tijd = e.Time, resultaat = Result(e), methode = e.Method, adres = e.Address, pagina = e.Page, antwoord = e.Answer, server = e.Place, details = e.Detail,
+        time = e.Time, result = Result(e), method = e.Method, address = e.Address, page = e.Page, response = e.Answer, server = e.Place, details = e.Detail,
         headers = e.Headers.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     }), new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 }

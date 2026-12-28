@@ -34,7 +34,7 @@ public sealed class PasswordBook
     public static PasswordBook Load(string path)
     {
         // Anders dan bij andere bestanden: een onleesbare kluis blijft staan en wordt nooit door een lege vervangen.
-        var book = File.Exists(path) ? JsonSerializer.Deserialize<PasswordBook>(Secrets.Unprotect(File.ReadAllBytes(path))) ?? new() : new();
+        var book = Secrets.Load<PasswordBook>(path, out _) ?? new();
         book._path = path;
         return book;
     }
@@ -96,11 +96,11 @@ public sealed class PasswordBook
     {
         skipped = 0;
         var rows = Csv(text);
-        if (rows.Count == 0) throw new InvalidDataException("Dit bestand is leeg.");
+        if (rows.Count == 0) throw new InvalidDataException("This file is empty.");
         var head = rows[0].Select(h => h.Trim().ToLowerInvariant()).ToList();
         int Find(params string[] names) => names.Select(n => head.IndexOf(n)).FirstOrDefault(i => i >= 0, -1);
         int url = Find("url", "login_uri", "web site", "website"), user = Find("username", "login_username", "login", "user"), password = Find("password", "login_password"), name = Find("name", "title"), note = Find("note", "notes", "comments");
-        if (url < 0 || password < 0) throw new InvalidDataException("Dit is geen wachtwoordenlijst uit Chrome, Edge, Firefox of Bitwarden.");
+        if (url < 0 || password < 0) throw new InvalidDataException("This is not a password list from Chrome, Edge, Firefox or Bitwarden.");
         var found = new List<SavedLogin>();
         foreach (var row in rows.Skip(1))
         {
@@ -138,7 +138,7 @@ public sealed class PasswordBook
         }
     }
 
-    public string Advice(SavedLogin login) => login.Password.Length < 10 ? "kort" : Logins.Any(l => l != login && l.Password == login.Password && l.Host != login.Host) ? "ook elders gebruikt" : "";
+    public string Advice(SavedLogin login) => login.Password.Length < 10 ? "short" : Logins.Any(l => l != login && l.Password == login.Password && l.Host != login.Host) ? "also used elsewhere" : "";
 }
 
 /// <summary>De scripts die in de pagina invullen en lezen. Alles staat er als JSON in, zodat een wachtwoord nooit code kan worden.</summary>

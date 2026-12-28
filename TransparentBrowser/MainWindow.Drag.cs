@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         if (_tabs.Count == 1)
         {
-            StatusText.Text = "Dit is het enige tabblad. Open eerst een tweede om dit los te maken.";
+            StatusText.Text = "This is the only tab. Open a second one first to detach this one.";
             return;
         }
         try
@@ -126,7 +126,7 @@ public partial class MainWindow
             SizeTabs();
             await LoadFloatAsync(window);
         }
-        catch (Exception ex) { StatusText.Text = $"Losmaken lukte niet: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Could not detach: {ex.Message}"; }
     }
 
     private async Task LoadFloatAsync(TabWindow window)
@@ -165,6 +165,7 @@ public partial class MainWindow
     private async void Dock(TabWindow window, int? place = null)
     {
         var tab = window.Tab;
+        if (window.Full.On) LeaveFull(tab); // Voor het verhuizen: de speler hoort bij dat venster.
         window.Docking = true;
         foreach (var part in new FrameworkElement?[] { tab.View, tab.Inner }.OfType<FrameworkElement>())
         {
@@ -178,7 +179,7 @@ public partial class MainWindow
         window.Close();
         Activate();
         try { await ShowTabAsync(tab); }
-        catch (Exception ex) { StatusText.Text = $"Tabblad tonen lukte niet: {ex.Message}"; }
+        catch (Exception ex) { StatusText.Text = $"Could not show the tab: {ex.Message}"; }
     }
 
     private async void FloatClosed(TabWindow window)

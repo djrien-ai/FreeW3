@@ -9,7 +9,7 @@ namespace TransparentBrowser;
 /// <summary>Land en provider bij een IP-adres, uit de gratis Lite-bestanden van DB-IP (CC BY 4.0). Opzoeken gebeurt volledig op deze pc.</summary>
 public sealed class IpPlaces
 {
-    public const string Credit = "IP-gegevens van DB-IP (db-ip.com), licentie CC BY 4.0";
+    public const string Credit = "IP data by DB-IP (db-ip.com), license CC BY 4.0";
     private static readonly string[] Kinds = ["country", "asn"];
     private readonly Table _countries, _providers;
     public DateTime Date { get; private init; }
@@ -20,7 +20,7 @@ public sealed class IpPlaces
     public string Describe(IPAddress ip)
     {
         if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
-        if (Subnet.IsPrivate(ip)) return "lokaal netwerk";
+        if (Subnet.IsPrivate(ip)) return "local network";
         return string.Join(" · ", new[] { Country(ip), Provider(ip) }.Where(x => x.Length > 0));
     }
 
@@ -98,7 +98,7 @@ public sealed class IpPlaces
                 if (from.GetAddressBytes().Length == 4) { table._start4.Add((uint)Subnet.Number(from)); table._end4.Add((uint)Subnet.Number(to)); table._text4.Add(shared); }
                 else { table._start6.Add(Subnet.Number(from)); table._end6.Add(Subnet.Number(to)); table._text6.Add(shared); }
             }
-            if (table._start4.Count == 0) throw new InvalidDataException("Het bestand van DB-IP is niet leesbaar.");
+            if (table._start4.Count == 0) throw new InvalidDataException("The DB-IP file cannot be read.");
             return table;
         }
 

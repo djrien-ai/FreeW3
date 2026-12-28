@@ -96,7 +96,7 @@ public static class NetworkHelper
         catch (Exception ex)
         {
             if (args[0] == ApplyArgument)
-                MessageBox.Show(ex.Message, "Netwerkinstellingen niet aangepast", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(ex.Message, "Network settings not changed", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
     }
@@ -104,7 +104,7 @@ public static class NetworkHelper
     private static void Apply(NetworkChange change)
     {
         if (change.Validate() is { } problem) throw new InvalidDataException(problem);
-        var adapter = Find(change.AdapterId) ?? throw new InvalidDataException("De netwerkadapter is niet gevonden.");
+        var adapter = Find(change.AdapterId) ?? throw new InvalidDataException("The network adapter was not found.");
         var ipv4 = adapter.GetIPProperties().GetIPv4Properties();
         var index = ipv4.Index.ToString();
         // Eerst controleren, zodat er niets half aangepast wordt.
@@ -144,7 +144,7 @@ public static class NetworkHelper
         var current = RandomMacAdapter();
         if (enable)
         {
-            if (!IsInstalled) throw new InvalidOperationException("Een willekeurig MAC-adres bij het opstarten werkt alleen als de browser met de MSI geïnstalleerd is.");
+            if (!IsInstalled) throw new InvalidOperationException("A random MAC address at startup only works if the browser was installed with the MSI.");
             using (var key = Registry.LocalMachine.CreateSubKey(StateKey)) key.SetValue("RandomMacAdapter", adapterId);
             CreateBootTask();
         }
@@ -205,7 +205,7 @@ public static class NetworkHelper
     /// <param name="mac">12 hexadecimale tekens, of null voor het originele adres van de fabrikant.</param>
     private static void SetMac(string adapterId, string? mac)
     {
-        var adapter = Find(adapterId) ?? throw new InvalidDataException("De netwerkadapter is niet gevonden.");
+        var adapter = Find(adapterId) ?? throw new InvalidDataException("The network adapter was not found.");
         using (var key = OpenAdapterKey(adapterId))
         {
             if (mac is null) key.DeleteValue("NetworkAddress", throwOnMissingValue: false);
@@ -227,7 +227,7 @@ public static class NetworkHelper
             if (Find(adapterId)?.GetPhysicalAddress().ToString() == mac) return;
             Thread.Sleep(500);
         }
-        throw new InvalidOperationException("Het stuurprogramma van deze netwerkadapter nam het nieuwe MAC-adres niet over.");
+        throw new InvalidOperationException("The driver of this network adapter did not accept the new MAC address.");
     }
 
     private static NetworkInterface? Find(string adapterId) => NetworkInterface.GetAllNetworkInterfaces()
@@ -242,7 +242,7 @@ public static class NetworkHelper
             if (string.Equals(key?.GetValue("NetCfgInstanceId") as string, adapterId, StringComparison.OrdinalIgnoreCase))
                 return root.OpenSubKey(name, writable: true)!;
         }
-        throw new InvalidDataException("Deze netwerkadapter laat geen ander MAC-adres toe.");
+        throw new InvalidDataException("This network adapter does not allow a different MAC address.");
     }
 
     private static void Run(string tool, IEnumerable<string> arguments)
@@ -255,6 +255,6 @@ public static class NetworkHelper
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEnd().Trim();
         process.WaitForExit();
-        if (process.ExitCode != 0) throw new InvalidOperationException($"{tool} meldde een fout: {output}");
+        if (process.ExitCode != 0) throw new InvalidOperationException($"{tool} reported an error: {output}");
     }
 }

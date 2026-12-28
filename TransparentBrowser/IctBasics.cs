@@ -8,27 +8,27 @@ public sealed record Lesson(string Id, string Title, Func<SiteFacts, string> Tex
 /// <summary>Korte uitleg in gewone taal boven de pagina, met cijfers van de site die je bekijkt. Elk onderwerp heeft een langere versie op de pagina ICT-basics.</summary>
 public static class IctBasics
 {
-    public static readonly Lesson Unsafe = new("https", "GEEN HTTPS", f =>
-        $"Let op: je verbinding met {f.Host} is niet versleuteld. Wie op hetzelfde netwerk zit, kan meelezen. Vul hier geen wachtwoorden of kaartgegevens in.");
+    public static readonly Lesson Unsafe = new("https", "NO HTTPS", f =>
+        $"Careful: your connection to {f.Host} is not encrypted. Anyone on the same network can read along. Do not enter passwords or card details here.");
 
     public static readonly Lesson[] All =
     [
-        new("https", "HTTPS-VERSLEUTELING", f => !f.Https ? $"{f.Host} is je eigen pc. Er gaat niets over het netwerk, dus versleuteling is hier niet nodig."
-            : $"Je verbinding met {f.Host} is versleuteld. Wie op hetzelfde netwerk zit, kan niet meelezen. Het zegt niet of de site zelf te vertrouwen is."),
+        new("https", "HTTPS ENCRYPTION", f => !f.Https ? $"{f.Host} is your own PC. Nothing goes over the network, so encryption is not needed here."
+            : $"Your connection to {f.Host} is encrypted. Others on the same network cannot read along. It does not tell you whether the site itself can be trusted."),
         new("dns", "DNS", f => f.Vpn
-            ? $"Om {f.Host} te vinden, was eerst het IP-adres nodig. Dat opzoeken heet DNS. Met je VPN aan gebeurt dat door de tunnel, dus je provider ziet het niet."
-            : $"Om {f.Host} te vinden, vroeg je pc eerst het IP-adres op bij een DNS-server, een soort telefoonboek. Die server weet dus welke sites je bezoekt."),
-        new("cookies", "COOKIES", f => (f.Cookies == 0 ? $"{f.Host} bewaart nu geen cookies bij je." : $"{f.Host} bewaart {f.Cookies} {(f.Cookies == 1 ? "cookie" : "cookies")} op je pc, bijvoorbeeld om je aangemeld te houden.")
-            + (f.ThirdPartyBlocked ? " Cookies van andere sites op deze pagina houdt FreeW3 tegen." : " Cookies van andere sites op deze pagina zijn nu toegelaten.")),
-        new("trackers", "TRACKERS", f => !f.AdBlock ? "Trackers volgen je van site naar site om een profiel te maken. De adblocker staat hier uit, dus ze worden nu niet tegengehouden."
-            : f.Blocked > 0 ? $"FreeW3 hield op deze pagina {f.Blocked} {(f.Blocked == 1 ? "advertentie of tracker" : "advertenties en trackers")} tegen. Trackers volgen je van site naar site om een profiel te maken."
-            : "Trackers volgen je van site naar site om een profiel te maken. Op deze pagina was er nog niets om tegen te houden."),
-        new("adres", "HET ADRES LEZEN", f => $"Kijk naar het stuk vlak voor de eerste /: hier is dat {f.Host}. Bij een nepsite staat de bekende naam vaak op een andere plaats, zoals jouwbank.voorbeeld.com."),
-        new("ip", "IP-ADRES", f => f.Vpn
-            ? $"{f.Host} ziet het IP-adres van je VPN, niet dat van je eigen verbinding."
-            : $"{f.Host} ziet het IP-adres van je internetverbinding. Daaruit volgt je provider en ongeveer je streek, maar niet je naam of straat."),
-        new("headers", "HEADERS", f => $"Bij elk bezoek stuurt je browser wat gegevens mee aan {f.Host}, zoals je taal en het soort browser. In Pro Mode lees je die zelf."),
-        new("cache", "CACHE", f => $"Je pc bewaart stukken van {f.Host}, zoals foto's, zodat de pagina de volgende keer sneller opent. Oude stukken zijn soms de reden dat een site er vreemd uitziet.")
+            ? $"To find {f.Host}, its IP address was needed first. That lookup is called DNS. With your VPN on it goes through the tunnel, so your provider does not see it."
+            : $"To find {f.Host}, your PC first asked a DNS server, a kind of phone book, for the IP address. So that server knows which sites you visit."),
+        new("cookies", "COOKIES", f => (f.Cookies == 0 ? $"{f.Host} currently keeps no cookies with you." : $"{f.Host} keeps {f.Cookies} {(f.Cookies == 1 ? "cookie" : "cookies")} on your PC, for example to keep you signed in.")
+            + (f.ThirdPartyBlocked ? " FreeW3 blocks cookies from other sites on this page." : " Cookies from other sites are currently allowed on this page.")),
+        new("trackers", "TRACKERS", f => !f.AdBlock ? "Trackers follow you from site to site to build a profile. The ad blocker is off here, so they are not stopped now."
+            : f.Blocked > 0 ? $"FreeW3 stopped {f.Blocked} {(f.Blocked == 1 ? "ad or tracker" : "ads and trackers")} on this page. Trackers follow you from site to site to build a profile."
+            : "Trackers follow you from site to site to build a profile. On this page there has been nothing to stop so far."),
+        new("adres", "READING THE ADDRESS", f => $"Look at the part right before the first /: here that is {f.Host}. On a fake site the familiar name is often in another place, such as yourbank.example.com."),
+        new("ip", "IP ADDRESS", f => f.Vpn
+            ? $"{f.Host} sees the IP address of your VPN, not that of your own connection."
+            : $"{f.Host} sees the IP address of your internet connection. That reveals your provider and roughly your region, but not your name or street."),
+        new("headers", "HEADERS", f => $"On every visit your browser sends some data to {f.Host}, such as your language and the type of browser. In Pro Mode you can read it yourself."),
+        new("cache", "CACHE", f => $"Your PC keeps parts of {f.Host}, such as photos, so the page opens faster next time. Old parts are sometimes why a site looks odd.")
     ];
 
     /// <summary>Een onveilige verbinding gaat altijd voor; anders elke site het volgende onderwerp.</summary>

@@ -62,7 +62,7 @@ public static class Iperf3
     {
         using var listener = new Socket(SocketType.Stream, ProtocolType.Tcp); // IPv4 en IPv6 samen, als Windows beide heeft.
         try { listener.Bind(new IPEndPoint(listener.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, port)); }
-        catch (SocketException) { throw new IOException($"Poort {port} is al in gebruik door een ander programma."); }
+        catch (SocketException) { throw new IOException($"Port {port} is already in use by another program."); }
         listener.Listen();
         while (true)
         {
@@ -83,10 +83,10 @@ public static class Iperf3
                 if (!parameters.TryGetProperty("tcp", out var tcp) || tcp.ValueKind != JsonValueKind.True || streams is < 1 or > 128 || seconds is < 1 or > 3600 || parameters.TryGetProperty("bidirectional", out _))
                 {
                     await SendStateAsync(control, Denied, limit.Token);
-                    onClient($"{name} vroeg een test die hier niet kan. Alleen TCP, in één richting.");
+                    onClient($"{name} asked for a test that is not possible here. Only TCP, in one direction.");
                     continue;
                 }
-                onClient($"{name} test nu…");
+                onClient($"{name} is testing…");
                 await SendStateAsync(control, CreateStreams, limit.Token);
                 while (sockets.Count < streams)
                 {
@@ -112,7 +112,7 @@ public static class Iperf3
             }
             catch (Exception ex) when (!stop.IsCancellationRequested && ex is IOException or SocketException or OperationCanceledException or JsonException or InvalidOperationException)
             {
-                onClient($"De test van {name} is afgebroken.");
+                onClient($"{name}'s test was aborted.");
             }
             finally { foreach (var s in sockets) s.Dispose(); }
         }
@@ -170,7 +170,7 @@ public static class Iperf3
         catch (Exception ex) when (!stop.IsCancellationRequested && ex is SocketException or OperationCanceledException)
         {
             socket.Dispose();
-            throw new IOException($"Geen iperf3-server gevonden op {host}, poort {port}. Start daar eerst 'iperf3 -s' en kijk of de firewall de poort doorlaat.");
+            throw new IOException($"No iperf3 server found on {host}, port {port}. First start 'iperf3 -s' there and check that the firewall lets the port through.");
         }
     }
 
@@ -180,7 +180,7 @@ public static class Iperf3
         for (int at = 0; at < count;)
         {
             int n = await socket.ReceiveAsync(data.AsMemory(at), stop);
-            if (n == 0) throw new IOException("De andere kant heeft de verbinding gesloten.");
+            if (n == 0) throw new IOException("The other side closed the connection.");
             at += n;
         }
         return data;
@@ -190,8 +190,8 @@ public static class Iperf3
     {
         byte got = (await ReadAsync(control, 1, stop))[0];
         if (got == state) return;
-        if (got == Denied) throw new IOException("De iperf3-server is bezig met een andere test. Probeer het straks opnieuw.");
-        throw new IOException(got == ServerError ? "De iperf3-server meldt een fout." : "Onverwacht antwoord van de iperf3-server.");
+        if (got == Denied) throw new IOException("The iperf3 server is busy with another test. Try again later.");
+        throw new IOException(got == ServerError ? "The iperf3 server reports an error." : "Unexpected answer from the iperf3 server.");
     }
 
     private static async Task SendStateAsync(Socket control, byte state, CancellationToken stop) => await control.SendAsync(new[] { state }, stop);
@@ -207,7 +207,7 @@ public static class Iperf3
     private static async Task<JsonElement> ReadJsonAsync(Socket control, CancellationToken stop)
     {
         int size = BinaryPrimitives.ReadInt32BigEndian(await ReadAsync(control, 4, stop));
-        if (size is < 2 or > 1_000_000) throw new IOException("Onverwacht antwoord van de andere kant.");
+        if (size is < 2 or > 1_000_000) throw new IOException("Unexpected answer from the other side.");
         using var json = JsonDocument.Parse(await ReadAsync(control, size, stop));
         return json.RootElement.Clone();
     }

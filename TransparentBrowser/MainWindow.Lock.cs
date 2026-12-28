@@ -41,32 +41,41 @@ public partial class MainWindow
     {
         if (_locked || Secrets.Vault is null) return;
         _locked = true;
+        LeaveAllFull();
         SaveHistory();
         var windows = Application.Current.Windows.Cast<Window>().Where(w => w.IsVisible).ToList();
         var quiet = Cores.Where(c => !c.IsMuted).ToList();
         foreach (var core in quiet) core.IsMuted = true;
         foreach (var window in windows) window.Hide();
+        bool closing = false;
         try
         {
             while (true)
             {
-                var screen = new LockWindow(VaultFile, running: true);
+                var screen = new LockWindow(VaultFile, running: true, Secrets.Vault.Slot);
                 screen.ShowDialog();
                 if (screen.Result is not null) { if (screen.WantsSwitch) Dispatcher.InvokeAsync(ChangeLock); break; }
                 // Weggeklikt zonder te openen: FreeW3 sluiten mag wel.
-                if (MessageBox.Show("FreeW3 blijft op slot. Wil je FreeW3 helemaal sluiten?", "FreeW3 is op slot", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) continue;
-                Dispatcher.InvokeAsync(Close);
+                var lost = AllTabs.Any(t => t.Unsaved && !t.IsClosed) || _active.Count > 0 ? "\n\nThere are unsaved changes or running downloads. You will lose them." : "";
+                if (MessageBox.Show("FreeW3 stays locked. Do you want to close FreeW3 completely?" + lost, "FreeW3 is locked", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) continue;
+                closing = true;
                 break;
             }
         }
         finally
         {
-            foreach (var window in windows) window.Show();
-            foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
-            _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
-            _locked = false;
-            Activate();
+            // Bij het sluiten blijft alles op slot en uit beeld: er valt dan ook niets meer te vragen of te annuleren.
+            if (closing) Dispatcher.InvokeAsync(Close);
+            else
+            {
+                foreach (var window in windows) window.Show();
+                foreach (var core in quiet) try { core.IsMuted = false; } catch (Exception ex) when (ex is InvalidOperationException or COMException) { }
+                _usbPath = UsbLock ? UsbKeys.Find(Secrets.Vault!.Slot.UsbId).Path : "";
+                _locked = false;
+                Activate();
+            }
         }
+        if (closing) return;
         foreach (var url in _waiting.ToList()) { _waiting.Remove(url); _ = OpenTabAsync(url); }
     }
 
@@ -76,7 +85,7 @@ public partial class MainWindow
         var window = new SlotWindow(VaultFile, Secrets.Vault, must: false) { Owner = this };
         if (window.ShowDialog() != true) return;
         ApplyVault(window.Result!);
-        StatusText.Text = "Het slot staat erop. Vanaf nu wordt alles wat FreeW3 bewaart, versleuteld.";
+        StatusText.Text = "The lock is on. From now on everything FreeW3 stores is encrypted.";
     }
 
     public void AskNewLock() => Dispatcher.InvokeAsync(ChangeLock, DispatcherPriority.ApplicationIdle);
@@ -91,23 +100,25 @@ public partial class MainWindow
             Secrets.Convert(DataFolder);
             Log.Clear(); // Leesbare logs van vroeger.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageBox.Show(this, $"Niet alles is al versleuteld: {ex.Message}\n\nFreeW3 probeert het bij de volgende start opnieuw.", "Slot", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { MessageBox.Show(this, $"Not everything has been encrypted yet: {ex.Message}\n\nFreeW3 will try again at the next start.", "Lock", MessageBoxButton.OK, MessageBoxImage.Warning); }
         StartLock();
     }
 
     private void RemoveLock()
     {
-        if (MessageBox.Show(this, "Het slot eraf halen? Geschiedenis, instellingen en aanmeldingen staan dan weer zonder jouw wachtwoord op deze pc.", "Slot eraf", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Remove the lock? History, settings and sign-ins will then be on this PC without your password again."
+            + (Passwords is { Logins.Count: > 0 } book ? $"\n\nThat also goes for the {book.Logins.Count} saved passwords: any program running under your Windows account can then read them." : ""), "Remove lock", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             Secrets.Convert(DataFolder, open: true);
-            DeviceKey.Forget(Secrets.Vault!.Slot.DeviceData);
+            var device = Secrets.Vault!.Slot.DeviceData;
+            Vault.Delete(VaultFile); // Mislukt dit, dan blijft het slot met zijn sleutel gewoon werken.
             Secrets.Vault = null;
-            File.Delete(VaultFile);
+            DeviceKey.Forget(device);
             Log.Clear();
-            StatusText.Text = "Het slot is eraf.";
+            StatusText.Text = "The lock has been removed.";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Het slot eraf halen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException) { StatusText.Text = $"Could not remove the lock: {ex.Message}"; }
         StartLock();
     }
 
@@ -115,7 +126,7 @@ public partial class MainWindow
     private async Task SealAsync()
     {
         if (Secrets.Vault is null) return;
-        StatusText.Text = "Versleutelen…";
+        StatusText.Text = "Encrypting…";
         try
         {
             try { await StopBrowserAsync(); } catch (TimeoutException) { }
@@ -124,8 +135,8 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException or COMException)
         {
-            Log.Error(Log.Problem, $"Het profiel is niet versleuteld: {ex.Message}");
-            MessageBox.Show(this, $"Cookies en aanmeldingen konden niet versleuteld worden: {ex.Message}\n\nStart FreeW3 opnieuw en sluit het daarna nog eens.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Log.Error(Log.Problem, $"The profile is not encrypted: {ex.Message}");
+            MessageBox.Show(this, $"Cookies and sign-ins could not be encrypted: {ex.Message}\n\nStart FreeW3 again and then close it once more.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

@@ -18,7 +18,7 @@ public partial class VpnWindow : Window
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard-configuratie (*.conf)|*.conf" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WireGuard configuration (*.conf)|*.conf" };
         if (dialog.ShowDialog(this) != true) return;
         ConfigBox.Text = dialog.FileName;
         WireGuardOption.IsChecked = true;

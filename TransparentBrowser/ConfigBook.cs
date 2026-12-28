@@ -40,29 +40,29 @@ public sealed class ConfigItem(string path, string text)
         var (owner, property) = Find(settings);
         return property.GetValue(owner) switch
         {
-            null => "", bool on => on ? "true" : "false", string s => Hidden && s.Length > 0 ? "(verborgen)" : s, double d => d.ToString("0.##", CultureInfo.InvariantCulture),
-            DateTime t => t == default ? "nooit" : t.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), System.Collections.ICollection list => list.Count == 0 ? "leeg" : $"{list.Count} in de lijst", { } other => other.ToString()!
+            null => "", bool on => on ? "true" : "false", string s => Hidden && s.Length > 0 ? "(hidden)" : s, double d => d.ToString("0.##", CultureInfo.InvariantCulture),
+            DateTime t => t == default ? "never" : t.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), System.Collections.ICollection list => list.Count == 0 ? "empty" : $"{list.Count} in the list", { } other => other.ToString()!
         };
     }
 
     /// <returns>null als het lukte, anders wat er mis is.</returns>
     public string? Write(BrowserSettings settings, string value)
     {
-        if (Elsewhere.Length > 0) return $"Dit wijzig je bij {Elsewhere}.";
+        if (Elsewhere.Length > 0) return $"You change this in {Elsewhere}.";
         value = value.Trim();
-        if (value.Length > 2000 || value.Any(char.IsControl)) return "Die waarde bevat tekens die niet mogen, of is te lang.";
-        if (Choices.Length > 0 && !Choices.Contains(value)) return $"Kies uit: {string.Join(", ", Choices.Select(c => c.Length == 0 ? "(leeg)" : c))}.";
+        if (value.Length > 2000 || value.Any(char.IsControl)) return "That value contains characters that are not allowed, or is too long.";
+        if (Choices.Length > 0 && !Choices.Contains(value)) return $"Choose from: {string.Join(", ", Choices.Select(c => c.Length == 0 ? "(empty)" : c))}.";
         var type = Type(settings);
         object result;
-        if (type == typeof(bool)) { if (value is not ("true" or "false")) return "Gebruik true of false."; result = value == "true"; }
+        if (type == typeof(bool)) { if (value is not ("true" or "false")) return "Use true or false."; result = value == "true"; }
         else if (type == typeof(int))
         {
-            if (!int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int n) || n < Min || n > Max) return $"Gebruik een getal van {Min} tot {Max}.";
+            if (!int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int n) || n < Min || n > Max) return $"Use a number from {Min} to {Max}.";
             result = n;
         }
         else if (type.IsEnum) result = Enum.Parse(type, value);
         else if (type == typeof(string)) { if (Check?.Invoke(value) is { } wrong) return wrong; result = value; }
-        else return "Deze waarde is hier alleen te lezen.";
+        else return "This value is read-only here.";
         if (Flag.Length > 0)
         {
             settings.EngineFlags.Remove(Flag);
@@ -81,65 +81,65 @@ public static class ConfigBook
     public const string Address = "about:config";
     public static bool IsAddress(string input) => input.Trim().TrimEnd('/').ToLowerInvariant() is Address or "freew3:config" or "about:about";
 
-    private static string? CheckFeatures(string text) => Regex.IsMatch(text, "^[A-Za-z0-9_,:/.]*$") ? null : "Gebruik namen met komma's ertussen, bijvoorbeeld OverlayScrollbar,WebContentsForceDark.";
-    private static string? CheckAgent(string text) => text.Any(c => c is < ' ' or > '~') ? "De User-Agent bevat tekens die niet mogen." : null;
+    private static string? CheckFeatures(string text) => Regex.IsMatch(text, "^[A-Za-z0-9_,:/.]*$") ? null : "Use names separated by commas, for example OverlayScrollbar,WebContentsForceDark.";
+    private static string? CheckAgent(string text) => text.Any(c => c is < ' ' or > '~') ? "The User-Agent contains characters that are not allowed." : null;
 
     public static readonly ConfigItem[] Items =
     [
-        new("HomePage", "Adres dat opent bij het starten en in een nieuw tabblad.") { Check = v => Uri.TryCreate(v, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? null : "Gebruik een volledig adres, bijvoorbeeld https://www.voorbeeld.be/." },
-        new("Theme", "Uiterlijk van het venster.") { Choices = BrowserSettings.Themes },
-        new("ProMode", "Pro Mode met het netwerkpaneel, Tools, Cookies en Firewall."),
-        new("PanelTab", "Laatst gekozen tabblad in het netwerkpaneel.") { Elsewhere = "het netwerkpaneel", Internal = true },
-        new("ShowFavoritesBar", "Balk met favorieten onder de adresbalk."),
-        new("Favorites", "Je favorieten.") { Elsewhere = "Favorieten" },
-        new("QuickLinks", "Snelkoppelingen op de startpagina.") { Elsewhere = "de startpagina" },
-        new("IctBasics", "Uitleg over veilig surfen bij gevoelige sites."),
-        new("Start.Background", "Achtergrond van de startpagina.") { Choices = StartLook.Backgrounds },
-        new("Start.ShowLinks", "Snelkoppelingen op de startpagina tonen."), new("Start.ShowPrivacy", "Privacyknoppen op de startpagina tonen."),
-        new("SearchEngine", "Zoekmachine. Leeg: FreeW3 vraagt het bij de eerste zoekopdracht.") { Choices = ["", .. SearchEngines.Known.Select(e => e.Id)] },
-        new("CustomSearchName", "Naam van je eigen zoekmachine.") { Elsewhere = "de knop van de zoekmachine" }, new("CustomSearchUrl", "Adres van je eigen zoekmachine.") { Elsewhere = "de knop van de zoekmachine" },
-        new("SearchSuggestions", "Suggesties tijdens het typen. Stuurt je tekst naar de zoekmachine."),
-        new("AdBlockEnabled", "Reclame en trackers blokkeren."), new("AdBlockAllowedSites", "Sites waar reclame mag.") { Elsewhere = "de knop Adblock" }, new("FilterLists", "Lijsten van de adblocker.") { Elsewhere = "de knop Adblock" },
-        new("PrivacyEnabled", "Privacy: geen geschiedenis, cookies of cache na het sluiten."),
-        new("BlockThirdPartyCookies", "Cookies van andere sites weigeren.") { Restart = ConfigRestart.Engine },
-        new("ThirdPartySites", "Sites waar cookies van derden mogen.") { Elsewhere = "Cookies" }, new("ProtectedCookieSites", "Sites waarvan de cookies altijd blijven.") { Elsewhere = "Cookies" },
-        new("ClearCookiesOnExit", "Cookies wissen bij het afsluiten, behalve van beschermde sites."),
-        new("VpnEnabled", "VPN voor alleen deze browser."), new("VpnMode", "Soort VPN.") { Elsewhere = "VPN-instellingen" },
-        new("WireGuardConfig", "Configuratie van WireGuard. Bevat je sleutel en wordt niet getoond.") { Elsewhere = "VPN-instellingen", Hidden = true },
-        new("ProxyAddress", "Adres van de proxy.") { Elsewhere = "VPN-instellingen", Hidden = true },
-        new("Firewall", "Stand van de firewall.") { Elsewhere = "Firewall" }, new("FirewallCustom", "Zelf gekozen onderdelen van de firewall.") { Elsewhere = "Firewall" },
-        new("FirewallSites", "Sites die in Slot open mogen.") { Elsewhere = "Firewall" }, new("FirewallInsecure", "Sites die zonder HTTPS mogen.") { Elsewhere = "Firewall" }, new("FirewallRules", "Je eigen regels.") { Elsewhere = "Firewall" },
-        new("Container", "Downloads blijven versleuteld binnen FreeW3 tot je ze exporteert."), new("WindowsApps", "Bestanden uit de container mogen openen in programma's van Windows. Daarvoor komt er een gewone kopie op je pc."),
-        new("LockOnUsbRemoval", "Op slot zodra je de USB-sleutel uittrekt."), new("LockAfterMinutes", "Op slot na zoveel minuten zonder toetsenbord of muis. 0 is nooit.") { Min = 0, Max = 1440 },
-        new("Logging", "Logboek bijhouden, zonder bezochte adressen."),
-        new("KeepPages", "Bezochte pagina's in de geschiedenis."), new("KeepTools", "Resultaten van tools in de geschiedenis."), new("KeepExpert", "Sessies in Pro Mode in de geschiedenis."),
-        new("HistoryDays", "Hoeveel dagen de geschiedenis blijft. 0 is altijd.") { Min = 0, Max = 3650 },
-        new("TorrentOnlyVpn", "Torrents werken alleen met de VPN aan."), new("Torrent", "Snelheid, wachtrij, delen en de rest.") { Elsewhere = "Torrents, Instellingen", Internal = true, Hidden = true },
-        new("IrcServer", "Server voor IRC.") { Check = Host }, new("IrcPort", "Poort voor IRC.") { Min = 1, Max = 65535 }, new("IrcSecure", "Versleuteld verbinden met IRC."), new("IrcNick", "Bijnaam op IRC.") { Check = Word }, new("IrcChannels", "Kanalen om te openen.") { Check = Short },
-        new("ToolShortcuts", "Snelkoppelingen naast Tools.") { Elsewhere = "het menu Tools" }, new("WakeAddress", "Laatst gebruikt MAC-adres bij Wake-on-LAN.") { Elsewhere = "Wake-on-LAN" },
-        new("ShowPlaces", "Land en provider in het netwerkpaneel."), new("TrafficFloating", "Netwerkpaneel in een los venster.") { Elsewhere = "het netwerkpaneel", Internal = true }, new("TrafficMaximized", "Los netwerkpaneel op volledige grootte.") { Elsewhere = "het netwerkpaneel", Internal = true },
-        new("TrafficWidth", "Breedte van het netwerkpaneel.") { Elsewhere = "het netwerkpaneel", Internal = true }, new("TrafficBounds", "Plaats van het losse netwerkpaneel.") { Elsewhere = "het netwerkpaneel", Internal = true },
-        new("Extensions", "Je extensies.") { Elsewhere = "Extensies" }, new("ExtensionsInPrivate", "Extensies ook met Privacy aan.") { Elsewhere = "Extensies" },
-        new("AutoUpdateEngine", "De motor (Edge WebView2) vanzelf bijwerken."), new("AutoUpdateApp", "Elke dag zoeken naar een nieuwe versie van FreeW3. Installeren gebeurt pas als je het vraagt."), new("LastAppCheckUtc", "Laatste keer dat naar een nieuwe FreeW3 gezocht is.") { Elsewhere = "de knop Update", Internal = true }, new("LastBackup", "Laatste back-up.") { Elsewhere = "Instellingen, Back-up", Internal = true }, new("LastEngineCheckUtc", "Laatste keer dat naar een nieuwe motor gezocht is.") { Elsewhere = "de knop van de motor", Internal = true },
-        new("SettingsVersion", "Versie van dit instellingenbestand.") { Elsewhere = "FreeW3 zelf", Internal = true },
+        new("HomePage", "Address that opens at startup and in a new tab.") { Check = v => Uri.TryCreate(v, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? null : "Use a full address, for example https://www.example.com/." },
+        new("Theme", "Appearance of the window.") { Choices = BrowserSettings.Themes },
+        new("ProMode", "Pro Mode with the network panel, Tools, Cookies and Firewall."),
+        new("PanelTab", "Last selected tab in the network panel.") { Elsewhere = "the network panel", Internal = true },
+        new("ShowFavoritesBar", "Favorites bar below the address bar."),
+        new("Favorites", "Your favorites.") { Elsewhere = "Favorites" },
+        new("QuickLinks", "Shortcuts on the start page.") { Elsewhere = "the start page" },
+        new("IctBasics", "Tips about safe browsing on sensitive sites."),
+        new("Start.Background", "Background of the start page.") { Choices = StartLook.Backgrounds },
+        new("Start.ShowLinks", "Show shortcuts on the start page."), new("Start.ShowPrivacy", "Show privacy buttons on the start page."),
+        new("SearchEngine", "Search engine. Empty: FreeW3 asks at the first search.") { Choices = ["", .. SearchEngines.Known.Select(e => e.Id)] },
+        new("CustomSearchName", "Name of your own search engine.") { Elsewhere = "the search engine button" }, new("CustomSearchUrl", "Address of your own search engine.") { Elsewhere = "the search engine button" },
+        new("SearchSuggestions", "Suggestions while typing. Sends your text to the search engine."),
+        new("AdBlockEnabled", "Block ads and trackers."), new("AdBlockAllowedSites", "Sites where ads are allowed.") { Elsewhere = "the Adblock button" }, new("FilterLists", "Ad blocker lists.") { Elsewhere = "the Adblock button" },
+        new("PrivacyEnabled", "Privacy: no history, cookies or cache after closing."),
+        new("BlockThirdPartyCookies", "Refuse cookies from other sites.") { Restart = ConfigRestart.Engine },
+        new("ThirdPartySites", "Sites where third-party cookies are allowed.") { Elsewhere = "Cookies" }, new("ProtectedCookieSites", "Sites whose cookies always stay.") { Elsewhere = "Cookies" },
+        new("ClearCookiesOnExit", "Erase cookies on exit, except from protected sites."),
+        new("VpnEnabled", "VPN for this browser only."), new("VpnMode", "Type of VPN.") { Elsewhere = "VPN settings" },
+        new("WireGuardConfig", "WireGuard configuration. Contains your key and is not shown.") { Elsewhere = "VPN settings", Hidden = true },
+        new("ProxyAddress", "Address of the proxy.") { Elsewhere = "VPN settings", Hidden = true },
+        new("Firewall", "Firewall level.") { Elsewhere = "Firewall" }, new("FirewallCustom", "Firewall parts you chose yourself.") { Elsewhere = "Firewall" },
+        new("FirewallSites", "Sites allowed to open in Lockdown.") { Elsewhere = "Firewall" }, new("FirewallInsecure", "Sites allowed without HTTPS.") { Elsewhere = "Firewall" }, new("FirewallRules", "Your own rules.") { Elsewhere = "Firewall" },
+        new("Container", "Downloads stay encrypted inside FreeW3 until you export them."), new("WindowsApps", "Files from the container may open in Windows programs. This puts an ordinary copy on your PC."),
+        new("LockOnUsbRemoval", "Lock as soon as you remove the USB key."), new("LockAfterMinutes", "Lock after this many minutes without keyboard or mouse. 0 is never.") { Min = 0, Max = 1440 },
+        new("Logging", "Keep a log, without visited addresses."),
+        new("KeepPages", "Visited pages in the history."), new("KeepTools", "Tool results in the history."), new("KeepExpert", "Pro Mode sessions in the history."),
+        new("HistoryDays", "How many days the history is kept. 0 is forever.") { Min = 0, Max = 3650 },
+        new("TorrentOnlyVpn", "Torrents only work with the VPN on."), new("Torrent", "Speed, queue, seeding and the rest.") { Elsewhere = "Torrents, Settings", Internal = true, Hidden = true },
+        new("IrcServer", "IRC server.") { Check = Host }, new("IrcPort", "IRC port.") { Min = 1, Max = 65535 }, new("IrcSecure", "Use an encrypted connection for IRC."), new("IrcNick", "Nickname on IRC.") { Check = Word }, new("IrcChannels", "Channels to open.") { Check = Short },
+        new("ToolShortcuts", "Shortcuts next to Tools.") { Elsewhere = "the Tools menu" }, new("WakeAddress", "Last MAC address used with Wake-on-LAN.") { Elsewhere = "Wake-on-LAN" },
+        new("ShowPlaces", "Country and provider in the network panel."), new("TrafficFloating", "Network panel in a separate window.") { Elsewhere = "the network panel", Internal = true }, new("TrafficMaximized", "Separate network panel maximized.") { Elsewhere = "the network panel", Internal = true },
+        new("TrafficWidth", "Width of the network panel.") { Elsewhere = "the network panel", Internal = true }, new("TrafficBounds", "Position of the separate network panel.") { Elsewhere = "the network panel", Internal = true },
+        new("Extensions", "Your extensions.") { Elsewhere = "Extensions" }, new("ExtensionsInPrivate", "Extensions also with Privacy on.") { Elsewhere = "Extensions" },
+        new("AutoUpdateEngine", "Update the engine (Edge WebView2) automatically."), new("AutoUpdateApp", "Look for a new version of FreeW3 every day. It is only installed when you ask for it."), new("LastAppCheckUtc", "Last time FreeW3 looked for a new version.") { Elsewhere = "the Update button", Internal = true }, new("LastBackup", "Last backup.") { Elsewhere = "Settings, Backup", Internal = true }, new("LastEngineCheckUtc", "Last time FreeW3 looked for a new engine.") { Elsewhere = "the engine button", Internal = true },
+        new("SettingsVersion", "Version of this settings file.") { Elsewhere = "FreeW3 itself", Internal = true },
 
-        new("Edge.Scripts", "JavaScript op websites. Zonder werkt bijna niets meer."), new("Edge.SmartScreen", "SmartScreen van Microsoft waarschuwt voor gevaarlijke sites en downloads."),
-        new("Edge.SavePasswords", "Wachtwoorden bewaren in de motor."), new("Edge.Passkeys", "Wachtwoordsleutels van Windows aanbieden: Windows Hello en beveiligingssleutels. Uit: sites vragen je gewone wachtwoord."), new("Edge.Autofill", "Naam en adres automatisch invullen."), new("Edge.Dialogs", "Meldingen van websites tonen."),
-        new("Edge.ErrorPages", "Foutpagina's van de motor."), new("Edge.ContextMenus", "Rechtermuismenu op pagina's."), new("Edge.Shortcuts", "Sneltoetsen van de motor, zoals Ctrl+F."), new("Edge.DevTools", "Ontwikkelhulpmiddelen met F12."),
-        new("Edge.StatusBar", "Adres van een koppeling tonen als je erop wijst."), new("Edge.ZoomControl", "Zoomen met Ctrl en het muiswiel."), new("Edge.PinchZoom", "Zoomen met twee vingers."), new("Edge.Swipe", "Vegen om terug en vooruit te gaan."),
-        new("Edge.ColorScheme", "Kleur van websites: 0 volgt het uiterlijk van FreeW3, 1 licht, 2 donker.") { Min = 0, Max = 2 }, new("Edge.Zoom", "Zoom in procent.") { Min = 25, Max = 500 },
-        new("Edge.Language", "Taal van websites, bijvoorbeeld nl-BE. Leeg volgt Windows.") { Restart = ConfigRestart.Engine, Check = v => v.Length == 0 || EdgeOptions.IsLanguage(v) ? null : "De taal klopt niet. Gebruik bijvoorbeeld nl, nl-BE of en-US." },
-        new("Edge.DownloadFolder", "Map voor downloads als de container uit staat. Leeg is de map Downloads.") { Check = v => v.Length == 0 || System.IO.Directory.Exists(v) ? null : "Die map bestaat niet." },
-        new("Edge.UserAgent", "Hoe de browser zich voorstelt. Leeg is de gewone.") { Check = CheckAgent },
+        new("Edge.Scripts", "JavaScript on websites. Almost nothing works without it."), new("Edge.SmartScreen", "Microsoft SmartScreen warns about dangerous sites and downloads."),
+        new("Edge.SavePasswords", "Save passwords in the engine."), new("Edge.Passkeys", "Offer Windows passkeys: Windows Hello and security keys. Off: sites ask for your regular password."), new("Edge.Autofill", "Fill in name and address automatically."), new("Edge.Dialogs", "Show messages from websites."),
+        new("Edge.ErrorPages", "Error pages of the engine."), new("Edge.ContextMenus", "Right-click menu on pages."), new("Edge.Shortcuts", "Shortcut keys of the engine, such as Ctrl+F."), new("Edge.DevTools", "Developer tools with F12."),
+        new("Edge.StatusBar", "Show a link's address when you point at it."), new("Edge.ZoomControl", "Zoom with Ctrl and the mouse wheel."), new("Edge.PinchZoom", "Zoom with two fingers."), new("Edge.Swipe", "Swipe to go back and forward."),
+        new("Edge.ColorScheme", "Color of websites: 0 follows FreeW3's appearance, 1 light, 2 dark.") { Min = 0, Max = 2 }, new("Edge.Zoom", "Zoom in percent.") { Min = 25, Max = 500 },
+        new("Edge.Language", "Language of websites, for example en-GB. Empty follows Windows.") { Restart = ConfigRestart.Engine, Check = v => v.Length == 0 || EdgeOptions.IsLanguage(v) ? null : "The language is not valid. Use for example en, en-GB or nl-BE." },
+        new("Edge.DownloadFolder", "Folder for downloads when the container is off. Empty is the Downloads folder.") { Check = v => v.Length == 0 || System.IO.Directory.Exists(v) ? null : "That folder does not exist." },
+        new("Edge.UserAgent", "How the browser introduces itself. Empty is the normal one.") { Check = CheckAgent },
 
-        .. EngineFlags.All.Select(f => new ConfigItem("EngineFlags", f.Text) { Name = "motor." + f.Id, Flag = f.Id, Restart = ConfigRestart.Engine }),
-        new("EngineFeaturesOn", "Extra functies van Chromium aanzetten, met komma's ertussen. Een verkeerde keuze kan pagina's breken.") { Name = "motor.functiesAan", Restart = ConfigRestart.Engine, Check = CheckFeatures },
-        new("EngineFeaturesOff", "Functies van Chromium uitzetten, met komma's ertussen. Dit kan ook beveiliging uitzetten.") { Name = "motor.functiesUit", Restart = ConfigRestart.Engine, Check = CheckFeatures },
+        .. EngineFlags.All.Select(f => new ConfigItem("EngineFlags", f.Text) { Name = "engine." + f.Id, Flag = f.Id, Restart = ConfigRestart.Engine }),
+        new("EngineFeaturesOn", "Turn on extra Chromium features, separated by commas. A wrong choice can break pages.") { Name = "engine.featuresOn", Restart = ConfigRestart.Engine, Check = CheckFeatures },
+        new("EngineFeaturesOff", "Turn off Chromium features, separated by commas. This can also turn off security.") { Name = "engine.featuresOff", Restart = ConfigRestart.Engine, Check = CheckFeatures },
     ];
 
-    private static string? Short(string text) => text.Length > 200 ? "Dat is te lang." : null;
-    private static string? Word(string text) => text.Contains(' ') || text.Length > 30 ? "Gebruik één woord van hoogstens 30 tekens." : null;
-    private static string? Host(string text) => Uri.CheckHostName(text) == UriHostNameType.Unknown ? "Dat is geen geldige servernaam." : null;
+    private static string? Short(string text) => text.Length > 200 ? "That is too long." : null;
+    private static string? Word(string text) => text.Contains(' ') || text.Length > 30 ? "Use one word of at most 30 characters." : null;
+    private static string? Host(string text) => Uri.CheckHostName(text) == UriHostNameType.Unknown ? "That is not a valid server name." : null;
 }
 
 /// <summary>Schakelaars waarmee de motor start. Alleen deze lijst kan aan: vrije schakelaars zouden de VPN of de beveiliging kunnen omzeilen.</summary>
@@ -149,15 +149,22 @@ public static class EngineFlags
 
     public static readonly Flag[] All =
     [
-        new("donkereSites", "Alle websites donker maken, ook als ze dat zelf niet kunnen.", "", On: "WebContentsForceDark"),
-        new("zonderWebGL", "WebGL uitzetten. Minder herkenbaar voor trackers, maar kaarten en 3D werken dan niet.", "--disable-3d-apis"),
-        new("zonderJit", "JavaScript zonder JIT: een kleiner aanvalsoppervlak. Zware sites en spelletjes worden een stuk trager.", "--js-flags=--jitless"),
-        new("zonderQuic", "Geen HTTP/3 (QUIC) gebruiken, alleen HTTP/1.1 en HTTP/2.", "--disable-quic"),
-        new("zonderAutoplay", "Video en geluid beginnen pas nadat je op de pagina klikt.", "--autoplay-policy=document-user-activation-required"),
-        new("zonderVideokaart", "Tekenen met de processor. Helpt bij zwarte vlakken of flikkeren.", "--disable-gpu"),
-        new("zonderSoepelScrollen", "Scrollen zonder animatie.", "--disable-smooth-scrolling"),
-        new("zonderLettertypes", "Geen lettertypes van websites laden.", "--disable-remote-fonts")
+        new("darkSites", "Make all websites dark, even if they cannot do so themselves.", "", On: "WebContentsForceDark"),
+        new("noWebGL", "Turn off WebGL. Less recognizable to trackers, but maps and 3D will not work.", "--disable-3d-apis"),
+        new("noJit", "JavaScript without JIT: a smaller attack surface. Heavy sites and games become a lot slower.", "--js-flags=--jitless"),
+        new("noQuic", "Do not use HTTP/3 (QUIC), only HTTP/1.1 and HTTP/2.", "--disable-quic"),
+        new("noAutoplay", "Video and sound only start after you click on the page.", "--autoplay-policy=document-user-activation-required"),
+        new("noGpu", "Draw with the processor. Helps with black areas or flickering.", "--disable-gpu"),
+        new("noSmoothScrolling", "Scroll without animation.", "--disable-smooth-scrolling"),
+        new("noWebFonts", "Do not load fonts from websites.", "--disable-remote-fonts")
     ];
+
+    /// <summary>Oude Nederlandse naam naar de huidige.</summary>
+    public static string Rename(string id) => id switch
+    {
+        "donkereSites" => "darkSites", "zonderWebGL" => "noWebGL", "zonderJit" => "noJit", "zonderQuic" => "noQuic", "zonderAutoplay" => "noAutoplay",
+        "zonderVideokaart" => "noGpu", "zonderSoepelScrollen" => "noSmoothScrolling", "zonderLettertypes" => "noWebFonts", _ => id
+    };
 
     /// <summary>De schakelaars voor het starten. Onbekende namen in het bestand tellen niet mee.</summary>
     public static string Arguments(BrowserSettings settings)

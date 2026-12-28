@@ -1,5 +1,5 @@
-# Een beveiligingslek melden
+# Reporting a vulnerability
 
-Meld het niet als gewoon issue. Gebruik op GitHub het tabblad **Security** en kies **Report a vulnerability**. Alleen de beheerder ziet je melding.
+Please do not report it as a regular issue. On GitHub, open the **Security** tab and choose **Report a vulnerability**. Only the maintainer sees your report.
 
-Zet erin welke versie je gebruikt, wat er misgaat en hoe je het kunt herhalen. Dit is een hobbyproject: antwoorden kan even duren.
+Include the version you use, what goes wrong and how to reproduce it. This is a hobby project, so an answer may take a while.

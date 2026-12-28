@@ -13,7 +13,7 @@ namespace TransparentBrowser;
 public static class Eraser
 {
     public const string Argument = "--erase-machine";
-    public const string Phrase = "WIS ALLES VAN FREEW3";
+    public const string Phrase = "ERASE ALL OF FREEW3";
     private const string UpgradeCode = "{D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781}";
     private static readonly string[] Marks = ["FreeW3.exe", "FreeW3HTML", "FreeW3PDF", @"FreeW3\FreeW3", "TransparentBrowser"];
 

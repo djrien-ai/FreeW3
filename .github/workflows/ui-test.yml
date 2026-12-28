@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       quick:
-        description: Alleen starten en een schermafbeelding maken
+        description: Only start and take a screenshot
         type: boolean
         default: false
   push:

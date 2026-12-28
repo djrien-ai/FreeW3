@@ -32,13 +32,13 @@ public static partial class ExtensionPackage
     public static void ExtractCrx(byte[] crx, string expectedId, string folder)
     {
         if (crx.Length < 16 || Encoding.ASCII.GetString(crx, 0, 4) != "Cr24" || BinaryPrimitives.ReadUInt32LittleEndian(crx.AsSpan(4)) != 3)
-            throw new InvalidDataException("Dit is geen geldig extensiepakket.");
+            throw new InvalidDataException("This is not a valid extension package.");
         int headerSize = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(crx.AsSpan(8)));
-        if (headerSize <= 0 || headerSize > crx.Length - 12) throw new InvalidDataException("Het extensiepakket is beschadigd.");
+        if (headerSize <= 0 || headerSize > crx.Length - 12) throw new InvalidDataException("The extension package is damaged.");
         var header = crx.AsSpan(12, headerSize).ToArray();
         var zip = crx.AsSpan(12 + headerSize).ToArray();
 
-        var signedData = Fields(header, 10000).FirstOrDefault() ?? throw new InvalidDataException("Het extensiepakket is niet ondertekend.");
+        var signedData = Fields(header, 10000).FirstOrDefault() ?? throw new InvalidDataException("The extension package is not signed.");
         var crxId = Fields(signedData, 1).FirstOrDefault() ?? [];
         var length = new byte[4];
         BinaryPrimitives.WriteUInt32LittleEndian(length, (uint)signedData.Length);
@@ -55,7 +55,7 @@ public static partial class ExtensionPackage
             rsa.ImportSubjectPublicKeyInfo(publicKey, out _);
             if (rsa.VerifyData(payload, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)) key = publicKey;
         }
-        if (key is null || IdFromKey(key) != expectedId) throw new InvalidDataException("De handtekening van de extensie klopt niet.");
+        if (key is null || IdFromKey(key) != expectedId) throw new InvalidDataException("The signature of the extension is not valid.");
 
         Directory.CreateDirectory(folder);
         using (var archive = new ZipArchive(new MemoryStream(zip))) archive.ExtractToDirectory(folder, overwriteFiles: true);
@@ -102,7 +102,7 @@ public static partial class ExtensionPackage
                     .SelectMany(c => (c["matches"] as JsonArray)?.Select(m => m!.ToString()) ?? []) ?? []).Distinct().ToList();
             var page = (manifest["options_ui"] as JsonObject)?["page"] ?? manifest["options_page"]
                 ?? (manifest["action"] as JsonObject)?["default_popup"] ?? (manifest["browser_action"] as JsonObject)?["default_popup"];
-            return new ExtensionInfo(id, Localize(folder, manifest, manifest["name"]?.ToString() ?? "Naamloos"),
+            return new ExtensionInfo(id, Localize(folder, manifest, manifest["name"]?.ToString() ?? "Unnamed"),
                 manifest["version"]?.ToString() ?? "", permissions, page?.ToString());
         }
         catch (Exception ex) when (ex is IOException or JsonException or FormatException or InvalidOperationException or UnauthorizedAccessException)
@@ -114,7 +114,7 @@ public static partial class ExtensionPackage
     private static string Localize(string folder, JsonObject manifest, string name)
     {
         if (Regex.Match(name, "^__MSG_(\\w+)__$") is not { Success: true } match) return name;
-        foreach (var locale in (string?[])["nl", manifest["default_locale"]?.ToString(), "en"])
+        foreach (var locale in (string?[])["en", manifest["default_locale"]?.ToString()])
         {
             if (locale is null || !Regex.IsMatch(locale, "^\\w+$")) continue;
             var file = Path.Combine(folder, "_locales", locale, "messages.json");
@@ -143,15 +143,15 @@ public static partial class ExtensionPackage
                 value |= (ulong)(b & 127) << shift;
                 if (b < 128) return value;
             }
-            throw new InvalidDataException("Het extensiepakket is beschadigd.");
+            throw new InvalidDataException("The extension package is damaged.");
         }
         while (pos < data.Length)
         {
             ulong tag = Varint();
             if ((tag & 7) == 0) { Varint(); continue; }
-            if ((tag & 7) != 2) throw new InvalidDataException("Het extensiepakket is beschadigd.");
+            if ((tag & 7) != 2) throw new InvalidDataException("The extension package is damaged.");
             ulong size = Varint();
-            if (size > (ulong)(data.Length - pos)) throw new InvalidDataException("Het extensiepakket is beschadigd.");
+            if (size > (ulong)(data.Length - pos)) throw new InvalidDataException("The extension package is damaged.");
             if (tag >> 3 == (ulong)number) result.Add(data[pos..(pos + (int)size)]);
             pos += (int)size;
         }

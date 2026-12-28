@@ -19,7 +19,7 @@ public partial class ExtensionsWindow : Window
     private void ShowList()
     {
         PrivateBox.IsChecked = _browser.ExtensionsInPrivate;
-        if (_browser.ExtensionsIdle && MessageText.Text.Length == 0) MessageText.Text = "Privacy staat aan: extensies zijn nu niet actief.";
+        if (_browser.ExtensionsIdle && MessageText.Text.Length == 0) MessageText.Text = "Privacy is on: extensions are not active now.";
         List.Children.Clear();
         foreach (var extension in _browser.InstalledExtensions)
         {
@@ -31,19 +31,19 @@ public partial class ExtensionsWindow : Window
                 button.Click += async (_, _) => await RunAsync(action);
                 row.Children.Add(button);
             }
-            AddButton("Verwijderen", () => _browser.RemoveExtensionAsync(extension));
-            if (extension.Page is not null && extension.Enabled) AddButton("Openen", () => { _browser.OpenExtension(extension); Close(); return Task.CompletedTask; });
-            AddButton(extension.Enabled ? "Uitzetten" : "Aanzetten", () => _browser.EnableExtensionAsync(extension, !extension.Enabled));
+            AddButton("Remove", () => _browser.RemoveExtensionAsync(extension));
+            if (extension.Page is not null && extension.Enabled) AddButton("Open", () => { _browser.OpenExtension(extension); Close(); return Task.CompletedTask; });
+            AddButton(extension.Enabled ? "Turn off" : "Turn on", () => _browser.EnableExtensionAsync(extension, !extension.Enabled));
             row.Children.Add(new TextBlock { Text = extension.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Opacity = extension.Enabled ? 1 : 0.55 });
             List.Children.Add(row);
         }
-        if (List.Children.Count == 0) List.Children.Add(new TextBlock { Text = "Nog geen extensies geïnstalleerd." });
+        if (List.Children.Count == 0) List.Children.Add(new TextBlock { Text = "No extensions installed yet." });
     }
 
     private async Task RunAsync(Func<Task> action)
     {
         IsEnabled = false;
-        MessageText.Text = "Bezig…";
+        MessageText.Text = "Working…";
         try { await action(); MessageText.Text = _browser.ExtensionMessage; }
         catch (Exception ex) { MessageText.Text = ex.Message; }
         IsEnabled = true;
@@ -71,13 +71,13 @@ public partial class ExtensionsWindow : Window
             item.Click += async (_, _) => await RunAsync(() => _browser.InstallFromFolderAsync(folder, this));
             menu.Items.Add(item);
         }
-        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = $"Geen extensies gevonden in {button.Tag}", IsEnabled = false });
+        if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = $"No extensions found in {button.Tag}", IsEnabled = false });
         menu.IsOpen = true;
     }
 
     private async void Folder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Map met manifest.json" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Folder with manifest.json" };
         if (dialog.ShowDialog(this) == true) await RunAsync(() => _browser.InstallFromFolderAsync(dialog.FolderName, this));
     }
 }

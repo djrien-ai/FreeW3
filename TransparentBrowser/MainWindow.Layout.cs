@@ -20,7 +20,7 @@ public partial class MainWindow
     {
         _settings.HomePage = CurrentUrl();
         _settings.Save();
-        StatusText.Text = $"Startpagina: {_settings.HomePage}";
+        StatusText.Text = $"Home page: {_settings.HomePage}";
     }
 
     private void ShowNavigation()
@@ -98,7 +98,7 @@ public partial class MainWindow
         window.Closing += (_, _) => RememberTrafficWindow(window);
         window.Closed += (_, _) => DockTraffic();
         _trafficWindow = window;
-        FloatButton.Content = "Vastzetten";
+        FloatButton.Content = "Attach";
         window.Show();
         Dispatcher.InvokeAsync(window.Activate, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         _settings.TrafficFloating = true;
@@ -110,7 +110,7 @@ public partial class MainWindow
         _trafficWindow!.Content = null;
         _trafficWindow = null;
         if (_closing) return; // De browser sluit: onthoud dat het paneel los stond.
-        FloatButton.Content = "Losmaken";
+        FloatButton.Content = "Detach";
         if (_hidingTraffic) return; // Bij de volgende keer Pro komt het venster los terug.
         _settings.TrafficFloating = false;
         _settings.Save();
@@ -142,7 +142,7 @@ public partial class MainWindow
         TrafficDetail.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
         TrafficDetail.Text = entry is null ? "" : string.Join(Environment.NewLine, new[]
         {
-            entry.Line, entry.Detail, entry.Answer.Length > 0 ? $"antwoord: {entry.Answer}" : "", entry.Headers.Length > 0 ? $"{Environment.NewLine}Verstuurde headers:{Environment.NewLine}{entry.Headers}" : ""
+            entry.Line, entry.Detail, entry.Answer.Length > 0 ? $"response: {entry.Answer}" : "", entry.Headers.Length > 0 ? $"{Environment.NewLine}Headers sent:{Environment.NewLine}{entry.Headers}" : ""
         }.Where(x => x.Length > 0));
     }
 }

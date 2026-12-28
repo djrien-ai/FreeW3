@@ -22,7 +22,7 @@ public partial class ConsentWindow : Window
     {
         InitializeComponent();
         (_preview, _original, _askClaude) = (preview, original, askClaude);
-        ContextText.Text = $"METHODE   ({preview.Context})";
+        ContextText.Text = $"METHOD   ({preview.Context})";
         ShowRequest();
     }
 
@@ -60,12 +60,12 @@ public partial class ConsentWindow : Window
     private void ShowRequest()
     {
         UrlBox.Text = Editing ? _original.Url : _preview.Url;
-        BodyTitle.Text = Editing ? "REQUEST BODY" : "REQUEST BODY (gevoelige waarden gemaskeerd)";
+        BodyTitle.Text = Editing ? "REQUEST BODY" : "REQUEST BODY (sensitive values masked)";
         MethodBox.Text = _original.Method;
         HeadersBox.Text = Editing ? _original.HeaderText : _preview.Headers;
         BodyBox.Text = Editing && _original.Body is not null ? _original.Body : _preview.Body;
         NoteText.Text = Editing && _original.Body is null
-            ? "De inhoud is geen gewone tekst (bijvoorbeeld een bestand) of te groot, en gaat ongewijzigd mee."
+            ? "The content is not plain text (for example a file) or is too large, and is sent unchanged."
             : _preview.BodyNote;
         foreach (var box in (TextBox[])[UrlBox, MethodBox, HeadersBox, BodyBox])
         {
@@ -109,7 +109,7 @@ public partial class ConsentWindow : Window
     {
         WindowState = WindowState.Minimized; // Je antwoord kan wachten; terug via de knop in de browser of de taakbalk.
         _askClaude(
-        $"{_original.Method} {_preview.Url}\nSoort: {_preview.Context}\n\nHeaders:\n{_preview.Headers}\n\nInhoud:\n{_preview.Body}");
+        $"{_original.Method} {_preview.Url}\nType: {_preview.Context}\n\nHeaders:\n{_preview.Headers}\n\nContent:\n{_preview.Body}");
     }
 
     private void Block_Click(object sender, RoutedEventArgs e) => Finish(false);

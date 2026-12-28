@@ -10,7 +10,7 @@ public static class Scrypt
 {
     public static byte[] Derive(byte[] secret, byte[] salt, int n, int r, int p, int length)
     {
-        if (n < 2 || !BitOperations.IsPow2(n) || r < 1 || p < 1 || (long)n * r * 128 > 1L << 30) throw new ArgumentException("Ongeldige scrypt-waarden.");
+        if (n < 2 || !BitOperations.IsPow2(n) || r < 1 || p < 1 || (long)n * r * 128 > 1L << 30) throw new ArgumentException("Invalid scrypt values.");
         var blocks = Rfc2898DeriveBytes.Pbkdf2(secret, salt, 1, HashAlgorithmName.SHA256, p * 128 * r);
         var words = MemoryMarshal.Cast<byte, uint>(blocks.AsSpan());
         if (!BitConverter.IsLittleEndian) for (int i = 0; i < words.Length; i++) words[i] = BinaryPrimitives.ReverseEndianness(words[i]);

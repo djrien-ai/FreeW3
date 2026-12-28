@@ -9,7 +9,7 @@ namespace TransparentBrowser;
 /// </summary>
 public sealed partial class Masker
 {
-    public const string Name = "NAAM", Ip = "IP", Mac = "MAC";
+    public const string Name = "NAME", Ip = "IP", Mac = "MAC";
     private readonly Dictionary<string, string> _marks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _learned = new(StringComparer.OrdinalIgnoreCase);
@@ -18,7 +18,7 @@ public sealed partial class Masker
     [GeneratedRegex(@"(?<![\w.])(?:\d{1,3}\.){4}in-addr\.arpa|(?<![\w.])(?:[0-9a-f]\.){32}ip6\.arpa", RegexOptions.IgnoreCase)] private static partial Regex Reverse();
     [GeneratedRegex(@"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)")] private static partial Regex V4();
     [GeneratedRegex(@"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?:\.\d{1,3}){0,3}(?:%\w+)?(?![\w:])")] private static partial Regex V6();
-    [GeneratedRegex(@"\[(?:NAAM|IP|MAC)-\d+\]", RegexOptions.IgnoreCase)] private static partial Regex Marks();
+    [GeneratedRegex(@"\[(?:NAME|IP|MAC)-\d+\]", RegexOptions.IgnoreCase)] private static partial Regex Marks();
 
     /// <summary>Onthoudt een naam of adres dat verborgen moet worden, waar het ook staat.</summary>
     public void Learn(string kind, string value)

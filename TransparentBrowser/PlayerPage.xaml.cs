@@ -1,9 +1,11 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace TransparentBrowser;
 
@@ -22,18 +24,92 @@ public partial class PlayerPage : UserControl
         InitializeComponent();
         File = file;
         Screen.Child = _host;
-        MessageText.Text = "Laden…";
+        MessageText.Text = "Loading…";
+        _watch.Tick += (_, _) => Watch();
+        Loaded += (_, _) => Focus();
+        _host.Clicked += twice => Click(twice);
         _host.Ready += window =>
         {
             if (_player is not null) return;
             _player = new VlcPlayer(folder, window, media);
             _player.Changed += state => Dispatcher.InvokeAsync(() => Show(state));
-            _player.Exited += () => Dispatcher.InvokeAsync(() => { (_state, MessageText.Text) = ("fout", "VLC is gestopt. Sluit dit tabblad en open het bestand opnieuw."); _host.Visibility = Visibility.Collapsed; });
+            _player.Exited += () => Dispatcher.InvokeAsync(() => { (_state, MessageText.Text) = ("fout", "VLC stopped. Close this tab and open the file again."); _host.Visibility = Visibility.Collapsed; });
             _player.Send("volume 80");
         };
     }
 
-    public void Stop() { _player?.Dispose(); _host.Dispose(); }
+    // ---- Volledig scherm ----
+
+    public event Action? FullScreenAsked;
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    private bool _full;
+    private CursorPoint _mouse;
+    private DateTime _moved;
+
+    /// <summary>De bediening gaat boven op het beeld, en verdwijnt als de muis stilstaat.</summary>
+    public void ShowFull(bool on)
+    {
+        if (on == _full) return;
+        _full = on;
+        FullButton.Content = on ? "\uE73F" : "\uE740";
+        FullButton.ToolTip = on ? "Exit full screen (Esc)" : "Full screen (F)";
+        AutomationProperties.SetName(FullButton, on ? "Exit full screen" : "Full screen");
+        if (on)
+        {
+            Layout.Children.Remove(ControlBar);
+            FullPopup.Child = ControlBar;
+            GetCursorPos(out _mouse);
+            _moved = DateTime.UtcNow;
+            _watch.Start();
+        }
+        else
+        {
+            _watch.Stop();
+            FullPopup.IsOpen = false;
+            FullPopup.Child = null;
+            ControlBar.Width = double.NaN;
+            Layout.Children.Insert(0, ControlBar);
+            _host.HideMouse = false;
+            Cursor = null;
+        }
+        Dispatcher.InvokeAsync(() => Focus(), DispatcherPriority.Input);
+    }
+
+    private void Watch()
+    {
+        // Boven het beeld van VLC komen er geen muisberichten binnen; de plaats van de muis is wel altijd te vragen.
+        if (GetCursorPos(out var now) && (Math.Abs(now.X - _mouse.X) > 2 || Math.Abs(now.Y - _mouse.Y) > 2)) (_mouse, _moved) = (now, DateTime.UtcNow);
+        bool busy = ControlBar.IsMouseOver || _dragging || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen;
+        bool show = (busy || DateTime.UtcNow - _moved < TimeSpan.FromSeconds(3)) && Window.GetWindow(this)?.IsActive == true;
+        if (show)
+        {
+            ControlBar.Width = Layout.ActualWidth;
+            ControlBar.Measure(new Size(Layout.ActualWidth, double.PositiveInfinity));
+            FullPopup.VerticalOffset = Layout.ActualHeight - ControlBar.DesiredSize.Height;
+        }
+        FullPopup.IsOpen = show;
+        _host.HideMouse = !show && Window.GetWindow(this)?.IsActive == true;
+        Cursor = _host.HideMouse ? Cursors.None : null;
+    }
+
+    private void Full_Click(object sender, RoutedEventArgs e) => FullScreenAsked?.Invoke();
+    private void Screen_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => Click(e.ClickCount == 2);
+
+    private void Click(bool twice)
+    {
+        Window.GetWindow(this)?.Activate();
+        Focus();
+        if (twice) Dispatcher.InvokeAsync(() => FullScreenAsked?.Invoke());
+    }
+
+    private void Page_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.None || AudioBox.IsDropDownOpen || SubtitleBox.IsDropDownOpen) return;
+        if (e.Key == Key.F && !e.IsRepeat || e.Key == Key.Escape && _full) { e.Handled = true; FullScreenAsked?.Invoke(); }
+        else if (e.Key == Key.Space && !e.IsRepeat) { e.Handled = true; Play_Click(sender, e); }
+    }
+
+    public void Stop() { _watch.Stop(); FullPopup.IsOpen = false; _player?.Dispose(); _host.Dispose(); }
 
     private void Show(VlcState state)
     {
@@ -41,7 +117,7 @@ public partial class PlayerPage : UserControl
         {
             _state = state.State;
             PlayButton.Content = _state is "speelt" or "laden" ? "\uE769" : "\uE768";
-            MessageText.Text = _state switch { "laden" => "Laden…", "fout" => "VLC kan dit bestand niet afspelen.", _ => "" };
+            MessageText.Text = _state switch { "laden" => "Loading…", "fout" => "VLC cannot play this file.", _ => "" };
             if (_state == "fout") _host.Visibility = Visibility.Collapsed;
         }
         _filling = true;
@@ -70,6 +146,9 @@ public partial class PlayerPage : UserControl
     private void Time_Up(object sender, MouseButtonEventArgs e) { _dragging = false; _player?.Send($"time {(long)TimeSlider.Value}"); }
     private void Time_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) { if (!_filling && !_dragging) _player?.Send($"time {(long)e.NewValue}"); }
 
+    [StructLayout(LayoutKind.Sequential)] private struct CursorPoint { public int X, Y; }
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out CursorPoint at);
+
     /// <summary>Een leeg zwart venster waarin het andere proces tekent.</summary>
     private sealed class VideoHost : HwndHost
     {
@@ -82,6 +161,25 @@ public partial class PlayerPage : UserControl
             Dispatcher.InvokeAsync(() => Ready?.Invoke(window));
             return new HandleRef(this, window);
         }
+
+        public event Action<bool>? Clicked; // true: dubbelklik.
+        public bool HideMouse { get; set; }
+
+        /// <summary>Het venster van VLC neemt geen muis aan, dus alles komt hier terecht. WPF merkt daar niets van.</summary>
+        protected override nint WndProc(nint window, int message, nint first, nint second, ref bool handled)
+        {
+            const int SetCursorMessage = 0x20, HitTest = 0x84, Down = 0x201, Double = 0x203;
+            switch (message)
+            {
+                case HitTest: handled = true; return 1; // Gewoon binnen het venster; anders laat Windows de muis erdoor vallen.
+                case SetCursorMessage: handled = true; SetCursor(HideMouse ? 0 : LoadCursor(0, 32512)); return 1;
+                case Down or Double: handled = true; Clicked?.Invoke(message == Double); return 0;
+            }
+            return base.WndProc(window, message, first, second, ref handled);
+        }
+
+        [DllImport("user32.dll")] private static extern nint SetCursor(nint cursor);
+        [DllImport("user32.dll", EntryPoint = "LoadCursorW")] private static extern nint LoadCursor(nint instance, nint name);
 
         protected override void DestroyWindowCore(HandleRef window) => DestroyWindow(window.Handle);
 

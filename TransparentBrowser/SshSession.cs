@@ -63,6 +63,8 @@ public sealed record SshLogin(string Host, int Port, string User, string Passwor
 /// <summary>Eén verbinding met een shell op een server.</summary>
 public sealed class SshSession : IDisposable
 {
+    /// <summary>De gebruiker vertrouwde de server niet; het scherm herkent deze tekst.</summary>
+    public const string Refused = "You did not trust this server.";
     private const int Most = 1 << 20; // Zoveel mag er onderweg zijn naar het scherm; daarna wacht de server.
     private SshClient? _client;
     private ShellStream? _shell;
@@ -113,7 +115,7 @@ public sealed class SshSession : IDisposable
         client.HostKeyReceived += (_, e) => { e.CanTrust = trust(SshHostKey.Judge(e.HostKeyName, e.FingerPrintSHA256, known)); refused = !e.CanTrust; };
         client.ErrorOccurred += (_, e) => End(Explain(e.Exception));
         try { await client.ConnectAsync(stop); }
-        catch (Exception) when (refused) { throw new OperationCanceledException("Je hebt deze server niet vertrouwd."); }
+        catch (Exception) when (refused) { throw new OperationCanceledException(Refused); }
         _shell = client.CreateShellStream("xterm-256color", (uint)columns, (uint)rows, 0, 0, 65536);
         _shell.Closed += (_, _) => { };
         new Thread(ReadLoop) { IsBackground = true, Name = "SSH lezen" }.Start();
@@ -164,17 +166,17 @@ public sealed class SshSession : IDisposable
 
     public static string Explain(Exception ex) => ex switch
     {
-        SshPassPhraseNullOrEmptyException => "Dit sleutelbestand heeft een wachtwoordzin. Vul die in.",
-        SshAuthenticationException => "Aanmelden is geweigerd. Kijk je gebruikersnaam, wachtwoord of sleutel na.",
-        SshOperationTimeoutException or TimeoutException => "De server antwoordt niet.",
-        ProxyException => $"De VPN geraakt niet bij deze server: {ex.Message}",
+        SshPassPhraseNullOrEmptyException => "This key file has a passphrase. Enter it.",
+        SshAuthenticationException => "Sign-in was refused. Check your user name, password or key.",
+        SshOperationTimeoutException or TimeoutException => "The server does not respond.",
+        ProxyException => $"The VPN cannot reach this server: {ex.Message}",
         SocketException s => s.SocketErrorCode switch
         {
-            SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => "Deze naam is niet gevonden.", SocketError.ConnectionRefused => "De server weigert de verbinding op deze poort. Draait SSH daar wel?",
-            SocketError.TimedOut or SocketError.HostUnreachable or SocketError.NetworkUnreachable => "De server is niet bereikbaar.", _ => ex.Message
+            SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => "This name was not found.", SocketError.ConnectionRefused => "The server refuses the connection on this port. Is SSH running there?",
+            SocketError.TimedOut or SocketError.HostUnreachable or SocketError.NetworkUnreachable => "The server cannot be reached.", _ => ex.Message
         },
-        SshConnectionException c when c.Message.Contains("algorithm", StringComparison.OrdinalIgnoreCase) || c.Message.Contains("negotiat", StringComparison.OrdinalIgnoreCase) => "Deze server kent alleen verouderde versleuteling. FreeW3 gebruikt die niet.",
-        SshException when ex.Message.Contains("key", StringComparison.OrdinalIgnoreCase) => $"Dit sleutelbestand is niet te lezen: {ex.Message}",
+        SshConnectionException c when c.Message.Contains("algorithm", StringComparison.OrdinalIgnoreCase) || c.Message.Contains("negotiat", StringComparison.OrdinalIgnoreCase) => "This server only knows outdated encryption. FreeW3 does not use that.",
+        SshException when ex.Message.Contains("key", StringComparison.OrdinalIgnoreCase) => $"This key file cannot be read: {ex.Message}",
         _ => ex.Message
     };
 

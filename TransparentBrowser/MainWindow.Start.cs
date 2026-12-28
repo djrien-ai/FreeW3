@@ -38,8 +38,8 @@ public partial class MainWindow
         }
         if (!IsWebUri(address))
         {
-            MessageBox.Show(this, "Alleen geldige HTTP- en HTTPS-adressen zijn toegestaan.",
-                "Ongeldig adres", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, "Only valid HTTP and HTTPS addresses are allowed.",
+                "Invalid address", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (newTab) await OpenTabAsync(new Uri(address).AbsoluteUri);
@@ -53,7 +53,7 @@ public partial class MainWindow
 
     private void ShowEngine()
     {
-        SearchButton.Content = $"{CurrentEngine?.Name ?? "Zoekmachine"} ▾";
+        SearchButton.Content = $"{CurrentEngine?.Name ?? "Search engine"} ▾";
         SendStartState();
     }
 
@@ -66,7 +66,7 @@ public partial class MainWindow
             item.Click += (_, _) => SetEngine(engine.Id);
             menu.Items.Add(item);
         }
-        var other = new MenuItem { Header = "Andere…" };
+        var other = new MenuItem { Header = "Other…" };
         other.Click += (_, _) => { if (new SearchWindow(_settings) { Owner = this }.ShowDialog() == true) ShowEngine(); };
         menu.Items.Add(other);
         menu.IsOpen = true;
@@ -156,7 +156,7 @@ public partial class MainWindow
     private async Task SuggestAsync(BrowserTab tab, string query, int number)
     {
         if (!SuggestionsActive || CurrentEngine is not { } engine || query.Length < 2) return;
-        AddTraffic($"BROWSER  GET     {engine.Suggest!.Replace("%s", "…")}", "zoeksuggesties");
+        AddTraffic($"BROWSER  GET     {engine.Suggest!.Replace("%s", "…")}", "search suggestions");
         using var http = VpnRoute.CreateHttpClient(_route);
         http.Timeout = TimeSpan.FromSeconds(4);
         var suggestions = await SearchEngines.SuggestAsync(http, engine, query);
@@ -168,7 +168,7 @@ public partial class MainWindow
     {
         if (SearchEngines.AsAddress(text) is not { } address || !IsWebUri(address))
         {
-            StatusText.Text = "Dat adres klopt niet. Gebruik bijvoorbeeld www.voorbeeld.be.";
+            StatusText.Text = "That address is not valid. Use for example www.example.com.";
             return;
         }
         var url = new Uri(address).AbsoluteUri;
@@ -180,7 +180,7 @@ public partial class MainWindow
 
     private void ChooseBackground()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Achtergrond kiezen", Filter = "Afbeeldingen|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.tif;*.tiff" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose background", Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.tif;*.tiff" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
@@ -191,7 +191,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException)
         {
-            StatusText.Text = "Deze afbeelding kan niet gebruikt worden. Probeer een jpg- of png-bestand.";
+            StatusText.Text = "This image cannot be used. Try a jpg or png file.";
         }
     }
 

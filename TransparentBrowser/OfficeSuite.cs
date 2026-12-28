@@ -29,7 +29,7 @@ public abstract class Component(string root)
 
     public async Task InstallAsync(HttpClient http, IProgress<(string Text, double Part)> progress, CancellationToken stop)
     {
-        progress.Report(("Nieuwste versie zoeken…", 0));
+        progress.Report(("Looking for the latest version…", 0));
         var (version, url, sha) = await LatestAsync(http, stop);
         var work = Path.Combine(root, "onderdelen", $"{Name}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(work);
@@ -37,13 +37,13 @@ public abstract class Component(string root)
         {
             var package = Path.Combine(work, "pakket" + Path.GetExtension(new Uri(url).AbsolutePath));
             await DownloadAsync(http, url, package, version, progress, stop);
-            progress.Report(("Handtekening en inhoud controleren…", 1));
+            progress.Report(("Verifying signature and contents…", 1));
             // Open houden zonder schrijfrechten te delen: zo kan niemand het bestand na de controle nog verwisselen.
             await using (var guard = new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (!Convert.ToHexString(await SHA256.HashDataAsync(guard, stop)).Equals(sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Het gedownloade bestand klopt niet met de controlesom van de maker.");
+                if (!Convert.ToHexString(await SHA256.HashDataAsync(guard, stop)).Equals(sha, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The downloaded file does not match the maker's checksum.");
                 await CheckAsync(package);
-                progress.Report(("Uitpakken…", 1));
+                progress.Report(("Unpacking…", 1));
                 var fresh = Path.Combine(work, "nieuw");
                 Directory.CreateDirectory(fresh);
                 await UnpackAsync(package, fresh, stop);
@@ -54,14 +54,14 @@ public abstract class Component(string root)
             if (Program is null)
             {
                 Directory.Delete(Folder, true);
-                throw new InvalidDataException($"In het pakket van {Name} zit het programma niet waar FreeW3 het verwacht.");
+                throw new InvalidDataException($"In the {Name} package the program is not where FreeW3 expects it.");
             }
         }
         finally { try { Directory.Delete(work, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
     }
 
     protected virtual Task CheckAsync(string package) =>
-        EngineUpdater.SignerOf(package) == Publisher ? Task.CompletedTask : throw new InvalidDataException($"Het pakket heeft geen geldige handtekening van {Publisher}.");
+        EngineUpdater.SignerOf(package) == Publisher ? Task.CompletedTask : throw new InvalidDataException($"The package has no valid signature from {Publisher}.");
 
     /// <summary>Een lijst of controlesom, alleen over https. Verwijst een server door naar http, dan proberen we een andere spiegel.</summary>
     protected static async Task<string> TextAsync(HttpClient http, string url, CancellationToken stop)
@@ -70,7 +70,7 @@ public abstract class Component(string root)
         {
             using var response = await http.GetAsync(url, stop);
             if (response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync(stop);
-            if (turn == 6) throw new HttpRequestException((int)response.StatusCode is >= 300 and < 400 ? "De server verwijst telkens door naar een adres zonder https. Probeer het later opnieuw." : $"De server antwoordt met fout {(int)response.StatusCode}. Probeer het later opnieuw.");
+            if (turn == 6) throw new HttpRequestException((int)response.StatusCode is >= 300 and < 400 ? "The server keeps redirecting to an address without https. Try again later." : $"The server responds with error {(int)response.StatusCode}. Try again later.");
             await Task.Delay(700 * turn, stop);
         }
     }
@@ -83,7 +83,7 @@ public abstract class Component(string root)
         {
             var target = new Uri(response.RequestMessage!.RequestUri!, next);
             response.Dispose();
-            if (target.Scheme is not ("http" or "https")) throw new InvalidDataException("De server verwijst door naar iets anders dan een website.");
+            if (target.Scheme is not ("http" or "https")) throw new InvalidDataException("The server redirects to something other than a website.");
             response = await http.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, stop);
         }
         using var _ = response;
@@ -99,7 +99,7 @@ public abstract class Component(string root)
             done += read;
             if (shown.ElapsedMilliseconds < 250) continue;
             shown.Restart();
-            progress.Report(($"Versie {version} downloaden: {done >> 20} van {(total > 0 ? total >> 20 : "?")} MB", total > 0 ? (double)done / total : 0));
+            progress.Report(($"Downloading version {version}: {done >> 20} of {(total > 0 ? total >> 20 : "?")} MB", total > 0 ? (double)done / total : 0));
         }
     }
 
@@ -115,8 +115,8 @@ public sealed class OfficeSuite(string root) : Component(root)
     public static readonly string[] FileTypes = [".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp"];
 
     public override string Name => "LibreOffice";
-    public override string Text => "Word-, Excel-, PowerPoint- en OpenDocument-bestanden bekijken in een tabblad en bewerken in een eigen venster.";
-    public override string Size => "ongeveer 350 MB downloaden, 1,2 GB op schijf";
+    public override string Text => "View Word, Excel, PowerPoint and OpenDocument files in a tab and edit them in their own window.";
+    public override string Size => "about 350 MB to download, 1.2 GB on disk";
     public override string Publisher => "The Document Foundation";
 
     /// <summary>De eigen kopie van FreeW3, of anders een LibreOffice die al op de pc staat.</summary>
@@ -137,10 +137,10 @@ public sealed class OfficeSuite(string root) : Component(root)
 
     protected override async Task<(string Version, string Url, string Sha256)> LatestAsync(HttpClient http, CancellationToken stop)
     {
-        var version = Newest(await TextAsync(http, Site, stop)) ?? throw new InvalidDataException("The Document Foundation gaf geen versie door.");
+        var version = Newest(await TextAsync(http, Site, stop)) ?? throw new InvalidDataException("The Document Foundation did not provide a version.");
         var url = $"{Site}{version}/win/x86_64/LibreOffice_{version}_Win_x86-64.msi";
         var sum = Regex.Match(await TextAsync(http, url + ".sha256", stop), @"\b[0-9a-fA-F]{64}\b");
-        return sum.Success ? (version, url, sum.Value) : throw new InvalidDataException("De controlesom van LibreOffice ontbreekt.");
+        return sum.Success ? (version, url, sum.Value) : throw new InvalidDataException("The LibreOffice checksum is missing.");
     }
 
     /// <summary>Een "administratieve installatie" pakt alleen uit: geen beheerdersrechten, geen register, geen Start-menu.</summary>
@@ -148,7 +148,7 @@ public sealed class OfficeSuite(string root) : Component(root)
     {
         var raw = Path.Combine(folder, "uit");
         await RunAsync(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), $"/a \"{package}\" /qn TARGETDIR=\"{raw}\"", TimeSpan.FromMinutes(15), stop);
-        var program = Directory.EnumerateFiles(raw, "soffice.exe", SearchOption.AllDirectories).FirstOrDefault() ?? throw new InvalidDataException("LibreOffice kon niet uitgepakt worden.");
+        var program = Directory.EnumerateFiles(raw, "soffice.exe", SearchOption.AllDirectories).FirstOrDefault() ?? throw new InvalidDataException("LibreOffice could not be unpacked.");
         var home = Directory.GetParent(program)!.Parent!;
         foreach (var entry in home.GetFileSystemInfos().Where(e => e.FullName != raw))
         {
@@ -161,7 +161,7 @@ public sealed class OfficeSuite(string root) : Component(root)
     /// <summary>Zet een Office-bestand om. Macro's draaien niet mee.</summary>
     public async Task<byte[]> ConvertAsync(string file, string type, CancellationToken stop)
     {
-        var program = Program ?? throw new InvalidOperationException("LibreOffice is nog niet toegevoegd.");
+        var program = Program ?? throw new InvalidOperationException("LibreOffice has not been added yet.");
         var work = Path.Combine(Root, "werk", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);
         try
@@ -171,7 +171,7 @@ public sealed class OfficeSuite(string root) : Component(root)
             await using (var from = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) await using (var to = File.Create(copy)) await from.CopyToAsync(to, stop);
             await RunAsync(program, $"-env:UserInstallation={Profile("omzetten")} --headless --norestore --nolockcheck --convert-to {type} --outdir \"{work}\" \"{copy}\"", TimeSpan.FromMinutes(5), stop);
             var result = Path.Combine(work, "document." + type);
-            return File.Exists(result) ? await File.ReadAllBytesAsync(result, stop) : throw new InvalidDataException("LibreOffice kon dit bestand niet lezen.");
+            return File.Exists(result) ? await File.ReadAllBytesAsync(result, stop) : throw new InvalidDataException("LibreOffice could not read this file.");
         }
         finally { try { Directory.Delete(work, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
     }
@@ -191,8 +191,8 @@ public sealed class OfficeSuite(string root) : Component(root)
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("Dat duurde te lang.");
+            throw stop.IsCancellationRequested ? new OperationCanceledException(stop) : new TimeoutException("That took too long.");
         }
-        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopte met code {process.ExitCode}.");
+        if (process.ExitCode != 0) throw new InvalidOperationException($"{Path.GetFileName(program)} stopped with code {process.ExitCode}.");
     }
 }

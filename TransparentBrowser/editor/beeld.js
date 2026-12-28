@@ -4,10 +4,10 @@ try {
   const { name } = await info(), canvas = $('doek'), box = $('vak');
   document.title = $('naam').textContent = $('naam').title = name;
   const picture = new Image(); picture.src = source;
-  try { await picture.decode(); } catch { throw new Error('Dit beeldformaat kan FreeW3 niet lezen.'); }
+  try { await picture.decode(); } catch { throw new Error('FreeW3 cannot read this image format.'); }
   // Een svg zonder maten krijgt er zelf een.
   const start = { w: picture.naturalWidth || 1024, h: picture.naturalHeight || 1024 };
-  if (start.w * start.h > Max) throw new Error('Dit beeld is te groot om hier te bewerken.');
+  if (start.w * start.h > Max) throw new Error('This image is too large to edit here.');
   let now = document.createElement('canvas'); now.width = start.w; now.height = start.h; now.getContext('2d').drawImage(picture, 0, 0, start.w, start.h);
   const past = []; let scale = 0, clean = now;
 
@@ -59,7 +59,7 @@ try {
   $('breed').oninput = () => { $('hoog').value = Math.max(1, Math.round($('breed').value * now.height / now.width)); };
   $('hoog').oninput = () => { $('breed').value = Math.max(1, Math.round($('hoog').value * now.width / now.height)); };
   $('maatok').onclick = () => {
-    const w = +$('breed').value, h = +$('hoog').value; if (!(w >= 1 && h >= 1 && w * h <= Max)) { alert('Die maten kunnen niet.'); return; }
+    const w = +$('breed').value, h = +$('hoog').value; if (!(w >= 1 && h >= 1 && w * h <= Max)) { alert('That size is not possible.'); return; }
     // In halve stappen verkleinen geeft een scherper resultaat.
     let step = now; while (step.width / 2 > w && step.height / 2 > h) { const half = document.createElement('canvas'); half.width = step.width >> 1; half.height = step.height >> 1; const c = half.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(step, 0, 0, half.width, half.height); step = half; }
     make(w, h, (c, n) => c.drawImage(step, 0, 0, n.width, n.height)); $('maat').click();
@@ -73,7 +73,7 @@ try {
     if (type === 'image/jpeg') { out = document.createElement('canvas'); out.width = now.width; out.height = now.height; const c = out.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, out.width, out.height); c.drawImage(now, 0, 0); } // Jpg kent geen doorzichtigheid.
     const blob = await new Promise(ok => out.toBlob(ok, type, .92)), kept = now;
     // Altijd als nieuw bestand: opnieuw samenpersen kost kwaliteit, en het origineel blijft zo bestaan.
-    if (blob && await save(new Uint8Array(await blob.arrayBuffer()), name.replace(/\.[^.]*$/, '') + '-bewerkt.' + end, false)) { clean = kept; draw(); }
+    if (blob && await save(new Uint8Array(await blob.arrayBuffer()), name.replace(/\.[^.]*$/, '') + '-edited.' + end, false)) { clean = kept; draw(); }
   };
   draw(); window.klaar = true;
 } catch (error) { fail(error); }

@@ -5,7 +5,7 @@ const send = message => window.chrome?.webview?.postMessage(message);
 document.addEventListener('webviewerloaded', () => {
   const options = window.PDFViewerApplicationOptions, app = window.PDFViewerApplication;
   options.setAll({
-    disablePreferences: true, defaultUrl: '', viewOnLoad: 1, disableHistory: true, localeProperties: { lang: 'nl' }, viewerCssTheme: 0,
+    disablePreferences: true, defaultUrl: '', viewOnLoad: 1, disableHistory: true, localeProperties: { lang: 'en-US' }, viewerCssTheme: 0,
     enableSignatureEditor: true, enableSplitMerge: true, enableMerge: true, enableUpdatedAddImage: true, enableHighlightFloatingButton: true,
     enableNewAltTextWhenAddingImage: false, enableGuessAltText: false,
   });
@@ -27,7 +27,7 @@ document.addEventListener('webviewerloaded', () => {
     };
     if (!id) return;
     const answer = await fetch(`/document/${id}`);
-    if (!answer.ok) { document.title = 'Pdf niet meer beschikbaar'; return; }
+    if (!answer.ok) { document.title = 'Pdf no longer available'; return; }
     name = decodeURIComponent(answer.headers.get('X-Naam') || name);
     await app.open({ data: new Uint8Array(await answer.arrayBuffer()), filename: name });
     app._contentDispositionFilename = name;
@@ -48,8 +48,8 @@ document.addEventListener('webviewerloaded', () => {
     // ---- Pagina's draaien: de gekozen pagina's in de zijbalk, of anders de pagina die je ziet ----
     const turn = document.createElement('button');
     turn.id = 'freew3Draaien'; turn.type = 'button'; turn.className = 'toolbarButton'; turn.tabIndex = 0;
-    turn.title = "Pagina draaien. Kies in de zijbalk eerst de pagina's als je er meer wilt draaien.";
-    turn.innerHTML = '<span>Pagina draaien</span>';
+    turn.title = "Rotate page. To rotate several, first select the pages in the sidebar.";
+    turn.innerHTML = '<span>Rotate page</span>';
     document.getElementById('editorModeButtons').before(turn);
     turn.onclick = async () => {
       turn.disabled = true;
@@ -69,7 +69,7 @@ document.addEventListener('webviewerloaded', () => {
         app._mergedDocumentNeedsSaving = true;
         clean = null;
         app.eventBus.on('pagesloaded', () => { app.page = page; }, { once: true });
-      } catch (error) { alert(/encrypt/i.test(error.message) ? 'Deze pdf is beveiligd; draaien kan niet.' : `Draaien lukte niet: ${error.message}`); }
+      } catch (error) { alert(/encrypt/i.test(error.message) ? 'This pdf is protected; it cannot be rotated.' : `Could not rotate: ${error.message}`); }
       finally { turn.disabled = false; }
     };
     window.freew3 = { report, marks };

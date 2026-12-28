@@ -8,10 +8,11 @@
     web: '<circle cx="24" cy="24" r="18"/><ellipse cx="24" cy="24" rx="8" ry="18"/><path d="M6 24h36M9 15h30M9 33h30"/>',
     'www.youtube.com': '<rect x="4" y="10" width="40" height="28" rx="8" fill="#d92323" stroke="none"/><path d="m20 17 12 7-12 7z" fill="#fff" stroke="none"/>',
     'outlook.live.com': '<rect x="5" y="11" width="38" height="27" rx="4" fill="#1a6fc4" stroke="none"/><path d="m7 14 17 13 17-13" stroke="#fff"/>',
-    'nl.wikipedia.org': '<path d="M24 12c-5-4-12-4-18-2v27c6-2 13-2 18 2 5-4 12-4 18-2V10c-6-2-13-2-18 2zM24 12v27"/>',
+    'en.wikipedia.org': '<path d="M24 12c-5-4-12-4-18-2v27c6-2 13-2 18 2 5-4 12-4 18-2V10c-6-2-13-2-18 2zM24 12v27"/>',
     'www.amazon.com.be': '<path d="M5 9h6l5 21h20l5-15H13"/><circle cx="19" cy="38" r="3"/><circle cx="33" cy="38" r="3"/>',
     plus: '<path d="M24 10v28M10 24h28"/>'
   };
+  icons['nl.wikipedia.org'] = icons['en.wikipedia.org'];
   const icon = name => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 48 48'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke-width', '3');
@@ -29,7 +30,7 @@
   const menu = open => { $('menu').hidden = !open; $('pick').setAttribute('aria-expanded', open); if (!open) { waiting = null; $('ask').hidden = true; } };
   const showEngine = () => {
     const current = state.engines.find(e => e.id === state.engine);
-    badge(current, $('badge')); $('name').textContent = current ? current.name : 'Kies zoekmachine';
+    badge(current, $('badge')); $('name').textContent = current ? current.name : 'Choose search engine';
     $('menu').querySelectorAll('button').forEach(b => b.remove());
     for (const e of state.engines) {
       const b = el('button', { type: 'button' }, badge(e), e.name);
@@ -37,7 +38,7 @@
       b.onclick = () => { const q = waiting; send('engine', { id: e.id }); menu(false); if (q) send('search', { q }); else $('q').focus(); };
       $('menu').append(b);
     }
-    const other = el('button', { type: 'button' }, el('span', { className: 'badge', textContent: '…' }), 'Andere…');
+    const other = el('button', { type: 'button' }, el('span', { className: 'badge', textContent: '…' }), 'Other…');
     other.firstChild.style.background = '#17407c';
     other.onclick = () => { const q = waiting; menu(false); send('custom', { q: q || '' }); };
     $('menu').append(other);
@@ -86,7 +87,7 @@
   const showTiles = () => {
     const tile = (name, pic, click, remove) => {
       const t = el('div', { className: 'tile' }, el('button', { type: 'button', onclick: click, title: name }, pic, el('span', { textContent: name })));
-      if (remove) { const d = el('button', { type: 'button', className: 'del', textContent: '×', title: `${name} verwijderen`, onclick: remove }); t.append(d); }
+      if (remove) { const d = el('button', { type: 'button', className: 'del', textContent: '×', title: `Remove ${name}`, onclick: remove }); t.append(d); }
       return t;
     };
     $('tiles').replaceChildren(
@@ -96,7 +97,7 @@
         const b = el('b', { textContent: l.name[0].toUpperCase() }); b.style.background = color(h);
         return tile(l.name, icons[h] ? icon(h) : b, () => send('open', { url: l.url }), () => send('unlink', { url: l.url }));
       }),
-      tile('Snelle link', icon('plus'), () => { $('add').hidden = !$('add').hidden; if (!$('add').hidden) $('addName').focus(); }));
+      tile('Quick link', icon('plus'), () => { $('add').hidden = !$('add').hidden; if (!$('add').hidden) $('addName').focus(); }));
   };
   $('addCancel').onclick = () => { $('add').hidden = true; };
   $('add').onsubmit = e => {
@@ -106,12 +107,12 @@
   };
 
   // ---- Privacy ----
-  const showPanel = () => $('panel').replaceChildren(...[['adblock', 'Adblocker'], ['privacy', 'Privémodus'], ['vpn', 'VPN voor deze browser'], ['expert', 'Pro Mode: alles meelezen']].map(([id, name]) =>
-    el('button', { type: 'button', onclick: () => send('toggle', { what: id }) }, name, el('em', { textContent: state[id] ? 'AAN' : 'UIT', className: state[id] ? 'on' : '' }))));
+  const showPanel = () => $('panel').replaceChildren(...[['adblock', 'Ad blocker'], ['privacy', 'Private mode'], ['vpn', 'VPN for this browser'], ['expert', 'Pro Mode: read everything along']].map(([id, name]) =>
+    el('button', { type: 'button', onclick: () => send('toggle', { what: id }) }, name, el('em', { textContent: state[id] ? 'ON' : 'OFF', className: state[id] ? 'on' : '' }))));
   $('privacy').onclick = () => { $('panel').hidden = !$('panel').hidden; $('privacy').setAttribute('aria-expanded', !$('panel').hidden); };
 
   // ---- Uiterlijk ----
-  const backs = { foto: 'Bergmeer', freew3: 'FreeW3 donker', blauw: 'Blauw', donker: 'Donker', groen: 'Groen', zand: 'Zand', eigen: 'Eigen afbeelding' };
+  const backs = { foto: 'Mountain lake', freew3: 'FreeW3 dark', blauw: 'Blue', donker: 'Dark', groen: 'Green', zand: 'Sand', eigen: 'Own image' };
   const showLook = () => {
     const l = state.look; if (!l) return;
     const own = `url("eigen.jpg?${l.version}")`;

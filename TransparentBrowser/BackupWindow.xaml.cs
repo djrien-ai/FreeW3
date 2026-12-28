@@ -24,21 +24,21 @@ public partial class BackupWindow : Window
         InitializeComponent();
         (_root, _store, _source) = (root, store, source);
         bool make = source is null;
-        Title = HeadText.Text = make ? "Back-up maken" : "Back-up terugzetten";
+        Title = HeadText.Text = make ? "Make backup" : "Restore backup";
         IntroText.Text = make
-            ? "Instellingen, favorieten, firewallregels, SSH-servers met hun sleutels, de wachtwoordkluis en extensies gaan altijd mee.\n\nNiet in de back-up: cookies en wachtwoorden die de browsermotor bewaart (je meldt je opnieuw aan), je WireGuard-bestand, onvolledige torrents, en LibreOffice en VLC."
-            : $"{Path.GetFileName(source)}\n\nJe instellingen, favorieten, regels, geschiedenis, SSH-servers en extensies worden vervangen door die uit de back-up. Bestanden in FreeW3 blijven staan; die uit de back-up komen erbij.";
-        FilesBox.Content = $"Bestanden in FreeW3 ({store.Files.Count}, samen {FileKinds.SizeText(store.Files.Sum(f => f.Size))})";
-        PasswordLabel.Text = make ? "Wachtwoord voor deze back-up. Zonder dit wachtwoord kan niemand hem nog openen, ook jij niet." : "Wachtwoord van de back-up";
+            ? "Settings, favorites, firewall rules, SSH servers with their keys, the password vault and extensions are always included.\n\nNot in the backup: cookies and passwords kept by the browser engine (you sign in again), your WireGuard file, incomplete torrents, and LibreOffice and VLC."
+            : $"{Path.GetFileName(source)}\n\nYour settings, favorites, rules, history, SSH servers and extensions are replaced by those in the backup. Files in FreeW3 stay; those in the backup are added.";
+        FilesBox.Content = $"Files in FreeW3 ({store.Files.Count}, {FileKinds.SizeText(store.Files.Sum(f => f.Size))} in total)";
+        PasswordLabel.Text = make ? "Password for this backup. Without it, nobody can open the backup, not even you." : "Backup password";
         Options.Visibility = AgainLabel.Visibility = AgainBox.Visibility = make ? Visibility.Visible : Visibility.Collapsed;
-        GoButton.Content = make ? "Plaats kiezen…" : "Openen";
+        GoButton.Content = make ? "Choose location…" : "Open";
         Loaded += (_, _) => PasswordBox.Focus();
         ShowButtons();
     }
 
     private void Password_Changed(object sender, RoutedEventArgs e)
     {
-        if (_source is null && PasswordBox.Password.Length > 0) MessageText.Text = $"Sterkte: {Strength.Of(PasswordBox.Password).Text}";
+        if (_source is null && PasswordBox.Password.Length > 0) MessageText.Text = $"Strength: {Strength.Of(PasswordBox.Password).Text}";
         ShowButtons();
     }
 
@@ -49,7 +49,7 @@ public partial class BackupWindow : Window
         _busy = on;
         Bar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         PasswordBox.IsEnabled = AgainBox.IsEnabled = Options.IsEnabled = !on && _key is null;
-        CancelButton.Content = on ? "Stoppen" : "Annuleren";
+        CancelButton.Content = on ? "Stop" : "Cancel";
         ShowButtons();
     }
 
@@ -64,11 +64,11 @@ public partial class BackupWindow : Window
     {
         var password = PasswordBox.Password;
         if (Strength.Problem(LockKind.Password, password) is { } problem) { MessageText.Text = problem; return; }
-        if (password != AgainBox.Password) { MessageText.Text = "De twee wachtwoorden zijn niet gelijk."; return; }
-        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Waar komt de back-up?", FileName = $"FreeW3-back-up-{DateTime.Now:yyyy-MM-dd}{Backup.Extension}", Filter = $"Back-up van FreeW3|*{Backup.Extension}" };
+        if (password != AgainBox.Password) { MessageText.Text = "The two passwords do not match."; return; }
+        var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Where should the backup go?", FileName = $"FreeW3-backup-{DateTime.Now:yyyy-MM-dd}{Backup.Extension}", Filter = $"FreeW3 backup|*{Backup.Extension}" };
         if (dialog.ShowDialog(this) != true) return;
         Busy(true);
-        MessageText.Text = "Back-up maken en nalezen…";
+        MessageText.Text = "Making and verifying the backup…";
         var progress = new Progress<double>(v => Bar.Value = v);
         var (history, files) = (HistoryBox.IsChecked == true, FilesBox.IsChecked == true);
         var version = typeof(Backup).Assembly.GetName().Version?.ToString(3) ?? "";
@@ -79,7 +79,7 @@ public partial class BackupWindow : Window
             _busy = false;
             DialogResult = true;
         }
-        catch (Exception ex) when (Known(ex)) { Failed(ex, "Er is geen back-up gemaakt."); }
+        catch (Exception ex) when (Known(ex)) { Failed(ex, "No backup was made."); }
     }
 
     private async Task OpenAsync()
@@ -87,26 +87,26 @@ public partial class BackupWindow : Window
         var password = PasswordBox.Password;
         Busy(true);
         Bar.IsIndeterminate = true;
-        MessageText.Text = "Openen…";
+        MessageText.Text = "Opening…";
         try
         {
             var found = await Task.Run(() => Backup.Open(_source!, password));
-            if (found is not { } opened) { MessageText.Text = "Dit wachtwoord klopt niet, of het bestand is beschadigd."; return; }
+            if (found is not { } opened) { MessageText.Text = "This password is wrong, or the file is damaged."; return; }
             _key = opened.Key;
             var i = opened.Info;
-            FoundText.Text = $"Gemaakt op {i.Made:dd/MM/yyyy HH:mm} met FreeW3 {i.Program}.\n{i.Files} bestanden ({FileKinds.SizeText(i.Bytes)}), {i.Favorites} favorieten, {i.Servers} SSH-servers, {i.Extensions} extensies, {(i.History ? "met" : "zonder")} geschiedenis.";
+            FoundText.Text = $"Made on {i.Made:dd/MM/yyyy HH:mm} with FreeW3 {i.Program}.\n{i.Files} files ({FileKinds.SizeText(i.Bytes)}), {i.Favorites} favorites, {i.Servers} SSH servers, {i.Extensions} extensions, {(i.History ? "with" : "without")} history.";
             FoundText.Visibility = Visibility.Visible;
-            GoButton.Content = "Terugzetten";
-            MessageText.Text = "Daarna start FreeW3 opnieuw.";
+            GoButton.Content = "Restore";
+            MessageText.Text = "FreeW3 restarts afterwards.";
         }
-        catch (Exception ex) when (Known(ex)) { MessageText.Text = $"Openen lukte niet: {ex.Message}"; }
+        catch (Exception ex) when (Known(ex)) { MessageText.Text = $"Could not open: {ex.Message}"; }
         finally { Bar.IsIndeterminate = false; Busy(false); }
     }
 
     private async Task RestoreAsync()
     {
         Busy(true);
-        MessageText.Text = "Nalezen en terugzetten…";
+        MessageText.Text = "Verifying and restoring…";
         var progress = new Progress<double>(v => Bar.Value = v);
         try
         {
@@ -114,14 +114,14 @@ public partial class BackupWindow : Window
             _busy = false;
             DialogResult = true;
         }
-        catch (Exception ex) when (Known(ex)) { Failed(ex, "Er is niets veranderd."); }
+        catch (Exception ex) when (Known(ex)) { Failed(ex, "Nothing was changed."); }
     }
 
     private void Failed(Exception ex, string result)
     {
         Busy(false);
         if (ex is OperationCanceledException) { DialogResult = false; return; }
-        MessageText.Text = $"{ex.Message} {result}{(ex is IOException && _source is null ? " Is er genoeg plaats? Een USB-stick met FAT32 kan geen bestanden van meer dan 4 GB aan." : "")}";
+        MessageText.Text = $"{ex.Message} {result}{(ex is IOException && _source is null ? " Is there enough space? A USB stick with FAT32 cannot hold files larger than 4 GB." : "")}";
     }
 
     private static bool Known(Exception ex) => ex is IOException or UnauthorizedAccessException or InvalidDataException or CryptographicException or OperationCanceledException or System.Text.Json.JsonException;

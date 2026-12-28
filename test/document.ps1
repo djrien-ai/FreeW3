@@ -21,9 +21,9 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
-function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Ga') }
+function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
-function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: AAN') -ne $aan) { Click $b; sleep 2 } }
+function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
 function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
   $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
@@ -66,13 +66,13 @@ Say "adres: $(Address) status: $(Status)"; Shot 'pdf-open'
 Muis 405 493; Toets 'Robin'; sleep 1; Shot 'pdf-ingevuld'
 Click (Id (Main) 'HomeButton'); sleep 2; Shot 'pdf-weg'; Toets '{ESC}'; sleep 2; Say "nog op: $(Address)"
 if ((Address) -notlike '*proef.pdf') { Open 'C:\doc\proef.pdf'; sleep 5; Muis 405 493; Toets 'Robin' }
-Muis 405 493; Toets '^s'; Bewaar 'Pdf bewaren' 'C:\doc\ingevuld.pdf'; Say "bewaard: $(Test-Path C:\doc\ingevuld.pdf) naam erin: $((Tekst C:\doc\ingevuld.pdf) -match 'Robin') origineel gelijk: $((Get-Item C:\doc\proef.pdf).Length -eq $pdf.Length) adres: $(Address) status: $(Status)"
+Muis 405 493; Toets '^s'; Bewaar 'Save pdf' 'C:\doc\ingevuld.pdf'; Say "bewaard: $(Test-Path C:\doc\ingevuld.pdf) naam erin: $((Tekst C:\doc\ingevuld.pdf) -match 'Robin') origineel gelijk: $((Get-Item C:\doc\proef.pdf).Length -eq $pdf.Length) adres: $(Address) status: $(Status)"
 Muis 405 493; Toets ' twee'; Toets '^s'; sleep 3; Say "tweede keer zonder vragen: $((Tekst C:\doc\ingevuld.pdf) -match 'Robin twee')"
 Muis 763 163; sleep 5; Muis 520 600; Toets '^s'; sleep 3; Say "na draaien: $(Status)"; Shot 'pdf-gedraaid'
 Say '== pdf van het web'
 Go 'http://localhost:8503/kalender.pdf'; sleep 6; $k = Id (Main) 'DocEdit'; Say "knop: $($k.Current.Name)"; Shot 'pdf-web'; Click $k; sleep 7; Say "adres: $(Address) status: $(Status) tabbladen: $(Tabs)"; Shot 'pdf-web2'
 Say '== tabblad sluiten met wijziging'
-Muis 405 493; Toets 'x'; sleep 1; $n = Tabs; (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; $v = DWin 'Niet bewaard' 8; Say "vraagt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'No'); sleep 2; Say "blijft open: $((Tabs) -eq $n)"; (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; MuisOp (Nm (DWin 'Niet bewaard' 8) 'Yes'); sleep 2; Say "dicht: $((Tabs) -eq $n - 1)" }
+Muis 405 493; Toets 'x'; sleep 1; $n = Tabs; (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; $v = DWin 'Not saved' 8; Say "vraagt: $([bool]$v)"; if ($v) { MuisOp (Nm $v 'No'); sleep 2; Say "blijft open: $((Tabs) -eq $n)"; (Id (Main) 'AddressBox').SetFocus(); Toets '^w'; MuisOp (Nm (DWin 'Not saved' 8) 'Yes'); sleep 2; Say "dicht: $((Tabs) -eq $n - 1)" }
 
 Say '== LibreOffice'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -80,9 +80,9 @@ function Docx($pad, $tekst) { $tmp = "$pad.tmp"; Remove-Item $tmp -ErrorAction S
 Docx 'C:\doc\brief.docx' 'Brief van FreeW3'
 Open 'C:\doc\brief.docx'; sleep 4; Say "zonder LibreOffice: $(Status)"; Shot 'lo-nodig'
 $klok = [Diagnostics.Stopwatch]::StartNew(); Click (Id (Main) 'LibreOfficeAdd'); sleep 8; Say "bezig: $((Id (Main) 'LibreOfficeState').Current.Name)"; Shot 'lo-bezig'
-for ($i=0; $i -lt 300; $i++) { $s = (Id (Main) 'LibreOfficeState').Current.Name; if ($s -match 'Toegevoegd|lukte|Gestopt') { break }; sleep 3 }; Say "resultaat na $([int]$klok.Elapsed.TotalSeconds) s: $s"
+for ($i=0; $i -lt 300; $i++) { $s = (Id (Main) 'LibreOfficeState').Current.Name; if ($s -match 'Added|Could not|Stopped') { break }; sleep 3 }; Say "resultaat na $([int]$klok.Elapsed.TotalSeconds) s: $s"
 Say "op schijf: $([int]((Get-ChildItem "$data\onderdelen" -Recurse -File | Measure-Object Length -Sum).Sum/1MB)) MB; losse resten: $((Get-ChildItem "$data\onderdelen").Name -join ', ')"
-Open 'C:\doc\brief.docx'; for ($i=0; $i -lt 60; $i++) { sleep 2; if ((Status) -notmatch 'omzetten') { break } }; sleep 5; Say "brief: $(Address) | $(Status) | balk: $((Id (Main) 'DocEdit').Current.Name)"; Shot 'lo-brief'
+Open 'C:\doc\brief.docx'; for ($i=0; $i -lt 60; $i++) { sleep 2; if ((Status) -notmatch 'Converting') { break } }; sleep 5; Say "brief: $(Address) | $(Status) | balk: $((Id (Main) 'DocEdit').Current.Name)"; Shot 'lo-brief'
 Click (Id (Main) 'DocEdit'); sleep 30; Shot 'lo-bewerken'; Say "soffice draait: $(@(Get-Process soffice.bin -ErrorAction SilentlyContinue).Count)"; Get-Process soffice, soffice.bin -ErrorAction SilentlyContinue | Stop-Process -Force; sleep 2
 Docx 'C:\doc\brief.docx' 'Aangepaste brief'; sleep 20; Shot 'lo-vernieuwd'; Say "na bewaren: $(Status)"
 
@@ -105,6 +105,6 @@ $o=[Text.Encoding]::UTF8.GetBytes('{"kaart":"gevonden"}');$u=[Console]::OpenStan
 function Proef($id) { [IO.File]::WriteAllText('C:\doc\host.json', '{"name":"be.proef.host","description":"x","path":"C:\\doc\\host.bat","type":"stdio","allowed_origins":["chrome-extension://' + $id + '/"]}', $enc); foreach ($r in 'Microsoft\Edge','Google\Chrome','Chromium') { New-Item "HKCU:\Software\$r\NativeMessagingHosts\be.proef.host" -Force -Value 'C:\doc\host.json' | Out-Null } }
 foreach ($ronde in 1, 2) { Remove-Item C:\doc\ext.txt -ErrorAction SilentlyContinue; Zet '{"AutoUpdateEngine":false,"SettingsVersion":12,"FilterLists":[],"HomePage":"http://localhost:8503/thuis","Extensions":[{"Id":"proef","Name":"Proef","Folder":"C:\\doc\\ext","Page":null,"Enabled":true}]}'; $p = Start-Process $exe -PassThru; sleep 18; $r = (Get-Content C:\doc\ext.txt -ErrorAction SilentlyContinue | % { [Uri]::UnescapeDataString($_) }) -join ' ; '; Say "ronde ${ronde}: $r"; if ($r -match 'start ([a-p]{32})') { Proef $Matches[1] }; $p.Kill(); sleep 3 }
 Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My, Cert:\LocalMachine\Root | ? { $_.Issuer -eq 'CN=Proef CA' } | Remove-Item
-Say 'logboek:'; (Logs) -split "`r?`n" | ? { $_ -match 'Onderdeel|FOUT' } | % { Say "  $_" }
+Say 'logboek:'; (Logs) -split "`r?`n" | ? { $_ -match 'Component|ERROR' } | % { Say "  $_" }
 Stop-Job $srv, $tls
 exit 0

@@ -5,7 +5,7 @@ if (-not $PublicKey) { $PublicKey = (Get-Content TransparentBrowser\update.json 
 $sleutel = [Security.Cryptography.ECDsa]::Create()
 $gelezen = 0
 $sleutel.ImportPkcs8PrivateKey([Convert]::FromBase64String($env:SIGNING_KEY.Trim()), [ref]$gelezen)
-if ([Convert]::ToBase64String($sleutel.ExportSubjectPublicKeyInfo()) -ne $PublicKey) { throw 'De sleutel hoort niet bij de publieke sleutel in TransparentBrowser/update.json.' }
+if ([Convert]::ToBase64String($sleutel.ExportSubjectPublicKeyInfo()) -ne $PublicKey) { throw 'The key does not match the public key in TransparentBrowser/update.json.' }
 # Wat er in deze versie veranderde, uit CHANGELOG.md.
 $regels = Get-Content CHANGELOG.md -Encoding UTF8
 $begin = [array]::IndexOf($regels, "## $Version")
@@ -18,5 +18,5 @@ $tekst = [ordered]@{ version = $Version; file = $naam; size = (Get-Item (Join-Pa
 $bytes = [Text.UTF8Encoding]::new($false).GetBytes($tekst)
 [IO.File]::WriteAllBytes((Join-Path (Resolve-Path $Out) 'FreeW3-update.json'), $bytes)
 [IO.File]::WriteAllText((Join-Path (Resolve-Path $Out) 'FreeW3-update.sig'), [Convert]::ToBase64String($sleutel.SignData($bytes, [Security.Cryptography.HashAlgorithmName]::SHA256)))
-[IO.File]::WriteAllText((Join-Path (Get-Location) 'uit-notes.md'), "$notes`n`nDownload **$naam** en open het bestand. Windows kan waarschuwen voor een onbekende uitgever.`n`nSHA-256: ``$hash```n")
-"Ondertekend: $naam $hash"
+[IO.File]::WriteAllText((Join-Path (Get-Location) 'uit-notes.md'), "$notes`n`nDownload **$naam** and open it. Windows may warn about an unknown publisher.`n`nSHA-256: ``$hash```n")
+"Signed: $naam $hash"

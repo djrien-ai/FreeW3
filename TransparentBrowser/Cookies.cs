@@ -35,13 +35,13 @@ public sealed record CookieItem(string Name, string Value, string Domain, string
         return arguments.ToJsonString();
     }
 
-    public string Until(DateTime now) => Expires is not { } date ? "bij het sluiten"
-        : (date - now).TotalHours < 24 ? "binnen een dag" : $"{date:dd/MM/yyyy}";
+    public string Until(DateTime now) => Expires is not { } date ? "on exit"
+        : (date - now).TotalHours < 24 ? "within a day" : $"{date:dd/MM/yyyy}";
 
     public string Traits() => string.Join(", ", new[]
     {
-        Secure ? "alleen via HTTPS" : "ook zonder HTTPS", HttpOnly ? "niet leesbaar voor scripts" : "leesbaar voor scripts",
-        SameSite == "None" ? "ook vanaf andere sites" : "", Within.Length > 0 ? $"alleen binnen {Within}" : ""
+        Secure ? "only over HTTPS" : "also without HTTPS", HttpOnly ? "not readable by scripts" : "readable by scripts",
+        SameSite == "None" ? "also from other sites" : "", Within.Length > 0 ? $"only within {Within}" : ""
     }.Where(t => t.Length > 0));
 }
 
@@ -52,16 +52,16 @@ public static class CookieAdvice
 {
     private static readonly (string Prefix, CookieKind Kind, string Text)[] Known =
     [
-        ("_ga", CookieKind.Tracking, "Google Analytics: herkent je bij elk bezoek"), ("_gid", CookieKind.Tracking, "Google Analytics: herkent je bij elk bezoek"),
-        ("_gcl_", CookieKind.Tracking, "Google Ads: koppelt een klik aan een advertentie"), ("_gat", CookieKind.Tracking, "Google Analytics"),
-        ("__utm", CookieKind.Tracking, "Google Analytics (oud)"), ("_fbp", CookieKind.Tracking, "Facebook: herkent je over sites heen"), ("_fbc", CookieKind.Tracking, "Facebook: klik op een advertentie"),
-        ("_uet", CookieKind.Tracking, "Microsoft Advertising"), ("_clck", CookieKind.Tracking, "Microsoft Clarity: kijkt mee hoe je de site gebruikt"), ("_clsk", CookieKind.Tracking, "Microsoft Clarity: kijkt mee hoe je de site gebruikt"),
-        ("MUID", CookieKind.Tracking, "Microsoft: herkent je browser"), ("IDE", CookieKind.Tracking, "Google DoubleClick: advertenties"), ("test_cookie", CookieKind.Tracking, "Google DoubleClick: test of cookies mogen"),
-        ("_hj", CookieKind.Tracking, "Hotjar: kijkt mee hoe je de site gebruikt"), ("_tt_", CookieKind.Tracking, "TikTok: advertenties"), ("_ttp", CookieKind.Tracking, "TikTok: advertenties"),
-        ("_pin_", CookieKind.Tracking, "Pinterest: advertenties"), ("_scid", CookieKind.Tracking, "Snapchat: advertenties"), ("cto_", CookieKind.Tracking, "Criteo: advertenties"),
-        ("_pk_", CookieKind.Tracking, "Matomo: bezoekcijfers"), ("AMP_", CookieKind.Tracking, "Amplitude: bezoekcijfers"), ("mp_", CookieKind.Tracking, "Mixpanel: bezoekcijfers"), ("__gads", CookieKind.Tracking, "Google: advertenties"), ("__gpi", CookieKind.Tracking, "Google: advertenties"),
-        ("cf_clearance", CookieKind.Security, "Cloudflare: je bent al als mens herkend"), ("__cf", CookieKind.Security, "Cloudflare: houdt robots tegen"), ("_cfuvid", CookieKind.Security, "Cloudflare: houdt robots tegen"),
-        ("OptanonConsent", CookieKind.Choice, "Onthoudt je cookiekeuze"), ("OptanonAlert", CookieKind.Choice, "Onthoudt je cookiekeuze"), ("euconsent", CookieKind.Choice, "Onthoudt je cookiekeuze"), ("CookieConsent", CookieKind.Choice, "Onthoudt je cookiekeuze"), ("didomi", CookieKind.Choice, "Onthoudt je cookiekeuze")
+        ("_ga", CookieKind.Tracking, "Google Analytics: recognizes you on every visit"), ("_gid", CookieKind.Tracking, "Google Analytics: recognizes you on every visit"),
+        ("_gcl_", CookieKind.Tracking, "Google Ads: links a click to an ad"), ("_gat", CookieKind.Tracking, "Google Analytics"),
+        ("__utm", CookieKind.Tracking, "Google Analytics (old)"), ("_fbp", CookieKind.Tracking, "Facebook: recognizes you across sites"), ("_fbc", CookieKind.Tracking, "Facebook: click on an ad"),
+        ("_uet", CookieKind.Tracking, "Microsoft Advertising"), ("_clck", CookieKind.Tracking, "Microsoft Clarity: watches how you use the site"), ("_clsk", CookieKind.Tracking, "Microsoft Clarity: watches how you use the site"),
+        ("MUID", CookieKind.Tracking, "Microsoft: recognizes your browser"), ("IDE", CookieKind.Tracking, "Google DoubleClick: ads"), ("test_cookie", CookieKind.Tracking, "Google DoubleClick: tests whether cookies are allowed"),
+        ("_hj", CookieKind.Tracking, "Hotjar: watches how you use the site"), ("_tt_", CookieKind.Tracking, "TikTok: ads"), ("_ttp", CookieKind.Tracking, "TikTok: ads"),
+        ("_pin_", CookieKind.Tracking, "Pinterest: ads"), ("_scid", CookieKind.Tracking, "Snapchat: ads"), ("cto_", CookieKind.Tracking, "Criteo: ads"),
+        ("_pk_", CookieKind.Tracking, "Matomo: visitor statistics"), ("AMP_", CookieKind.Tracking, "Amplitude: visitor statistics"), ("mp_", CookieKind.Tracking, "Mixpanel: visitor statistics"), ("__gads", CookieKind.Tracking, "Google: ads"), ("__gpi", CookieKind.Tracking, "Google: ads"),
+        ("cf_clearance", CookieKind.Security, "Cloudflare: you were already recognized as human"), ("__cf", CookieKind.Security, "Cloudflare: keeps bots out"), ("_cfuvid", CookieKind.Security, "Cloudflare: keeps bots out"),
+        ("OptanonConsent", CookieKind.Choice, "Remembers your cookie choice"), ("OptanonAlert", CookieKind.Choice, "Remembers your cookie choice"), ("euconsent", CookieKind.Choice, "Remembers your cookie choice"), ("CookieConsent", CookieKind.Choice, "Remembers your cookie choice"), ("didomi", CookieKind.Choice, "Remembers your cookie choice")
     ];
 
     public static (CookieKind Kind, string Text) Explain(string name)
@@ -69,22 +69,22 @@ public static class CookieAdvice
         foreach (var known in Known)
             if (known.Prefix.Length <= 4 && !known.Prefix.Contains('_') ? name == known.Prefix : name.StartsWith(known.Prefix, StringComparison.Ordinal)) return (known.Kind, known.Text);
         bool Has(params string[] parts) => parts.Any(p => name.Contains(p, StringComparison.OrdinalIgnoreCase));
-        return Has("csrf", "xsrf") ? (CookieKind.Security, "Waarschijnlijk beveiliging van formulieren")
-            : Has("consent", "gdpr", "cookiepolicy") ? (CookieKind.Choice, "Waarschijnlijk je cookiekeuze")
-            : Has("sess", "auth", "login", "token", "remember", "jwt", "logged") || name.EndsWith("sid", StringComparison.OrdinalIgnoreCase) ? (CookieKind.Login, "Waarschijnlijk je aanmelding of sessie")
-            : Has("lang", "locale", "theme", "pref", "currency", "country") ? (CookieKind.Choice, "Waarschijnlijk een voorkeur, zoals taal")
-            : (CookieKind.Unknown, "Onbekend");
+        return Has("csrf", "xsrf") ? (CookieKind.Security, "Probably form security")
+            : Has("consent", "gdpr", "cookiepolicy") ? (CookieKind.Choice, "Probably your cookie choice")
+            : Has("sess", "auth", "login", "token", "remember", "jwt", "logged") || name.EndsWith("sid", StringComparison.OrdinalIgnoreCase) ? (CookieKind.Login, "Probably your sign-in or session")
+            : Has("lang", "locale", "theme", "pref", "currency", "country") ? (CookieKind.Choice, "Probably a preference, such as language")
+            : (CookieKind.Unknown, "Unknown");
     }
 
     public static string Summary(IEnumerable<CookieItem> cookies, bool tracker)
     {
         var kinds = cookies.Select(c => Explain(c.Name).Kind).ToHashSet();
         var parts = new List<string>();
-        if (kinds.Contains(CookieKind.Login)) parts.Add("aanmelding of sessie");
-        if (tracker) parts.Add("staat op de adblocklijst"); else if (kinds.Contains(CookieKind.Tracking)) parts.Add("volgen");
-        if (kinds.Contains(CookieKind.Choice)) parts.Add("voorkeuren");
-        if (kinds.Contains(CookieKind.Security)) parts.Add("beveiliging");
-        return parts.Count == 0 ? kinds.Count == 0 ? "" : "Onbekend" : char.ToUpper(parts[0][0]) + string.Join(", ", parts)[1..];
+        if (kinds.Contains(CookieKind.Login)) parts.Add("sign-in or session");
+        if (tracker) parts.Add("is on the ad block list"); else if (kinds.Contains(CookieKind.Tracking)) parts.Add("tracking");
+        if (kinds.Contains(CookieKind.Choice)) parts.Add("preferences");
+        if (kinds.Contains(CookieKind.Security)) parts.Add("security");
+        return parts.Count == 0 ? kinds.Count == 0 ? "" : "Unknown" : char.ToUpper(parts[0][0]) + string.Join(", ", parts)[1..];
     }
 
     /// <summary>Waar een site buiten cookies nog gegevens kan bewaren.</summary>

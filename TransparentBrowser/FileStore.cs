@@ -27,9 +27,15 @@ public sealed class FileStore
     public FileStore(string root)
     {
         _folder = Path.Combine(root, "bestanden");
-        _files = File.Exists(Index) ? JsonSerializer.Deserialize<List<StoredFile>>(Secrets.Unprotect(File.ReadAllBytes(Index))) ?? [] : [];
-        // Resten van een afgebroken toevoeging.
-        if (Directory.Exists(_folder)) foreach (var file in Directory.GetFiles(_folder, "*.bin")) if (_files.All(f => f.Id != Path.GetFileNameWithoutExtension(file))) TryDelete(file);
+        _files = Secrets.Load<List<StoredFile>>(Index, out bool intact) ?? [];
+        // Resten van een afgebroken toevoeging. Was de lijst weg of beschadigd, dan kan het een echt bestand zijn: opzij zetten, nooit wissen.
+        if (Directory.Exists(_folder)) foreach (var file in Directory.GetFiles(_folder, "*.bin")) if (_files.All(f => f.Id != Path.GetFileNameWithoutExtension(file))) { if (intact) TryDelete(file); else SetAside(file); }
+    }
+
+    private void SetAside(string file)
+    {
+        try { File.Move(file, Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "unknown")).FullName, Path.GetFileName(file)), overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private string Index => Path.Combine(_folder, "index.dat");
@@ -49,7 +55,14 @@ public sealed class FileStore
         return file;
     }
 
-    public Stream Open(StoredFile file) => SealedFile.OpenRead(PathOf(file.Id), file.Key);
+    /// <summary>Een ingekort bestand valt al bij het openen op, niet pas bij het laatste stuk.</summary>
+    public Stream Open(StoredFile file)
+    {
+        var stream = SealedFile.OpenRead(PathOf(file.Id), file.Key);
+        if (stream.Length == file.Size) return stream;
+        stream.Dispose();
+        throw new InvalidDataException("The file is damaged or incomplete.");
+    }
 
     /// <summary>Nieuwe inhoud onder een nieuwe sleutel; het oude bestand gaat pas weg als het nieuwe er staat.</summary>
     public async Task ReplaceAsync(StoredFile file, Stream data)
@@ -165,7 +178,7 @@ public static class FileKinds
 
     public static string TextOf(FileKind kind) => kind switch
     {
-        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Beeld", FileKind.Media => "Video of muziek", FileKind.Text => "Tekst", FileKind.Page => "Webpagina", FileKind.Zip => "Archief", FileKind.Torrent => "Torrent", FileKind.Program => "Programma", _ => "Onbekend"
+        FileKind.Pdf => "Pdf", FileKind.Office => "Office", FileKind.Image => "Image", FileKind.Media => "Video or music", FileKind.Text => "Text", FileKind.Page => "Web page", FileKind.Zip => "Archive", FileKind.Torrent => "Torrent", FileKind.Program => "Program", _ => "Unknown"
     };
 
     public static string SizeText(long size) => size < 1000 ? $"{size} B" : size < 1_000_000 ? $"{size / 1000.0:0.#} kB" : size < 1_000_000_000 ? $"{size / 1e6:0.#} MB" : $"{size / 1e9:0.##} GB";
@@ -180,7 +193,7 @@ public static class FileKinds
         // Ook onzichtbare tekens weg: die laten "factuur[omgekeerd]fdp.exe" eruitzien als een pdf.
         name = string.Concat(name.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)).Trim().TrimEnd('.');
         if (name.Length > 150) name = name[..(150 - Math.Min(20, Path.GetExtension(name).Length))] + (Path.GetExtension(name) is { Length: <= 20 } end ? end : "");
-        if (name.Length == 0 || Reserved.Contains(Path.GetFileNameWithoutExtension(name))) name = "bestand" + (name.Length == 0 ? "" : "-" + name);
+        if (name.Length == 0 || Reserved.Contains(Path.GetFileNameWithoutExtension(name))) name = "file" + (name.Length == 0 ? "" : "-" + name);
         return name;
     }
 }

@@ -20,8 +20,8 @@ public partial class App : Application
             Environment.Exit(0);
             return;
         }
-        DispatcherUnhandledException += (_, args) => Log.Error(Log.Crashed, $"FreeW3 is vastgelopen.\n{args.Exception}");
-        AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex && !Dispatcher.CheckAccess()) Log.Error(Log.Crashed, $"FreeW3 is vastgelopen.\n{ex}"); };
+        DispatcherUnhandledException += (_, args) => Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{args.Exception}");
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex && !Dispatcher.CheckAccess()) Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{ex}"); };
         // Geen enkel venster hoger of breder dan het scherm.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {
@@ -51,7 +51,13 @@ public partial class App : Application
         if (Vault.Exists(TransparentBrowser.MainWindow.VaultFile))
         {
             Theme.Apply(BrowserSettings.Themes[0]);
-            var screen = new LockWindow(TransparentBrowser.MainWindow.VaultFile, running: false);
+            LockWindow screen;
+            try { screen = new LockWindow(TransparentBrowser.MainWindow.VaultFile, running: false); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException or InvalidOperationException)
+            {
+                MessageBox.Show($"FreeW3 could not read its lock: {ex.Message}\n\nNothing was erased. Close other programs that may be using it, or restart the PC, and try again.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Error);
+                instance.Dispose(); Environment.Exit(1); return;
+            }
             screen.ShowDialog();
             if (screen.Result is not { } vault) { instance.Dispose(); Environment.Exit(0); return; }
             Secrets.Vault = vault;
@@ -82,7 +88,7 @@ public partial class App : Application
         try { Backup.Apply(TransparentBrowser.MainWindow.DataFolder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            MessageBox.Show($"De back-up kon niet helemaal teruggezet worden: {ex.Message}\n\nZet hem opnieuw terug via Instellingen, Back-up.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show($"The backup could not be fully restored: {ex.Message}\n\nRestore it again via Settings, Backup.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -91,7 +97,7 @@ public partial class App : Application
     {
         var folder = TransparentBrowser.MainWindow.DataFolder;
         if (byCode) new SlotWindow(TransparentBrowser.MainWindow.VaultFile, vault, must: true).ShowDialog();
-        var text = new System.Windows.Controls.TextBlock { Text = "FreeW3 openen…", FontSize = 16, Margin = new Thickness(30), TextWrapping = TextWrapping.Wrap };
+        var text = new System.Windows.Controls.TextBlock { Text = "Opening FreeW3…", FontSize = 16, Margin = new Thickness(30), TextWrapping = TextWrapping.Wrap };
         var wait = new Window { Title = "FreeW3", Content = text, Width = 420, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen };
         wait.Show();
         try
@@ -99,14 +105,14 @@ public partial class App : Application
             await Task.Run(() => Secrets.UnsealAsync(folder));
             if (!vault.HasOlder) return true;
             // Nieuwe sleutel, of een vorige keer afgebroken. De oude blijft bruikbaar tot alles om is.
-            await new FileStore(folder).ReencryptAsync((done, all) => text.Text = $"Alles opnieuw versleutelen met je nieuwe sleutel: bestand {done + 1} van {all}…");
+            await new FileStore(folder).ReencryptAsync((done, all) => text.Text = $"Re-encrypting everything with your new key: file {done + 1} of {all}…");
             await Task.Run(() => Secrets.Convert(folder));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
             // Verder met wat er is, zou de goede gegevens kunnen overschrijven.
-            MessageBox.Show($"FreeW3 kon je gegevens niet openen: {ex.Message}\n\nEr is niets gewist. Start de pc opnieuw en probeer het nog eens.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"FreeW3 could not open your data: {ex.Message}\n\nNothing was erased. Restart the PC and try again.", "FreeW3", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
         finally { wait.Close(); }

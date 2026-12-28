@@ -33,6 +33,9 @@ public sealed class VaultHeader
 
     /// <summary>Oudere hoofdsleutels, versleuteld met de nieuwste. Nodig tot alles opnieuw versleuteld is.</summary>
     public byte[] Older { get; set; } = [];
+
+    /// <summary>Bewijst dat de hele kop klopt. Leeg bij een kop van voor 0.21.1.</summary>
+    public byte[] Check { get; set; } = [];
 }
 
 /// <summary>De invoer bij het openen.</summary>
@@ -54,8 +57,68 @@ public sealed class Vault
 
     private Vault(string file) => _file = file;
 
-    public static bool Exists(string file) => File.Exists(file);
-    public static VaultHeader ReadHeader(string file) => JsonSerializer.Deserialize<VaultHeader>(File.ReadAllBytes(file)) ?? throw new InvalidDataException("De kop van de kluis is leeg.");
+    public static bool Exists(string file) => File.Exists(file) || File.Exists(Secrets.MirrorOf(file));
+
+    /// <summary>De kop, uit het eerste exemplaar dat te lezen is. Wijzigt niets op schijf: of hij echt klopt, blijkt pas bij het openen.</summary>
+    public static VaultHeader ReadHeader(string file) => Headers(file, out _)[0].Header;
+
+    /// <summary>Alle verschillende koppen die te lezen zijn. Eén onleesbaar exemplaar houdt het andere niet tegen.</summary>
+    /// <param name="complete">false: er is nog een exemplaar, maar dat was niet te lezen.</param>
+    private static List<(VaultHeader Header, byte[] Data)> Headers(string file, out bool complete)
+    {
+        Exception? problem = null;
+        complete = true;
+        var found = new List<(VaultHeader Header, byte[] Data)>();
+        foreach (var copy in new[] { file, Secrets.MirrorOf(file) })
+        {
+            if (!File.Exists(copy)) continue;
+            byte[] data;
+            try { data = Secrets.Read(copy); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem ??= ex; complete = false; continue; }
+            if (found.Any(f => f.Data.AsSpan().SequenceEqual(data))) continue;
+            try { found.Add((JsonSerializer.Deserialize<VaultHeader>(data) is { Slots.Count: > 0 } header ? header : throw new InvalidDataException("The vault header is empty."), data)); }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException) { problem ??= ex; }
+        }
+        return found.Count > 0 ? found : throw problem ?? new FileNotFoundException("The vault header is missing.");
+    }
+
+    /// <summary>Probeert beide exemplaren. Pas als de hele kop bewezen klopt, vervangt hij het andere: zo verdringt een beschadigde nooit een goede.</summary>
+    private static Vault? OpenEither(string file, string kind, VaultInput input)
+    {
+        Vault? unsure = null;
+        var all = Headers(file, out bool complete);
+        foreach (var (header, data) in all)
+        {
+            var vault = header.Slots.Where(s => s.Kind == kind).Select(slot => TryOpen(file, header, slot, KeyOf(slot, input))).FirstOrDefault(v => v is not null);
+            if (vault is null) continue;
+            if (header.Check.Length > 0 && CheckOf(header, vault._ring[vault._current]).AsSpan().SequenceEqual(header.Check))
+            {
+                try { if (!File.Exists(file) || !Secrets.Read(file).AsSpan().SequenceEqual(data)) Secrets.Replace(file, data); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"The lock was not repaired: {ex.GetType().Name}"); }
+                Secrets.Mirror(file, data);
+                return vault;
+            }
+            unsure ??= vault;
+        }
+        // Een kop van voor 0.21.1 heeft nog geen controlegetal. Alleen als er zeker geen ander exemplaar is dat iets anders zegt, krijgt hij er nu een.
+        if (unsure is { Header.Check.Length: 0 } && complete && all.Count == 1)
+        {
+            try { unsure.WriteHeader(unsure.Header, unsure._ring[unsure._current]); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"No second copy of the lock: {ex.GetType().Name}"); }
+        }
+        return unsure;
+    }
+
+    /// <summary>Alleen te maken met de hoofdsleutel; dekt ook het deel van de herstelcode, dat bij gewoon openen niet gebruikt wordt.</summary>
+    private static byte[] CheckOf(VaultHeader header, byte[] master) => HMACSHA256.HashData(HKDF.Expand(HashAlgorithmName.SHA256, master, 32, "FreeW3 header"u8.ToArray()),
+        JsonSerializer.SerializeToUtf8Bytes(new VaultHeader { Version = header.Version, Slots = header.Slots, Older = header.Older }));
+
+    /// <summary>Het tweede exemplaar eerst: anders zou het slot na een stroompanne terugkomen.</summary>
+    public static void Delete(string file)
+    {
+        File.Delete(Secrets.MirrorOf(file));
+        File.Delete(file);
+    }
 
     public VaultHeader Header { get; private set; } = new();
     public VaultSlot Slot => Header.Slots.First(s => s.Kind == "gewoon");
@@ -79,16 +142,10 @@ public sealed class Vault
 
     /// <returns>null als de invoer niet klopt.</returns>
     public static Vault? Open(string file, VaultInput input)
-    {
-        var header = ReadHeader(file);
-        return header.Slots.Where(s => s.Kind == "gewoon").Select(slot => TryOpen(file, header, slot, KeyOf(slot, input))).FirstOrDefault(v => v is not null);
-    }
+        => OpenEither(file, "gewoon", input);
 
     public static Vault? OpenWithCode(string file, string code)
-    {
-        var header = ReadHeader(file);
-        return header.Slots.Where(s => s.Kind == "herstel").Select(slot => TryOpen(file, header, slot, KeyOf(slot, new(CleanCode(code), null, null)))).FirstOrDefault(v => v is not null);
-    }
+        => OpenEither(file, "herstel", new(CleanCode(code), null, null));
 
     private static Vault? TryOpen(string file, VaultHeader header, VaultSlot slot, byte[]? key)
     {
@@ -109,11 +166,11 @@ public sealed class Vault
         var master = RandomNumberGenerator.GetBytes(32);
         (slot.Kind, slot.Salt, slot.N) = ("gewoon", RandomNumberGenerator.GetBytes(32), cost);
         var recovery = new VaultSlot { Kind = "herstel", Salt = RandomNumberGenerator.GetBytes(32), N = cost };
-        slot.Wrapped = Encrypt(KeyOf(slot, input) ?? throw new ArgumentException("Er ontbreekt een sleutel."), master, "hoofdsleutel"u8);
+        slot.Wrapped = Encrypt(KeyOf(slot, input) ?? throw new ArgumentException("A key is missing."), master, "hoofdsleutel"u8);
         recovery.Wrapped = Encrypt(KeyOf(recovery, new(CleanCode(code), null, null))!, master, "hoofdsleutel"u8);
         var older = _ring.Values.SelectMany(k => k).ToArray();
         var header = new VaultHeader { Slots = [slot, recovery], Older = older.Length == 0 ? [] : Encrypt(master, older, "oudere"u8) };
-        WriteHeader(header);
+        WriteHeader(header, master);
         Header = header;
         _ring[_current = IdOf(master)] = master;
     }
@@ -123,18 +180,31 @@ public sealed class Vault
     {
         if (Header.Older.Length == 0) return;
         var header = new VaultHeader { Slots = Header.Slots };
-        WriteHeader(header);
+        WriteHeader(header, _ring[_current]);
         Header = header;
         foreach (var id in _ring.Keys.Where(id => id != _current).ToList()) { CryptographicOperations.ZeroMemory(_ring[id]); _ring.Remove(id); }
     }
 
     public bool HasOlder => Header.Older.Length > 0;
 
-    private void WriteHeader(VaultHeader header)
+    private void WriteHeader(VaultHeader header, byte[] master)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        using (var stream = new FileStream(_file + ".nieuw", FileMode.Create, FileAccess.Write)) { stream.Write(JsonSerializer.SerializeToUtf8Bytes(header)); stream.Flush(true); }
-        File.Move(_file + ".nieuw", _file, overwrite: true);
+        header.Check = CheckOf(header, master);
+        var data = JsonSerializer.SerializeToUtf8Bytes(header);
+        // Het tweede exemplaar eerst: mislukt dat, dan is er niets veranderd en werkt de oude sleutel gewoon verder.
+        // Beide oude exemplaren worden vooraf gelezen, zodat terugdraaien geen enkele leesfout meer kan geven.
+        var mirror = Secrets.MirrorOf(_file);
+        if (File.Exists(_file)) Secrets.Read(_file);
+        var before = File.Exists(mirror) ? Secrets.Read(mirror) : null;
+        Secrets.MirrorOrFail(_file, data);
+        try { Secrets.Replace(_file, data); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (before is not null) Secrets.Mirror(_file, before);
+            else try { File.Delete(mirror); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { Log.Warn(Log.Problem, $"The second copy of the lock was not removed: {inner.GetType().Name}"); }
+            throw;
+        }
     }
 
     private static byte[]? KeyOf(VaultSlot slot, VaultInput input)
@@ -158,9 +228,9 @@ public sealed class Vault
 
     public byte[] Unprotect(byte[] data)
     {
-        if (!IsSealed(data)) throw new CryptographicException("Dit is geen versleuteld bestand van FreeW3.");
+        if (!IsSealed(data)) throw new CryptographicException("This is not an encrypted FreeW3 file.");
         return _ring.TryGetValue(Convert.ToHexString(data, 4, IdSize), out var key) && Decrypt(key, data.AsSpan(4 + IdSize), "bestand"u8) is { } plain
-            ? plain : throw new CryptographicException("Dit bestand hoort bij een andere sleutel of is beschadigd.");
+            ? plain : throw new CryptographicException("This file belongs to another key or is damaged.");
     }
 
     public bool IsCurrent(byte[] data) => IsSealed(data) && Convert.ToHexString(data, 4, IdSize) == _current;
@@ -298,11 +368,11 @@ public static class SealedFile
             _aes = new AesGcm(key, Tag);
             _parts = Math.Max(1, (_file.Length - head + Part + Tag - 1) / (Part + Tag));
             _length = _file.Length - head - _parts * Tag;
-            if (_length < 0) throw new InvalidDataException("Het bestand is onvolledig.");
+            if (_length < 0) throw new InvalidDataException("The file is incomplete.");
         }
 
         public override long Length => _length;
-        public override long Position { get => _position; set => _position = value >= 0 ? value : throw new IOException("Ongeldige plaats."); }
+        public override long Position { get => _position; set => _position = value >= 0 ? value : throw new IOException("Invalid location."); }
         public override bool CanRead => true;
         public override bool CanSeek => true;
         public override bool CanWrite => false;
@@ -327,7 +397,7 @@ public static class SealedFile
             _file.ReadExactly(data);
             _index = -1;
             try { _aes.Decrypt(Nonce(index, index == _parts - 1), data.AsSpan(0, size), data.AsSpan(size), _part.AsSpan(0, size)); }
-            catch (AuthenticationTagMismatchException) { throw new InvalidDataException("Het bestand is beschadigd of onvolledig."); }
+            catch (AuthenticationTagMismatchException) { throw new InvalidDataException("The file is damaged or incomplete."); }
             _index = index;
         }
 
@@ -358,11 +428,11 @@ public static class Strength
         for (int i = 2; i < lower.Length; i++) if (lower[i] - lower[i - 1] == lower[i - 1] - lower[i - 2] && Math.Abs(lower[i] - lower[i - 1]) <= 1) effective--; // aaa, abc, 321
         int pool = (text.Any(char.IsAsciiLetterLower) ? 26 : 0) + (text.Any(char.IsAsciiLetterUpper) ? 26 : 0) + (text.Any(char.IsAsciiDigit) ? 10 : 0) + (text.Any(c => !char.IsAsciiLetterOrDigit(c)) ? 30 : 0);
         double bits = pool == 0 ? 0 : Math.Max(0, Math.Min(effective, distinct * 1.6)) * Math.Log2(pool);
-        return bits switch { < 40 => (0, "zwak"), < 60 => (1, "matig"), < 80 => (2, "sterk"), _ => (3, "heel sterk") };
+        return bits switch { < 40 => (0, "weak"), < 60 => (1, "fair"), < 80 => (2, "strong"), _ => (3, "very strong") };
     }
 
     public const int MinimumPassword = 10;
     public static string? Problem(LockKind kind, string text) =>
-        kind.HasFlag(LockKind.Pin) ? text.Length is < 4 or > 12 || !text.All(char.IsAsciiDigit) ? "Een pin heeft 4 tot 12 cijfers." : null
-        : kind.HasFlag(LockKind.Password) ? text.Length < MinimumPassword ? $"Gebruik minstens {MinimumPassword} tekens." : Of(text).Level == 0 ? "Dit wachtwoord is te makkelijk te raden. Neem bijvoorbeeld vier willekeurige woorden." : null : null;
+        kind.HasFlag(LockKind.Pin) ? text.Length is < 4 or > 12 || !text.All(char.IsAsciiDigit) ? "A PIN has 4 to 12 digits." : null
+        : kind.HasFlag(LockKind.Password) ? text.Length < MinimumPassword ? $"Use at least {MinimumPassword} characters." : Of(text).Level == 0 ? "This password is too easy to guess. Use four random words, for example." : null : null;
 }

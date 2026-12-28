@@ -55,9 +55,9 @@ public static class DeviceKey
 
     public static string TextOf(DeviceKind kind) => kind switch
     {
-        DeviceKind.Tpm => "Gekoppeld aan de TPM-chip van deze pc.",
-        DeviceKind.Board => "Deze pc heeft geen bruikbare TPM-chip; gekoppeld aan het nummer van het moederbord.",
-        _ => "Deze pc heeft geen TPM-chip en het moederbord geeft geen bruikbaar nummer. Er is dus geen koppeling aan de pc: gebruik een sterk wachtwoord of een USB-sleutel."
+        DeviceKind.Tpm => "Tied to the TPM chip of this PC.",
+        DeviceKind.Board => "This PC has no usable TPM chip; tied to the motherboard serial number.",
+        _ => "This PC has no TPM chip and the motherboard gives no usable number, so there is no tie to the PC: use a strong password or a USB key."
     };
 
     // ---- Moederbord ----
@@ -121,14 +121,14 @@ public static class UsbKeys
     public static List<Stick> Sticks()
     {
         var windows = Path.GetPathRoot(Environment.SystemDirectory) ?? "";
-        return [.. Drives(d => d.DriveType == DriveType.Removable), .. Drives(d => d.DriveType == DriveType.Fixed && !d.RootDirectory.FullName.Equals(windows, StringComparison.OrdinalIgnoreCase)).Select(s => s with { Label = s.Label + ", vaste schijf", Fixed = true })];
+        return [.. Drives(d => d.DriveType == DriveType.Removable), .. Drives(d => d.DriveType == DriveType.Fixed && !d.RootDirectory.FullName.Equals(windows, StringComparison.OrdinalIgnoreCase)).Select(s => s with { Label = s.Label + ", fixed drive", Fixed = true })];
     }
 
     private static List<Stick> Drives(Func<DriveInfo, bool> want)
     {
         var found = new List<Stick>();
         foreach (var drive in DriveInfo.GetDrives())
-            try { if (drive.DriveType is DriveType.Removable or DriveType.Fixed && want(drive) && drive.IsReady) found.Add(new(drive.RootDirectory.FullName, drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : "USB-stick")); }
+            try { if (drive.DriveType is DriveType.Removable or DriveType.Fixed && want(drive) && drive.IsReady) found.Add(new(drive.RootDirectory.FullName, drive.VolumeLabel.Length > 0 ? drive.VolumeLabel : "USB stick")); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return found;
     }
@@ -140,7 +140,7 @@ public static class UsbKeys
     {
         var path = Path.Combine(stick.Root, $"{Prefix}{id}.key");
         File.WriteAllText(path, Convert.ToHexString(key));
-        if (!Get(path)!.AsSpan().SequenceEqual(key)) throw new IOException("De stick bewaarde de sleutel niet goed.");
+        if (!Get(path)!.AsSpan().SequenceEqual(key)) throw new IOException("The stick did not store the key properly.");
     }
 
     public static (byte[]? Key, string Path) Find(string id)
