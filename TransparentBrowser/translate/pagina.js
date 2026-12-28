@@ -139,6 +139,9 @@
     if (!live) for (const unit of units.values()) unit.fixed = encode(unit);
   }
 
+  // Alleen de tekst, zonder onze eigen merktekens. Komt nooit als HTML in de pagina.
+  const bare = text => text.split('<').map((part, i) => i ? part.slice(part.indexOf('>') + 1) : part).join('');
+
   const distance = unit => { const box = unit.el.getBoundingClientRect?.() ?? unit.el.host.getBoundingClientRect(); return box.width === 0 ? 1e7 : box.bottom < 0 ? 1e5 - box.bottom : Math.max(0, box.top - innerHeight); };
 
   function take(most, size) {
@@ -150,7 +153,7 @@
     for (const [, key, unit] of list) {
       const html = encode(unit);
       if (unit.fixed !== undefined && html !== unit.fixed) { units.delete(key); continue; } // Intussen iets anders.
-      if (!letters(html.replace(/<[^>]*>/g, '')) || html.length > 20000) { units.delete(key); continue; }
+      if (!letters(bare(html)) || html.length > 20000) { units.delete(key); continue; }
       if (out.length === most || out.length > 0 && total + html.length > size) break;
       total += html.length;
       unit.busy = true;
@@ -166,7 +169,7 @@
       units.delete(k);
       if (!unit || !unit.el.isConnected) continue;
       if (unit.name) {
-        const text = plain(h.replace(/<[^>]*>/g, ''));
+        const text = plain(bare(h));
         const saved = originals.get(unit.el) ?? originals.set(unit.el, new Map()).get(unit.el);
         saved.names ??= {};
         if (unit.name === '#titel') { saved.names['#titel'] ??= unit.value; document.title = text; }
