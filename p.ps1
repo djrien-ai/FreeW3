@@ -1,5 +1,4 @@
 $ErrorActionPreference='Continue'; function S($t){ Write-Host "UI| $t" }
-gh release download v1.17.2 -R sandboxie-plus/Sandboxie -p '*Classic-x64*' -p '*checksum*' -D s 2>&1 | Out-Null
 if (-not (Test-Path s\*.exe)) { $tag = (gh release list -R sandboxie-plus/Sandboxie --exclude-pre-releases -L 1 --json tagName | ConvertFrom-Json)[0].tagName; S "tag $tag"; gh release download $tag -R sandboxie-plus/Sandboxie -p '*Classic-x64*' -p '*checksum*' -D s }
 $i = Get-Item s\*Classic-x64*.exe; S "$($i.Name) $($i.Length)"; Get-ChildItem s | % { S $_.Name }
 Start-Process $i.FullName '/S /install' -Wait; $d = "$env:ProgramFiles\Sandboxie"; S "start: $(Test-Path $d\Start.exe) ini: $(Test-Path $d\SbieIni.exe)"
@@ -23,21 +22,24 @@ class P { static void T(string n, Action a){ try { a(); File.AppendAllText("C:\\
  Process.Start(new ProcessStartInfo("ping.exe","-n 60 127.0.0.1"){UseShellExecute=false}); } }
 '@
 Set-Content p.cs $cs; & C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:kwaad.exe p.cs
-$t=[Diagnostics.Stopwatch]::StartNew(); $x = Start-Process "$d\Start.exe" "/box:$b /silent /wait `"$pwd\kwaad.exe`"" -PassThru; [void]$x.WaitForExit(60000); S "exe klaar $($t.Elapsed.TotalSeconds) code $($x.ExitCode)"
-S "pids: $((& "$d\Start.exe" /box:$b /listpids | Out-String) -replace '\s+',' ')"
-S "buiten: verslag $(Test-Path C:\verslag.txt) run $((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue).Kwaad) hosts $((gc C:\Windows\System32\drivers\etc\hosts) -match 'bank') svc $([bool](Get-Service KwaadSvc -ErrorAction SilentlyContinue)) task $([bool](Get-ScheduledTask Kwaad -ErrorAction SilentlyContinue))"
-Get-ChildItem C:\fw3box -Recurse -File -Force -ErrorAction SilentlyContinue | select -First 60 | % { S "  $($_.FullName) $($_.Length)" }
-Get-Content C:\fw3box\drive\C\verslag.txt -ErrorAction SilentlyContinue | % { S "  > $_" }
-Get-ChildItem Registry::HKEY_USERS | ? { $_.Name -match 'Sandbox' } | % { S "hive $($_.Name)"; Get-ChildItem "Registry::$($_.Name)" -Recurse -ErrorAction SilentlyContinue | ? { $_.Name -match 'CurrentVersion\\Run$|Services\\Kwaad' } | % { S "   $($_.Name): $($_.Property -join ',')" } }
-& "$d\Start.exe" /box:$b /terminate; Start-Sleep 3; & "$d\Start.exe" /box:$b /silent delete_sandbox_silent; Start-Sleep 5; S "na wissen: $(Test-Path C:\fw3box)"
-gh release download v0.21.1 -R enasnimai/FreeW3 -p '*.msi' -D m; $m = (Get-Item m\*.msi).FullName; $t.Restart(); $x = Start-Process "$d\Start.exe" "/box:$b /silent /wait msiexec.exe /i `"$m`" /qn /l*v C:\msi.log" -PassThru; [void]$x.WaitForExit(240000); S "msi klaar $($t.Elapsed.TotalSeconds) code $($x.ExitCode) buiten: $(Test-Path "$env:ProgramFiles\FreeW3")"
-Get-ChildItem C:\fw3box -Recurse -File -Force -ErrorAction SilentlyContinue | group { $_.DirectoryName } | sort Count -Descending | select -First 12 | % { S "  $($_.Count) $($_.Name)" }; Get-Content C:\fw3box\drive\C\msi.log -ErrorAction SilentlyContinue | select -Last 12 | % { S "  log $_" }
-& "$d\Start.exe" /box:$b /terminate; Start-Sleep 2; & "$d\Start.exe" /box:$b /silent delete_sandbox_silent; Start-Sleep 5
-$s = @'
-[DllImport("amsi.dll", CharSet=CharSet.Unicode)] public static extern int AmsiInitialize(string n, out IntPtr c);
-[DllImport("amsi.dll", CharSet=CharSet.Unicode)] public static extern int AmsiScanBuffer(IntPtr c, byte[] b, uint l, string n, IntPtr s, out int r);
+
+$n = @'
+using System; using System.Runtime.InteropServices; using Microsoft.Win32; using Microsoft.Win32.SafeHandles;
+public static class H { [DllImport("advapi32.dll", CharSet=CharSet.Unicode)] static extern int RegLoadAppKey(string f, out IntPtr k, int sam, int o, int r);
+ static void W(RegistryKey k, string p, int d){ foreach(var v in k.GetValueNames()){ var x=k.GetValue(v,"",RegistryValueOptions.DoNotExpandEnvironmentNames); Console.WriteLine("UI|   "+p+" : "+v+" = "+(x is byte[]?"(bin "+((byte[])x).Length+")":x is string[]?string.Join(";",(string[])x):x.ToString())); } foreach(var s in k.GetSubKeyNames()) try{ using(var q=k.OpenSubKey(s)) W(q,p+"\\"+s,d+1);}catch(Exception e){Console.WriteLine("UI|   "+p+"\\"+s+" "+e.Message);} }
+ public static void Dump(string f){ IntPtr k; int r=RegLoadAppKey(f,out k,0x20019,0,0); Console.WriteLine("UI| hive "+r); if(r==0) using(var q=RegistryKey.FromHandle(new SafeRegistryHandle(k,true))) W(q,"",0); } }
 '@
-$am = Add-Type -MemberDefinition $s -Name A -Namespace Z -PassThru; $c=[IntPtr]::Zero; S "amsi init $($am::AmsiInitialize('FreeW3',[ref]$c))"
-foreach($q in @{n='eicar';b=[Text.Encoding]::ASCII.GetBytes('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')},@{n='amsitest';b=[Text.Encoding]::Unicode.GetBytes('AMSI Test Sample: 7e72c3ce-861b-4339-8740-0ac1484c1386')},@{n='gewoon';b=[IO.File]::ReadAllBytes("$pwd\kwaad.exe")}){ $r=0; $h=$am::AmsiScanBuffer($c,$q.b,$q.b.Length,$q.n,[IntPtr]::Zero,[ref]$r); S "$($q.n) hr $('{0:x}' -f $h) r $r" }
-S "defender: $((Get-MpComputerStatus | select AMServiceEnabled,RealTimeProtectionEnabled,AntivirusEnabled | Out-String) -replace '\s+',' ')"
-$u = Get-ChildItem "$d\*" -Include *.exe | % Name; S ($u -join ' '); Start-Process $i.FullName '/S /remove' -Wait; Start-Sleep 3; S "weg: $(-not (Test-Path $d\Start.exe)) svc $([bool](Get-Service SbieSvc -ErrorAction SilentlyContinue))"
+Add-Type $n
+function Einde($wat, $dump) { & "$d\Start.exe" /box:$b /terminate; Start-Sleep 4; Copy-Item C:\fw3box\RegHive "C:\hive-$wat" -ErrorAction SilentlyContinue; if ($dump) { [H]::Dump("C:\hive-$wat") }; & "$d\Start.exe" /box:$b /silent delete_sandbox_silent; for($q=0;$q -lt 30 -and (Test-Path C:\fw3box);$q++){ Start-Sleep 1 }; S "$wat gewist na $q s: $(-not (Test-Path C:\fw3box))" }
+Get-ChildItem 'C:\Users\Public\Desktop',"$env:USERPROFILE\Desktop",'C:\ProgramData\Microsoft\Windows\Start Menu\Programs' | ? { $_.Name -match 'andbox' } | % { S "over: $($_.FullName)" }; S "run: $((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue) -replace '\s+',' ') procs $((Get-Process Sbie* | % Name) -join ',')"
+$tag2 = 'https://api.github.com/repos/sandboxie-plus/Sandboxie/releases/latest'; $r = Invoke-RestMethod $tag2 -Headers @{Authorization="Bearer $env:GH_TOKEN"}; S "laatste $($r.tag_name): $(($r.assets | % name) -join ' ')"
+$x = Start-Process "$d\Start.exe" "/box:$b /silent /wait `"$pwd\kwaad.exe`"" -PassThru; [void]$x.WaitForExit(60000); Einde 'gewoon' $true
+gh release download v0.21.1 -R enasnimai/FreeW3 -p '*.msi' -D m; $m = (Get-Item m\*.msi).FullName
+Ini DropAdminRights y; Ini FakeAdminRights y; & "$d\Start.exe" /reload; Start-Sleep 2
+$x = Start-Process "$d\Start.exe" "/box:$b /silent /wait `"$pwd\kwaad.exe`"" -PassThru; [void]$x.WaitForExit(60000); Get-Content C:\fw3box\drive\C\verslag.txt -ErrorAction SilentlyContinue | % { S "  nep> $_" }; Einde 'nep' $false
+$x = Start-Process "$d\Start.exe" "/box:$b /silent /wait msiexec.exe /i `"$m`" /qn /l*v C:\msi.log" -PassThru; [void]$x.WaitForExit(120000); S "msi nep code $($x.ExitCode) exe $(Test-Path 'C:\fw3box\drive\C\Program Files\FreeW3\FreeW3.exe')"; Get-Content C:\fw3box\drive\C\msi.log -ErrorAction SilentlyContinue | sls 'error|return value 3' | select -First 6 | % { S "  log $_" }; Einde 'msinep' $false
+Ini MsiInstallerExemptions y; & "$d\Start.exe" /reload; Start-Sleep 2
+$x = Start-Process "$d\Start.exe" "/box:$b /silent /wait msiexec.exe /i `"$m`" /qn" -PassThru; [void]$x.WaitForExit(120000); S "msi nep+ code $($x.ExitCode) exe $(Test-Path 'C:\fw3box\drive\C\Program Files\FreeW3\FreeW3.exe')"; Einde 'msinep2' $true
+$e = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'; [IO.File]::WriteAllText("$pwd\eicar.com", $e); foreach ($f in 'eicar.com','kwaad.exe') { $uit = & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$pwd\$f" -DisableRemediation; S "mp $f $LASTEXITCODE $($uit -join ' ')" }
+$t=[Diagnostics.Stopwatch]::StartNew(); $x = Start-Process $i.FullName '/S /remove' -PassThru -Wait; S "weg code $($x.ExitCode)"; for($q=0;$q -lt 90 -and ((Test-Path $d\Start.exe) -or (Get-Service SbieSvc -ErrorAction SilentlyContinue));$q++){ Start-Sleep 1 }; S "weg na $($t.Elapsed.TotalSeconds): $(-not (Test-Path $d\Start.exe)) svc $([bool](Get-Service SbieSvc -ErrorAction SilentlyContinue)) procs $((Get-Process | ? { $_.Name -match 'Sandboxie|Sbie|KmdUtil' } | % Name) -join ',')"
+Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Sandboxie*' -ErrorAction SilentlyContinue | % { S "un $($_.UninstallString)" }
