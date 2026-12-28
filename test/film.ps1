@@ -57,15 +57,18 @@ ffmpeg -v error -y -f lavfi -i 'testsrc2=size=1280x720:rate=25' -f lavfi -i 'sin
 $b = [IO.File]::ReadAllBytes("$bron\film.mkv"); Say "film: $([int]($b.Length/1MB)) MB"
 $stuk = 262144; $sha = [Security.Cryptography.SHA1]::Create(); $h = New-Object IO.MemoryStream; for ($i = 0; $i -lt $b.Length; $i += $stuk) { $x = $sha.ComputeHash($b, $i, [Math]::Min($stuk, $b.Length - $i)); $h.Write($x, 0, 20) }
 $uit = New-Object IO.MemoryStream; function T($s) { $y = [Text.Encoding]::ASCII.GetBytes($s); $uit.Write($y, 0, $y.Length) }
-T "d4:infod6:lengthi$($b.Length)e4:name8:film.mkv12:piece lengthi${stuk}e6:pieces$($h.Length):"; $y = $h.ToArray(); $uit.Write($y, 0, $y.Length); T 'ee'; [IO.File]::WriteAllBytes("$bron\film.torrent", $uit.ToArray())
+T "d8:announce30:http://127.0.0.1:8600/announce4:infod6:lengthi$($b.Length)e4:name8:film.mkv12:piece lengthi${stuk}e6:pieces$($h.Length):"; $y = $h.ToArray(); $uit.Write($y, 0, $y.Length); T 'ee'; [IO.File]::WriteAllBytes("$bron\film.torrent", $uit.ToArray())
+$track = Start-Job { $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://127.0.0.1:8600/'); $l.Start(); $n = 0
+  while ($true) { $c = $l.GetContext(); $n++; $o = New-Object IO.MemoryStream; $y = [Text.Encoding]::ASCII.GetBytes('d8:intervali5e12:min intervali5e5:peers6:'); $o.Write($y, 0, $y.Length); $o.Write([byte[]](127, 0, 0, 1, 27, 87), 0, 6); $o.WriteByte(101)
+    $y = $o.ToArray(); $c.Response.ContentType = 'text/plain'; $c.Response.OutputStream.Write($y, 0, $y.Length); $c.Response.Close(); Set-Content C:\track.txt $n } }
 $zaai = Start-Process aria2c -ArgumentList '--seed-ratio=0','--dir=C:\film','--check-integrity=true','--listen-port=6999','--enable-dht=false','--bt-enable-lpd=false','--max-upload-limit=700K','C:\film\film.torrent' -PassThru -WindowStyle Hidden; sleep 5; Say "zaaier loopt: $(-not $zaai.HasExited)"
 New-Item -ItemType Directory -Force $data | Out-Null; [IO.File]::WriteAllText("$data\settings.json", '{"SettingsVersion":13,"AutoUpdateEngine":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[],"TorrentOnlyVpn":false}', (New-Object Text.UTF8Encoding $false))
 $p = Start-Process $exe -PassThru; sleep 25; Menu 'Components'; Click (Id (Main) 'VLCAdd'); for ($i = 0; $i -lt 90; $i++) { sleep 2; $s = Naam 'VLCState'; if ($s -match 'Added|Could not|Stopped') { break } }; Say "vlc: $s"
 Menu 'Torrents'; Click (Id (Main) 'FileButton'); Dialoog 'Torrent file' 'C:\film\film.torrent'; $w = DWin 'Add torrent'; Click (Id $w 'OkButton'); sleep 3
 (Lijst | select -First 1).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1
-(Id (Main) 'PeersTab').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Val (Main) 'PeerBox' '127.0.0.1:6999'; Click (Id (Main) 'PeerButton'); sleep 8
+sleep 12
 function Stand { ((Lijst | select -First 1).FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | % { $_.Current.Name }) -join ', ' }
-Say "bezig: $(Stand)"; Shot 'fi-bezig'
+Say "bezig: $(Stand); tracker gevraagd: $(Get-Content C:\track.txt -ErrorAction SilentlyContinue)"; Shot 'fi-bezig'
 (Id (Main) 'FilesTab').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 2; $f = (Id (Main) 'FileList').FindFirst($T::Children, (New-Object System.Windows.Automation.OrCondition((New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem)))))
 $f.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1; Click (Id (Main) 'PlayFile')
 for ($i = 0; $i -lt 30; $i++) { sleep 2; $t1 = Naam 'TimeText'; if ($t1 -match '^0:0[2-9]|^0:[1-5]|^00:0[2-9]|^00:[1-5]') { break } }; Say "speelt na $($i*2) s: $t1 | $(Status)"; Shot 'fi-speelt'; sleep 6; $t2 = Naam 'TimeText'; Say "loopt door: $($t2 -ne $t1) $t2"
@@ -73,5 +76,5 @@ for ($i = 0; $i -lt 30; $i++) { sleep 2; $t1 = Naam 'TimeText'; if ($t1 -match '
 Menu 'Torrents'; Say "nog bezig: $(Stand)"
 Say "leesbaar op schijf: $(@(Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | ? { $_.Length -gt 1MB } | ? { try { $r = [IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite'); $q = New-Object byte[] 4; [void]$r.Read($q, 0, 4); $r.Close(); $q[0] -eq 0x1A -and $q[1] -eq 0x45 } catch { $false } }).Count)"
 Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime' } -MaxEvents 2 -ErrorAction SilentlyContinue | % { Say "FOUT crash: $($_.Message.Substring(0,[Math]::Min(900,$_.Message.Length)) -replace '\s+',' ')" }
-$p.Kill(); $zaai.Kill(); sleep 3; Remove-Item $data, C:\film -Recurse -Force -ErrorAction SilentlyContinue
+$p.Kill(); $zaai.Kill(); Stop-Job $track; Remove-Job $track -Force; sleep 3; Remove-Item $data, C:\film -Recurse -Force -ErrorAction SilentlyContinue
 Klaar @('vlc: .*Added', 'loopt door: True', 'gesprongen na .* s: 0?2:0', 'leesbaar op schijf: 0')
