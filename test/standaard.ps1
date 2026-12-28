@@ -87,9 +87,9 @@ Go 'http://bestaat-niet.test/geheim?token=abc'; sleep 6; Say "status: $(Status)"
 $k = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | ? { $_.CommandLine -like '*--type=renderer*' }; $k | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; sleep 4
 Say '== instellingen'
 Click (Nm (Main) 'Settings'); $w = DWin 'Settings'; sleep 1
-$b = Id $w 'LogFolderButton'; $b.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern) 2>$null
+$b = Id $w 'LogViewButton'; $b.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern) 2>$null
 Shot 'instellingen'
-Click (Id $w 'EventsButton'); sleep 30; Shot 'logboeken'; Get-Process mmc -ErrorAction SilentlyContinue | Stop-Process -Force
+
 Click (Id $w 'DefaultButton'); sleep 8; Shot 'standaard'; Get-Process SystemSettings -ErrorAction SilentlyContinue | Stop-Process -Force
 Click (Nm $w 'Cancel'); sleep 1
 

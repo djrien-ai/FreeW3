@@ -2,7 +2,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="FreeW3"
            Manufacturer="FreeW3"
-           Version="0.21.1"
+           Version="0.22.0"
            UpgradeCode="D7B5D6A4-3C20-4D9A-AF12-61DCA0E3A781">
     <SummaryInformation Description="FreeW3 Browser for Windows" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of FreeW3 is already installed." />
@@ -51,8 +51,6 @@
       <Directory Id="INSTALLFOLDER" Name="FreeW3" />
     </StandardDirectory>
 
-    <StandardDirectory Id="DesktopFolder" />
-
     <StandardDirectory Id="ProgramMenuFolder">
       <Directory Id="ProgramMenuDir" Name="FreeW3" />
     </StandardDirectory>
@@ -83,12 +81,12 @@
     </DirectoryRef>
   </Fragment>
   <Fragment>
-    <DirectoryRef Id="DesktopFolder">
+    <StandardDirectory Id="DesktopFolder">
       <Component Id="DesktopShortcut" Guid="*" Condition="DESKTOPICON">
         <Shortcut Id="DesktopIcon" Name="FreeW3" Target="[INSTALLFOLDER]FreeW3.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\FreeW3" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-    </DirectoryRef>
+    </StandardDirectory>
   </Fragment>
   <!-- Leest FreeW3 bij de allereerste start, zie SetupChoice.cs. -->
   <Fragment>

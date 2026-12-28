@@ -15,7 +15,7 @@ public partial class MainWindow
     private OfficeSuite Office => _officeSuite ??= new OfficeSuite(DataFolder);
     private readonly Dictionary<string, FileSystemWatcher> _officeFiles = new(StringComparer.OrdinalIgnoreCase);
 
-    private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
+    private const string FileFilter = "All files|*.*|Pdf|*.pdf|Word, Excel, PowerPoint, OpenDocument|*.doc;*.docx;*.odt;*.rtf;*.xls;*.xlsx;*.ods;*.ppt;*.pptx;*.odp|Images|*.png;*.jpg;*.jpeg;*.gif;*.webp;*.bmp;*.svg;*.heic;*.heif;*.tif;*.tiff;*.dng;*.cr2;*.cr3;*.nef;*.arw;*.orf;*.rw2;*.raf|Archives|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.bz2;*.xz|3D models|*.stl;*.3mf;*.obj;*.ply;*.glb;*.gcode|Video and music|*.mp4;*.m4v;*.webm;*.mov;*.mkv;*.avi;*.mp3;*.m4a;*.ogg;*.wav;*.flac";
 
     private async void AskOpenFile()
     {

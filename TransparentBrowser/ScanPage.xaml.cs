@@ -38,7 +38,7 @@ public partial class ScanPage : UserControl
                 if (t.StartsWith("Scanning")) ScanCancelButton.Visibility = Visibility.Collapsed;
             }), _stop.Token);
             _stop = null;
-            ScanState.Text = text + outcome switch { ScanOutcome.Found => " Do not set a password or lock yet. Let the scan outside Windows remove it.", _ => "" };
+            ScanState.Text = text + outcome switch { ScanOutcome.Found => " Do not set a password or lock yet. A scanner can also be wrong; the scan outside Windows gives a second opinion and can remove it.", _ => "" };
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { ScanState.Text = "Not scanned: you did not give Windows permission."; }
         catch (OperationCanceledException) { ScanState.Text = "Stopped."; }

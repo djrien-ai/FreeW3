@@ -72,6 +72,24 @@ jobs:
       - if: ${{ (contains(github.event.head_commit.message, '[config]') || (!contains(github.event.head_commit.message, '[document]') && !contains(github.event.head_commit.message, '[container]') && !contains(github.event.head_commit.message, '[extra]') && !(contains(github.event.head_commit.message, '[favorieten]') || contains(github.event.head_commit.message, '[firewall]') || contains(github.event.head_commit.message, '[cookies]') || contains(github.event.head_commit.message, '[start]') || contains(github.event.head_commit.message, '[standaard]') || contains(github.event.head_commit.message, '[wissen]')))) && contains('alles deel2', matrix.deel) }}
         shell: powershell
         run: .\test\config.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\schild.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\filters.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel1', matrix.deel) }}
+        shell: powershell
+        run: .\test\tabs.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\bekijk.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\vpn.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel2', matrix.deel) }}
+        shell: powershell
+        run: .\test\tor.ps1
       # Twee versies met een proefsleutel: de oude werkt zichzelf bij naar de nieuwe.
       - if: ${{ contains(github.event.head_commit.message, '[beta]') || matrix.deel == 'deel3' }}
         shell: pwsh

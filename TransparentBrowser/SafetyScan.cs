@@ -45,7 +45,7 @@ public static class SafetyScan
     /// <summary>Het verslag groeit aan; alleen het laatste deel, van na het begin van deze scan, telt.</summary>
     public static (ScanOutcome, string) Read(string report, DateTime began)
     {
-        int at = report.LastIndexOf("Microsoft Safety Scanner", StringComparison.OrdinalIgnoreCase);
+        int at = report.LastIndexOf("Microsoft Safety Scanner v", StringComparison.OrdinalIgnoreCase);
         var last = at < 0 ? "" : report[at..];
         var started = Regex.Match(last, @"Started On\s+(.+)", RegexOptions.IgnoreCase);
         if (!started.Success || !DateTime.TryParse(Regex.Replace(started.Groups[1].Value.Trim(), @"\s+", " "), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var when)

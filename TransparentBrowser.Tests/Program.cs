@@ -700,6 +700,7 @@ Check("Scanner: alleen van Microsoft", SafetyScan.Trusted(new("https://definitio
 var scLog = "Microsoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 21 10:00:00 2026\nThreat detected: Oud, x\n---\nMicrosoft Safety Scanner v1.4, (build 1.4)\nStarted On Mon Dec 28 15:00:00 2026\n"; var scTime = new DateTime(2026, 12, 28, 14, 59, 50);
 Check("Scanner: verslag schoon", SafetyScan.Read(scLog + "Results Summary:\n----------------\nNo infection found.\n", scTime).Item1 == ScanOutcome.Clean);
 Check("Scanner: verslag met vondst", SafetyScan.Read(scLog + "Threat detected: Trojan:Win32/Proef, partially removed\n", scTime) is (ScanOutcome.Found, var scText) && scText.Contains("Trojan:Win32/Proef") && !scText.Contains("Oud"));
+Check("Scanner: echt verslag, met slotregel", SafetyScan.Read(scLog + "Quick Scan Results:\n-------------------\nThreat Detected: Trojan:Win32/Proef.I, not removed.\n  Action: NoAction, Result: 0x00000000\nResults Summary:\n----------------\nFound Trojan:Win32/Proef.I, not removed.\nMicrosoft Safety Scanner Finished On Mon Dec 28 15:07:00 2026\nReturn code: 7 (0x7)\n", scTime) is (ScanOutcome.Found, "Found: Trojan:Win32/Proef.I."));
 Check("Scanner: afgebroken of oud telt niet als schoon", SafetyScan.Read(scLog, scTime).Item1 == ScanOutcome.Unknown && SafetyScan.Read(scLog + "No infection found.", scTime.AddDays(1)).Item1 == ScanOutcome.Unknown && SafetyScan.Read("", scTime).Item1 == ScanOutcome.Unknown);
 
 // Koppelingen: aanmelden, en tegen een nagebootste dienst zetten, tonen, halen en wissen.

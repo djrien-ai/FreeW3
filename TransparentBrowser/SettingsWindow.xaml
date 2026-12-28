@@ -99,12 +99,10 @@
                 <TextBlock Style="{StaticResource Note}" Text="Windows does not let a program set this itself. The button opens the right screen; choose FreeW3 there for HTTP, HTTPS, .html and, if you like, .pdf. Links from other programs then open here in a tab."/>
                 <Button x:Name="DefaultButton" Content="Choose default browser" HorizontalAlignment="Left" Click="Default_Click"/>
                 <TextBlock Text="Log" Style="{StaticResource Head}"/>
-                <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Also in the Windows Event Viewer, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
+                <TextBlock Style="{StaticResource Note}" Text="Starting, stopping, crashes, updates, VPN and errors, for 14 days. Windows also keeps it, in a separate FreeW3 log under Applications and Services Logs. Visited addresses are not included; for a load error, only the name of the site is in the file. With Privacy on, nothing is written."/>
                 <CheckBox x:Name="LogBox" Content="Keep a log" Margin="0,0,0,6"/>
                 <WrapPanel>
                     <Button x:Name="LogViewButton" Content="View log" Margin="0,0,8,8" Click="LogView_Click"/>
-                    <Button x:Name="LogFolderButton" Content="Open folder" Margin="0,0,8,8" Click="LogFolder_Click"/>
-                    <Button x:Name="EventsButton" Content="Windows Event Viewer" Margin="0,0,8,8" Click="Events_Click"/>
                     <Button x:Name="LogClearButton" Content="Erase log files" Margin="0,0,8,8" Click="LogClear_Click"/>
                 </WrapPanel>
                 <TextBlock Text="About" Style="{StaticResource Head}"/>

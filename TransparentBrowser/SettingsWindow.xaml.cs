@@ -60,7 +60,6 @@ public partial class SettingsWindow : Window
             : "There is no lock. Choose a password, a USB key or a PIN; everything is then encrypted. If you forget it and also lose the recovery code, your data is gone: there is no back door.";
         LockSetButton.Content = locked ? "Choose another lock" : "Set lock";
         LockRemoveButton.Visibility = LockOptions.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
-        LogFolderButton.Visibility = EventsButton.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
         ThemeBox.SelectedIndex = Math.Max(0, Array.IndexOf(BrowserSettings.Themes, settings.Theme));
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
             if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
@@ -130,8 +129,6 @@ public partial class SettingsWindow : Window
     private void Basics_Click(object sender, RoutedEventArgs e) { Page = StartPage.Basics; Close(); }
 
     private void Default_Click(object sender, RoutedEventArgs e) => Try(MainWindow.ChooseDefaultBrowser);
-    private void LogFolder_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenLogFolder);
-    private void Events_Click(object sender, RoutedEventArgs e) => Try(MainWindow.OpenEventViewer);
     private void LogClear_Click(object sender, RoutedEventArgs e) => MessageText.Text = $"{Log.Clear()} log files erased. What is already in the Windows Event Viewer stays there.";
 
     private void Try(Action open)

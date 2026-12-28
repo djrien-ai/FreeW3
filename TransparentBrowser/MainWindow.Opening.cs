@@ -76,16 +76,6 @@ public partial class MainWindow
         await OpenTabAsync(DocPage.Add(new OpenDocument("log.log", System.Text.Encoding.UTF8.GetBytes(text))));
     }
 
-    public static void OpenLogFolder()
-    {
-        System.IO.Directory.CreateDirectory(Log.Folder);
-        Process.Start(new ProcessStartInfo(Log.Folder) { UseShellExecute = true })?.Dispose();
-    }
-
-    /// <summary>De Logboeken van Windows, bij het eigen logboek van FreeW3.</summary>
-    public static void OpenEventViewer() =>
-        Process.Start(new ProcessStartInfo("eventvwr.exe", $"/c:{Log.Source}") { UseShellExecute = true })?.Dispose();
-
     public static void ChooseDefaultBrowser() =>
         Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppMachine=FreeW3") { UseShellExecute = true })?.Dispose();
 }
