@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.25.0
+This version is about security. Thanks to djrien-ai for the careful reports.
+- **Updates itself.** FreeW3 looks once a day, downloads a new version and checks its signature. It is installed when you click Update.
+- **Gatekeeper:** all connections of the closed Microsoft engine now pass through FreeW3. In Pro, Toolbox, Engine traffic shows which servers it contacts by itself, and you can block them. Usage data (telemetry) is blocked by default.
+- Crash reports of the engine no longer go to Microsoft.
+- **VPN:** Microsoft's installer goes around the VPN. FreeW3 no longer starts it by itself while the VPN is on.
+- A website can no longer reach your router by pointing an ordinary name at your home network.
+- Video calls no longer show sites the addresses of your home network. You can turn this off in about:config.
+- Sites on shared hosts such as github.io now count as separate sites, for the firewall, cookies and fingerprint protection.
+- Archives are opened with libarchive 3.8.9, built from source, which fixes known vulnerabilities.
+- Settings asks before unsaved changes are lost. Large uploads no longer take up memory twice in Step by step.
+
 ## 0.24.0
 - **Stronger ad blocker.** FreeW3 now uses the filter lists of uBlock Origin as well, and its scripts against stubborn ads and sites that detect ad blockers. If you chose your own lists, nothing is added.
 - **Toolbox:** one menu for everything, with headings. Cookies, Firewall, Network, passwords, translating, SSH, torrents, IRC, Tor Browser and components are in it. Drag anything to the bar, the firewall with its slider too. The button with the squares is gone.

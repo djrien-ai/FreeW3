@@ -860,6 +860,8 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", true, [], []) && !EngineServices.Denied("x.events.data.microsoft.com", true, [], ["x.events.data.microsoft.com"]) && !EngineServices.Denied("x.events.data.microsoft.com", false, [], []) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", true, [], []));
     web.Stop();
 }
+foreach (var part in System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(ubFolder, "..", "..", "vendor-versions.json"))).RootElement.EnumerateArray())
+    Check($"Versielijst klopt: {part.GetProperty("name")}", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(ubFolder, "..", part.GetProperty("file").GetString()!)))).Equals(part.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase), "Pas vendor-versions.json aan.");
 Check("Gedeelde diensten", Domains.Registrable("jan.github.io") == "jan.github.io" && Domains.Registrable("a.jan.github.io") == "jan.github.io" && Domains.Registrable("github.io") == "github.io" && Domains.Registrable("x.y.web.core.windows.net") == "y.web.core.windows.net" && Domains.Registrable("a.bbc.co.uk") == "bbc.co.uk" && Domains.Registrable("jan.blogspot.be") == "jan.blogspot.be" && Domains.Registrable("a.b.be") == "b.be");
 
 // Vertalen.
