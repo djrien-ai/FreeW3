@@ -104,7 +104,7 @@ public partial class MainWindow
         HostOf(tab).Children.Add(view);
         try
         {
-            await view.EnsureCoreWebView2Async(_environment, CreateControllerOptions());
+            await view.EnsureCoreWebView2Async(_environment, CreateControllerOptions()).WaitAsync(EngineLimit);
             await ConfigureAsync(tab, view.CoreWebView2);
             if (!_profileReady)
             {

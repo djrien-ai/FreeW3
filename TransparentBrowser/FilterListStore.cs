@@ -89,12 +89,10 @@ public sealed class FilterListStore(string folder)
     /// <returns>Foutmeldingen; de oude lijst blijft staan als een download mislukt.</returns>
     public async Task<List<string>> UpdateAsync(IEnumerable<string> urls, HttpClient http, bool force = false, CancellationToken stop = default)
     {
-        if (stop.IsCancellationRequested) return [];
         Directory.CreateDirectory(folder);
         var errors = new List<string>();
         foreach (var url in urls)
         {
-            if (stop.IsCancellationRequested) break;
             if (!force && !NeedsUpdate([url])) continue;
             try
             {
@@ -104,13 +102,10 @@ public sealed class FilterListStore(string folder)
                 var start = text.TrimStart('\uFEFF', ' ', '\r', '\n');
                 if (!start.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase) && !(Trusted(url) && start.StartsWith('!') && text.Length > 1000))
                     throw new InvalidDataException("not a filter list");
-                stop.ThrowIfCancellationRequested();
-                await File.WriteAllTextAsync(CachePath(url) + ".tmp", text, stop);
-                if (stop.IsCancellationRequested) { File.Delete(CachePath(url) + ".tmp"); break; }
+                await File.WriteAllTextAsync(CachePath(url) + ".tmp", text);
                 File.Move(CachePath(url) + ".tmp", CachePath(url), overwrite: true);
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { try { File.Delete(CachePath(url) + ".tmp"); } catch (IOException) { } break; }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TaskCanceledException)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or OperationCanceledException)
             {
                 errors.Add($"{url}: {ex.Message}");
             }
