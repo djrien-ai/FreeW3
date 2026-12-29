@@ -20,7 +20,11 @@ public partial class MainWindow
         try
         {
             _gate = new Gatekeeper(() => new(_settings.VpnEnabled && _route is null, _route), h => EngineServices.Denied(h, _settings.BlockTelemetry, _settings.EngineBlocked, _settings.EngineAllowed));
-            _gate.Seen += contact => { if (contact.ByEngine) Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this")); };
+            _gate.Seen += async contact =>
+            {
+                await Task.Delay(3000); // Vraagt een pagina er zo meteen om, dan is het geen eigen contact van de motor.
+                if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this"));
+            };
             _gateState = "The gatekeeper is on.";
         }
         catch (SocketException ex)

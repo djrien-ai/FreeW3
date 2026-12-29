@@ -40,23 +40,25 @@ public partial class MainWindow
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromSeconds(30);
             AddTraffic($"BROWSER  GET     {UpdateSource.Built.Latest}{Updater.ManifestName}");
-            _offer = await Updater.CheckAsync(http, UpdateSource.Built);
+            var offer = await Updater.CheckAsync(http, UpdateSource.Built);
             _settings.LastAppCheckUtc = DateTime.UtcNow;
             _settings.Save();
-            if (_offer is null && _ready is not null) _ready = null;
-            if (_offer is { } offer && _ready != offer && Updater.Installed && _settings.AutoUpdateApp)
+            if (offer is not null && _ready != offer && Updater.Installed && _settings.AutoUpdateApp)
             {
                 // Alvast ophalen en nakijken; installeren gebeurt pas als jij dat vraagt.
                 _updating = true;
-                ShowButtons();
+                if (asked) StatusText.Text = $"Downloading FreeW3 {offer.Version}…";
                 try
                 {
-                    http.Timeout = TimeSpan.FromMinutes(30);
-                    await Updater.DownloadAsync(http, UpdateSource.Built, offer, UpdateFolder, null, default);
+                    using var slow = VpnRoute.CreateHttpClient(_route);
+                    slow.Timeout = TimeSpan.FromMinutes(30);
+                    await Updater.DownloadAsync(slow, UpdateSource.Built, offer, UpdateFolder, null, default);
                     _ready = offer;
                 }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException) { Log.Warn(Log.Problem, $"Could not download FreeW3 {offer.Version} yet: {ex.Message}"); } // Bij het installeren volgt een nieuwe poging.
                 finally { _updating = false; }
             }
+            (_offer, _ready) = (offer, _ready == offer ? _ready : null);
             if (_offer is not null) StatusText.Text = $"FreeW3 {_offer.Version} is here{(_ready == _offer ? " and has been verified" : "")}. Click 'Update' to install it.";
             else if (asked) StatusText.Text += $" FreeW3 {Updater.Current} is the latest version.";
         }

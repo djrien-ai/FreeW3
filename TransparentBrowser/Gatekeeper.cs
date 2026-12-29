@@ -65,7 +65,7 @@ public sealed class Gatekeeper : IDisposable
     public void Forget() => _contacts.Clear();
 
     /// <summary>Een pagina vraagt iets aan deze server.</summary>
-    public void Asked(string host) { if (_asked.Count > 5000) _asked.Clear(); _asked[Clean(host)] = 0; }
+    public void Asked(string host) { if (_asked.Count > 5000) _asked.Clear(); host = Clean(host); _asked[host] = 0; if (_contacts.TryGetValue(host, out var contact)) contact.ByEngine = false; } // Soms verbindt de motor al net vóór de pagina erom vraagt.
     /// <summary>Deze site staat in de adresbalk: die mag op je thuisnetwerk staan.</summary>
     public void Opened(string host) { if (_opened.Count > 5000) _opened.Clear(); _opened[Clean(host)] = 0; Asked(host); }
     /// <summary>Je zit op een ander netwerk: een naam mag nu elders uitkomen.</summary>
@@ -109,6 +109,7 @@ public sealed class Gatekeeper : IDisposable
                 var end = await ReadAsync(client, 2, hurry.Token).ConfigureAwait(false);
                 if (head[1] != 1) { await AnswerAsync(client, 7).ConfigureAwait(false); return; } // Alleen gewone verbindingen.
                 host = Clean(host);
+                if (host.EndsWith(".transparentbrowser.internal", StringComparison.Ordinal)) { await AnswerAsync(client, 2).ConfigureAwait(false); return; } // Onze eigen pagina's: die komen nooit van het net.
                 var contact = Note(host);
                 Socket server;
                 try { server = await ConnectAsync(host, end[0] << 8 | end[1], contact, hurry.Token).ConfigureAwait(false); }
@@ -144,7 +145,6 @@ public sealed class Gatekeeper : IDisposable
         var contact = _contacts.GetOrAdd(host, h => { fresh = true; return new EngineContact(h) { ByEngine = !_asked.ContainsKey(h) }; });
         contact.Last = DateTime.Now;
         Interlocked.Increment(ref contact.Count);
-        if (!fresh && contact.ByEngine && _asked.ContainsKey(host)) contact.ByEngine = false;
         if (fresh) Seen?.Invoke(contact);
         return contact;
     }
@@ -274,6 +274,7 @@ public static class EngineServices
         new("msedge.api.cdp.microsoft.com", "Safety updates of the engine, such as withdrawn certificates", Keep: true),
         new("dl.delivery.mp.microsoft.com", "Downloads of engine updates", Keep: true),
         new("edgeupdates.microsoft.com", "Version check of the engine", Keep: true),
+        new("telem-edge.smartscreen.microsoft.com", "SmartScreen usage data (telemetry)", Telemetry: true),
         new("smartscreen.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true),
         new("smartscreen-prod.microsoft.com", "SmartScreen: is this site dangerous?", Keep: true),
         new("edge.microsoft.com", "Services of the engine, such as extension updates"),

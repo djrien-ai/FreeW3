@@ -44,4 +44,4 @@ P
 npm ci --ignore-scripts --no-audit --no-fund > npm.log 2>&1 || { tail -30 npm.log; exit 1; }
 npm run build > rollup.log 2>&1 || { tail -40 rollup.log; exit 1; }
 cp dist/libarchive.js dist/worker-bundle.js dist/libarchive.wasm LICENSE "$hier/uit/"
-cd "$hier/uit"; sha256sum *; strings -a libarchive.wasm | grep -m1 "^libarchive [0-9]"
+cd "$hier/uit"; sha256sum *; grep -aoE "libarchive [0-9]+\.[0-9]+\.[0-9]+" libarchive.wasm | sort -u
