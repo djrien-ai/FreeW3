@@ -85,11 +85,11 @@ foreach ($f in 'brief.docx','som.xlsx') {
   sleep 5; Shot "ze-$($f -replace '\W','')"; Say "$f open na $([int]$klok.Elapsed.TotalSeconds) s"
   $k = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Save'))) | ? { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | select -First 1
   if (-not $k) { Say "FOUT geen knop Save bij $f"; continue }
-  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; sleep 3; Say "$f na typen: $(Tekst)"; Shot "ze-$($f -replace '\W','')-getypt"
+  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; $klok.Restart(); while ($klok.Elapsed.TotalSeconds -lt 15 -and (Tekst) -notmatch 'Not saved yet') { sleep -m 300 }; Say "$f na typen: $(Tekst) na $([Math]::Round($klok.Elapsed.TotalSeconds, 1)) s"; $weg = 0; for ($q = 0; $q -lt 12; $q++) { sleep -m 400; if ((Tekst) -notmatch 'Not saved yet') { $weg++ } }; Say "$f melding verdwenen: $weg keer"; Shot "ze-$($f -replace '\W','')-getypt"
   Toets '^s'; sleep 5; Say "$f na Ctrl+S: $(Tekst)"; Shot "ze-$($f -replace '\W','')-bewaard"
 }
 Say "leesbaar op schijf: $((Leesbaar | ? { $_ -notmatch 'monsters' }) -join ', ')."
 Bestanden; Kies 'brief.docx'; Click (Id (Main) 'ExportButton'); Dialoog 'Export to your PC' 'C:\uit-brief.docx'; sleep 2
 Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('C:\uit-brief.docx'); $l = New-Object IO.StreamReader ($z.Entries | ? { $_.FullName -eq 'word/document.xml' }).Open(); $x = $l.ReadToEnd(); $z.Dispose(); Say "bewaard document: oud $($x.Contains('KROKODIL')) nieuw $($x.Contains('NIEUWEREGEL'))"
 Get-Process msedgewebview2 | sort WorkingSet64 -Descending | select -First 3 | % { Say "geheugen $([int]($_.WorkingSet64 / 1MB)) MB" }
-$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx na Ctrl\+S: .*Saved', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
+$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx melding verdwenen: 0 keer', 'som.xlsx melding verdwenen: 0 keer', 'brief.docx na Ctrl\+S: ^?Saved$|brief.docx na Ctrl\+S: Saved$', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
