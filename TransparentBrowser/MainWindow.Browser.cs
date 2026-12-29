@@ -59,6 +59,7 @@ public partial class MainWindow
         ReadTabs();
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
+            ChoseSite(_waiting[0]);
             _tabs.Add(new BrowserTab(_waiting[0]) { Title = new Uri(_waiting[0]) is { IsFile: false } site ? site.Host : System.IO.Path.GetFileName(new Uri(_waiting[0]).LocalPath) });
             _waiting.RemoveAt(0);
         }
@@ -538,6 +539,7 @@ public partial class MainWindow
         _history.Remove(_history.Entries.Where(e => e.Private).ToList());
         _closed.RemoveAll(t => t.Private);
         _privateRights.Clear();
+        _privateSites.Clear();
         _traffic.Clear();
         for (int i = 0; i < _beforePrivate.Count; i++)
             _tabs.Insert(i, new BrowserTab(_beforePrivate[i]) { Title = StartPage.Is(_beforePrivate[i]) ? StartPage.TitleOf(_beforePrivate[i]) : new Uri(_beforePrivate[i]).Host });
@@ -571,6 +573,7 @@ public partial class MainWindow
             _history.Remove(_history.Entries.ToList());
             _settings.HomeSites = [];
             _ownSites.Clear();
+            _privateSites.Clear();
             _settings.Save();
             ForgetClosed();
             foreach (var tab in AllTabs) tab.Visit = null;

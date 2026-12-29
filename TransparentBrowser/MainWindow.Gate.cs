@@ -26,7 +26,7 @@ public partial class MainWindow
                 await Task.Delay(3000); // Vraagt een pagina er zo meteen om, dan is het geen eigen contact van de motor.
                 if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this"));
             };
-            foreach (var host in _ownSites.Concat(_settings.HomeSites)) _gate.Opened(host);
+            foreach (var host in _ownSites.Concat(_settings.HomeSites).Concat(_settings.PrivacyEnabled ? _privateSites : [])) _gate.Opened(host);
             _gate.AtHome += host => Dispatcher.InvokeAsync(() =>
             {
                 if (_settings.PrivacyEnabled || _settings.HomeSites.Contains(host)) return;
@@ -43,13 +43,16 @@ public partial class MainWindow
     }
 
     private readonly HashSet<string> _ownSites = [];
+    /// <summary>Gekozen terwijl Privacy aanstond; dat vergeten we daarna.</summary>
+    private readonly HashSet<string> _privateSites = [];
 
     /// <summary>Jij koos dit adres, niet een website.</summary>
     private void ChoseSite(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
-        if (_ownSites.Count > 2000) _ownSites.Clear();
-        _ownSites.Add(uri.IdnHost);
+        var sites = _settings.PrivacyEnabled ? _privateSites : _ownSites;
+        if (sites.Count > 2000) sites.Clear();
+        sites.Add(uri.IdnHost);
         _gate?.Opened(uri.IdnHost);
     }
 
