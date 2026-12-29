@@ -417,7 +417,7 @@
                     <ListBox x:Name="TrafficList" SelectionChanged="TrafficList_SelectionChanged" ContextMenuOpening="TrafficMenu_Opening" SelectionMode="Extended" ItemTemplate="{StaticResource TrafficRow}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
                         <ListBox.ContextMenu>
-                            <ContextMenu/>
+                            <ContextMenu FontFamily="{x:Static SystemFonts.MessageFontFamily}" FontSize="14"/>
                         </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">

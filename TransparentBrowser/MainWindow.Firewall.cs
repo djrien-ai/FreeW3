@@ -288,7 +288,7 @@ public partial class MainWindow
             if (NetTools.All.FirstOrDefault(t => t.Id == "whois") is { } whois) Add("Whois", $"Look up {host}", () => OpenTool(whois, new() { ["host"] = host.Trim('[', ']') }));
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-        if (host.Length > 0) Add("CopyAddress", "Copy address", () => CopyTraffic(entry.Address));
+        if (host.Length > 0) Add("CopyAddress", "Copy address", () => CopyTraffic(entry.Link));
         Add("Copy", "Copy line", () => CopyTraffic(Whole(entry)));
 
         static string Whole(TrafficEntry t) => string.Join("   ", new[] { t.Line, t.Detail, t.Answer }.Where(x => x.Length > 0));
