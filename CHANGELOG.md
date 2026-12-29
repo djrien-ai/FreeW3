@@ -5,6 +5,7 @@
 - **Toolbox:** one menu for everything, with headings. Cookies, Firewall, Network, passwords, translating, SSH, torrents, IRC, Tor Browser and components are in it. Drag anything to the bar, the firewall with its slider too. The button with the squares is gone.
 - **Fingerprint protection** now also covers background scripts of a site (workers), except the rare kind that several tabs share.
 - The title bar shows the real version number.
+- Fixed: right after opening an Office document, FreeW3 could forget that you had already typed something, and close without asking.
 
 ## 0.23.0
 - **Translate pages** on your own PC with Firefox's translator (Ctrl+Shift+Y). The text goes nowhere. You can add and update languages. DeepL or your own LibreTranslate server is possible, but off until you set it up, and FreeW3 asks you for every site.

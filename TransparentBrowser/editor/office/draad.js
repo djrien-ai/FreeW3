@@ -25,7 +25,6 @@ Module.zetajs.then(zetajs => {
         model.storeToURL('file://' + out, [value('FilterName', filter), value('Overwrite', true)]);
         tell('pdf', { path: out });
       }); break;
-      case 'schoon': try { model.setModified(false); } catch { } break;
       case 'vuil': try { model.setModified(true); } catch { } break;
     }
   };
