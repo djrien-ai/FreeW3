@@ -18,6 +18,7 @@ public partial class MainWindow
     private WireGuardTunnel? _tunnel;
     private VpnRoute? _route;
     private bool _engineRestartNeeded;
+    private readonly SemaphoreSlim _exclusiveGate = new(1, 1); // Eén ingreep op de motor tegelijk.
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -154,6 +155,7 @@ public partial class MainWindow
         _consent?.Close();
         IsEnabled = false;
         StatusText.Text = "Erasing traces…";
+        await _exclusiveGate.WaitAsync(TimeSpan.FromSeconds(20)); // Een lopende herstart zou de motor na het opruimen weer starten.
         if (isolated) await CloseChecksAsync(); // Wat in de afzondering draait, mag FreeW3 niet overleven.
         await Task.WhenAny(ClearOnExitAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
         await WipeAsync();
@@ -656,7 +658,13 @@ public partial class MainWindow
     /// <summary>Voert één ingreep tegelijk uit en zet de knoppen zolang uit.</summary>
     private async Task RunExclusiveAsync(Func<Task> action)
     {
-        if (!MayLose(AllTabs)) return;
+        await _exclusiveGate.WaitAsync();
+        try { if (!_leaving && !_closing && MayLose(AllTabs)) await RunAloneAsync(action); }
+        finally { _exclusiveGate.Release(); }
+    }
+
+    private async Task RunAloneAsync(Func<Task> action)
+    {
         Button[] buttons = [AdBlockButton, VpnButton, VpnSettingsButton, PrivacyButton, EngineButton];
         foreach (var button in buttons) button.IsEnabled = false;
         try { await action(); }
