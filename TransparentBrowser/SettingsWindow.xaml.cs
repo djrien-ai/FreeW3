@@ -63,6 +63,7 @@ public partial class SettingsWindow : Window
         ThemeBox.SelectedIndex = Math.Max(0, Array.IndexOf(BrowserSettings.Themes, settings.Theme));
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
             if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
+        _filled = Filled();
     }
 
     private void Fill(EdgeOptions options)
@@ -98,17 +99,17 @@ public partial class SettingsWindow : Window
 
     /// <summary>Een pagina die het hoofdvenster na het sluiten opent.</summary>
     public string? Page { get; private set; }
-    private void About_Click(object sender, RoutedEventArgs e) { Page = StartPage.About; Close(); }
+    private void About_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; Page = StartPage.About; if (IsVisible) Close(); }
     /// <summary>Wat het hoofdvenster na het sluiten doet: "slot", "slotaf" of "log".</summary>
     public string After { get; private set; } = "";
-    private void LockSet_Click(object sender, RoutedEventArgs e) { After = "slot"; Close(); }
-    private void LockRemove_Click(object sender, RoutedEventArgs e) { After = "slotaf"; Close(); }
-    private void Connections_Click(object sender, RoutedEventArgs e) { After = "koppel"; Close(); }
-    private void ScanPc_Click(object sender, RoutedEventArgs e) { After = "scan"; Close(); }
-    private void Backup_Click(object sender, RoutedEventArgs e) { After = "backup"; Close(); }
-    private void Restore_Click(object sender, RoutedEventArgs e) { After = "herstel"; Close(); }
-    private void Config_Click(object sender, RoutedEventArgs e) { After = "config"; Close(); }
-    private void LogView_Click(object sender, RoutedEventArgs e) { After = "log"; Close(); }
+    private void LockSet_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "slot"; if (IsVisible) Close(); }
+    private void LockRemove_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "slotaf"; if (IsVisible) Close(); }
+    private void Connections_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "koppel"; if (IsVisible) Close(); }
+    private void ScanPc_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "scan"; if (IsVisible) Close(); }
+    private void Backup_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "backup"; if (IsVisible) Close(); }
+    private void Restore_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "herstel"; if (IsVisible) Close(); }
+    private void Config_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "config"; if (IsVisible) Close(); }
+    private void LogView_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; After = "log"; if (IsVisible) Close(); }
 
     private static string LockName(LockKind kind) => kind switch
     {
@@ -123,12 +124,46 @@ public partial class SettingsWindow : Window
     }
 
     public bool Components { get; private set; }
-    private void Components_Click(object sender, RoutedEventArgs e) { Components = true; Close(); }
+    private void Components_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; Components = true; if (IsVisible) Close(); }
     public bool Erase { get; private set; }
-    private void Erase_Click(object sender, RoutedEventArgs e) { Erase = true; Close(); }
-    private void Basics_Click(object sender, RoutedEventArgs e) { Page = StartPage.Basics; Close(); }
+    private void Erase_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; Erase = true; if (IsVisible) Close(); }
+    private void Basics_Click(object sender, RoutedEventArgs e) { if (!Leave()) return; Page = StartPage.Basics; if (IsVisible) Close(); }
 
     private void Default_Click(object sender, RoutedEventArgs e) => Try(MainWindow.ChooseDefaultBrowser);
+    // ---- Niet-bewaarde wijzigingen ----
+
+    private string _filled = "";
+
+    /// <summary>Alles wat je hier kan invullen, als één tekst.</summary>
+    private string Filled()
+    {
+        var parts = new List<string>();
+        void Walk(DependencyObject parent)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+            {
+                if (child is System.Windows.Controls.Primitives.ToggleButton toggle) parts.Add($"{toggle.IsChecked}");
+                else if (child is TextBox box) parts.Add(box.Text);
+                else if (child is ComboBox combo) { parts.Add($"{combo.SelectedIndex}"); continue; }
+                Walk(child);
+            }
+        }
+        Walk(this);
+        return string.Join('\n', parts);
+    }
+
+    /// <returns>false als je toch hier wil blijven, of als wat je invulde niet klopt.</returns>
+    private bool Leave()
+    {
+        if (Filled() == _filled) return true;
+        switch (MessageBox.Show(this, "You changed settings that are not saved yet. Save them first?", "Settings", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        {
+            case MessageBoxResult.Yes: return Save();
+            case MessageBoxResult.No: return true;
+            default: return false;
+        }
+    }
+
     private void LogClear_Click(object sender, RoutedEventArgs e) => MessageText.Text = $"{Log.Clear()} log files erased. What is already in the Windows Event Viewer stays there.";
 
     private void Try(Action open)
@@ -143,7 +178,12 @@ public partial class SettingsWindow : Window
         if (dialog.ShowDialog(this) == true) DownloadBox.Text = dialog.FolderName;
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private void Save_Click(object sender, RoutedEventArgs e) { if (Save()) DialogResult = true; }
+
+    /// <summary>Bewaard: het hoofdvenster moet de wijzigingen nog toepassen.</summary>
+    public bool Saved { get; private set; }
+
+    private bool Save()
     {
         var options = new EdgeOptions
         {
@@ -159,7 +199,7 @@ public partial class SettingsWindow : Window
             : options.UserAgent.Any(c => c is < ' ' or > '~') ? "The User-Agent contains characters that are not allowed." : null;
         int idle = 0;
         problem ??= !int.TryParse(IdleBox.Text.Trim(), out idle) || idle is < 0 or > 1440 ? "The number of minutes until locking must be between 0 and 1440." : null;
-        if (problem is not null) { MessageText.Text = problem; return; }
+        if (problem is not null) { MessageText.Text = problem; return false; }
         options.Zoom = zoom;
         _settings.HomePage = home!;
         _settings.Edge = options;
@@ -172,6 +212,6 @@ public partial class SettingsWindow : Window
         _settings.Theme = BrowserSettings.Themes[ThemeBox.SelectedIndex];
         _settings.SearchSuggestions = SuggestBox.IsChecked == true;
         _settings.Save();
-        DialogResult = true;
+        return Saved = true;
     }
 }

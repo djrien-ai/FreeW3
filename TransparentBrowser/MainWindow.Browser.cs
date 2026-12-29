@@ -46,8 +46,9 @@ public partial class MainWindow
         await ResumeTorrentsAsync();
         if (_strictMode) FollowPlaces();
         if (_browser is not null && _settings.AutoUpdateEngine && DateTime.UtcNow - _settings.LastEngineCheckUtc > TimeSpan.FromHours(24))
-            await CheckEngineAsync();
-        if (_settings.AutoUpdateApp && DateTime.UtcNow - _settings.LastAppCheckUtc > TimeSpan.FromHours(24)) await CheckAppAsync(asked: false);
+            await CheckEngineAsync(asked: false);
+        FollowNetwork();
+        await FollowAppAsync();
     }
 
     // ---- Motor starten en herstarten ----
@@ -97,10 +98,12 @@ public partial class MainWindow
         // Standaard schrijft WebView2 naast de .exe; in Program Files mag dat niet.
         var folder = Path.Combine(DataFolder, "WebView2");
         _shieldSecret = Disguise.NewSecret();
+        OpenGate();
         var options = new CoreWebView2EnvironmentOptions
         {
-            AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route)} {EngineFlags.Arguments(_settings)}".Trim(),
-            AreBrowserExtensionsEnabled = true
+            AdditionalBrowserArguments = $"{VpnRoute.BrowserArguments(_route, _settings.HideLocalAddresses, _gate?.Port ?? 0)} {EngineFlags.Arguments(_settings)}".Trim(),
+            AreBrowserExtensionsEnabled = true,
+            IsCustomCrashReportingEnabled = true // Crashrapporten gaan dan niet naar Microsoft.
         };
         try { CookieRule.Apply(folder, _settings.BlockThirdPartyCookies, _settings.ThirdPartySites, "Default", WipedProfile); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AddTraffic($"LIST-ERROR Cookie rule not set: {ex.Message}"); }
@@ -111,7 +114,7 @@ public partial class MainWindow
         }
         catch (WebView2RuntimeNotFoundException)
         {
-            if (MessageBox.Show(this, "The Microsoft Edge WebView2 Runtime is missing. Download it from Microsoft and install it now?",
+            if (MessageBox.Show(this, "The Microsoft Edge WebView2 Runtime is missing. Download it from Microsoft and install it now?" + (_route is null ? "" : AroundVpn),
                     "Engine missing", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) throw;
             StatusText.Text = "Installing WebView2 Runtime…";
             using var http = VpnRoute.CreateHttpClient(_route);
@@ -205,6 +208,7 @@ public partial class MainWindow
             if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
             if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
             LeaveTranslation(tab);
+            if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var opened) && opened.Host.Length > 0) _gate?.Opened(opened.IdnHost);
             DropRights(tab);
             ArmScripts(tab, core, args.Uri);
             _ = GuardSocketsAsync(tab, core);
@@ -243,7 +247,7 @@ public partial class MainWindow
             if (tab == _tab) ShowBasics();
             if (tab == _tab) ShowDocBar();
             if (tab == _tab) StatusText.Text = StartPage.Is(core.Source) ? "Ready." : tab.FirewallCode.Length > 0 ? $"The firewall denies {core.Source}"
-                : args.IsSuccess ? $"Loaded: {core.Source}" : $"Navigation error: {args.WebErrorStatus}";
+                : args.IsSuccess ? $"Loaded: {core.Source}" : Uri.TryCreate(core.Source, UriKind.Absolute, out var tried) && _gate?.Of(tried.IdnHost) is { Problem.Length: > 0 } contact ? contact.Problem : $"Navigation error: {args.WebErrorStatus}";
         };
         core.PermissionRequested += (_, args) => OnPermission(tab, core, args);
         core.ProcessFailed += (_, args) => Log.Error(Log.EngineCrashed, $"Part of the browser engine stopped: {args.ProcessFailedKind}, {args.Reason}, code {args.ExitCode}.");
@@ -592,12 +596,15 @@ public partial class MainWindow
             });
         else
         {
-            await CheckEngineAsync();
+            await CheckEngineAsync(asked: true);
             await CheckAppAsync(asked: true);
         }
     }
 
-    private async Task CheckEngineAsync()
+    private const string AroundVpn = "\n\nNote: Microsoft's installer does not use the VPN of FreeW3. Microsoft then sees your real IP address.";
+
+    /// <param name="asked">Je klikte zelf op Update. Alleen dan mag Microsofts installer buiten de VPN om.</param>
+    private async Task CheckEngineAsync(bool asked)
     {
         EngineButton.IsEnabled = false;
         try
@@ -609,6 +616,11 @@ public partial class MainWindow
             var installed = InstalledEngine();
             _settings.LastEngineCheckUtc = DateTime.UtcNow;
             _settings.Save();
+            if (installed is not null && installed < latest && _settings.VpnEnabled && !(asked && MessageBox.Show(this, $"Engine {latest} is available; you have {installed}. Install it now?{AroundVpn}", "Engine update", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+            {
+                StatusText.Text = $"Engine {latest} is available. FreeW3 does not install it while the VPN is on, because Microsoft's installer goes around the VPN.";
+                return;
+            }
             if (installed is not null && installed < latest)
             {
                 StatusText.Text = $"Updating engine from {installed} to {latest}…";

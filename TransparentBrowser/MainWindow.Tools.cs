@@ -28,6 +28,7 @@ public partial class MainWindow
     [
         new("cookies", "Protect", "Cookies", "\uE8EC", "View, erase or protect cookies per site.", () => Cookies_Click(this, new()), true),
         new("firewall", "Protect", "Firewall", "\uEA18", "Rules for what sites may fetch.", () => Firewall_Click(this, new()), true),
+        new("engine", "Protect", "Engine traffic", "\uE9D9", "Which servers the browser engine connects to by itself, and blocking them.", () => _ = ShowEngineTrafficAsync(), true),
         new("passwords", "Protect", "Passwords", "\uE8D7", "All passwords you saved in FreeW3.", () => _ = ShowPasswordsAsync()),
         new("adapter", "Network", "Network settings", "\uE839", "Windows network settings: IP address, DNS and MAC address.", () => Network_Click(this, new()), true),
         .. NetTools.All.Select(t => new BoxItem(t.Id, "Network", t.Name, t.Icon, t.Info, () => OpenTool(t), true)),
@@ -394,7 +395,7 @@ public partial class MainWindow
 
         if (!ShowsPlaces || cached || !response.TryGetProperty("remoteIPAddress", out var address)) return;
         var place = _route is not null ? "via the VPN"
-            : IPAddress.TryParse(address.GetString()?.Trim('[', ']'), out var ip) ? $"{ip}  {_loadedPlaces?.Describe(ip)}".TrimEnd() : "";
+            : IPAddress.TryParse((_gate?.Of(uri.IdnHost)?.Address is { Length: > 0 } real ? real : address.GetString())?.Trim('[', ']'), out var ip) ? $"{ip}  {_loadedPlaces?.Describe(ip)}".TrimEnd() : "";
         if (place.Length == 0 || _placeOfHost.GetValueOrDefault(uri.Host) == place) return;
         if (_placeOfHost.Count > 3000) _placeOfHost.Clear();
         _placeOfHost[uri.Host] = place;

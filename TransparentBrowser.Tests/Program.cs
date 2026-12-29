@@ -1,3 +1,4 @@
+using System.Net;
 using TransparentBrowser;
 // Alleen voor de test tegen de echte iperf3: "iperf-los client poort upload|download" of "iperf-los server poort".
 if (args is ["iperf-los", ..])
@@ -147,7 +148,8 @@ try
         && Refused("socks5://x\" --a=\"") is not null && Refused("ftp://x.be") is not null && Refused("socks5://u:p@x.be:1") is not null && Refused("") is not null);
     var arguments = VpnRoute.BrowserArguments(VpnRoute.Parse("p.be:1080"));
     Check("VPN-opties: proxy, geen DNS- of WebRTC-lek", arguments.Contains("--proxy-server=\"socks5://p.be:1080\"")
-        && arguments.Contains("MAP * ~NOTFOUND , EXCLUDE p.be") && arguments.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null) == "");
+        && arguments.Contains("MAP * ~NOTFOUND , EXCLUDE p.be") && arguments.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null) == "--webrtc-ip-handling-policy=default_public_interface_only" && VpnRoute.BrowserArguments(null, false) == ""
+        && VpnRoute.BrowserArguments(VpnRoute.Parse("p.be:1080"), true, 4444) is var gated && gated.Contains("socks5://127.0.0.1:4444") && !gated.Contains("p.be") && gated.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null, true, 4444) is var plain && plain.Contains("socks5://127.0.0.1:4444") && !plain.Contains("disable_non_proxied_udp"));
     var wg = Path.Combine(dir, "wg.conf");
     File.WriteAllText(wg, "[Interface]\nPrivateKey = a=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = b=\nEndpoint = v.be:51820\n");
     Check("WireGuard zonder DNS wordt geweigerd", VpnRoute.ValidateWireGuard(wg)?.Contains("DNS") == true);
@@ -832,6 +834,33 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     foreach (var h in new[] { "www.youtube.com", "www.hln.be", "www.nieuwsblad.be", "www.twitch.tv" }) Console.WriteLine($"   {h}: {real.ScriptsFor($"https://{h}/").Count} scripts, {real.Procedures($"https://{h}/").Count} stappen");
     File.WriteAllText("/tmp/yt.js", ScriptLibrary.Shared.Assemble(new[] { "www.youtube.com", "www.twitch.tv" }.ToDictionary(h => h, h => (IReadOnlyList<string[]>)real.ScriptsFor($"https://{h}/")), ["vrij.be"]));
 }
+
+// De poortwachter.
+{
+    var web = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); web.Start(); int webPort = ((IPEndPoint)web.LocalEndpoint).Port;
+    _ = Task.Run(async () => { while (true) { var s = await web.AcceptSocketAsync(); _ = Task.Run(async () => { using (s) { var b = new byte[1 << 16]; int n; while ((n = await s.ReceiveAsync(b)) > 0) await s.SendAsync(b.AsMemory(0, n)); } }); } });
+    var names = new Dictionary<string, IPAddress[]> { ["site.be"] = [IPAddress.Parse("192.0.2.1")], ["nas.thuis.be"] = [IPAddress.Loopback], ["api.nas.thuis.be"] = [IPAddress.Loopback], ["truc.be"] = [IPAddress.Loopback], ["dicht.be"] = [IPAddress.Any], ["pi.local"] = [IPAddress.Loopback], ["mix.local"] = [IPAddress.Parse("::1"), IPAddress.Loopback] };
+    var exit = new Gatekeeper.Exit(false, null);
+    var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
+    using var gate = new Gatekeeper(() => exit, h => EngineServices.Denied(h, true, ["weg.be"], [])) { Resolve = (h, _) => names.TryGetValue(h, out var a) ? Task.FromResult(a) : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
+    gate.Seen += c => seen.Add(c.Host);
+    var through = new VpnRoute("socks5", "127.0.0.1", gate.Port);
+    async Task<string> Try(string host) { try { using var s = await Socks.ConnectAsync(through, host, webPort, default); var data = new byte[300_000]; Random.Shared.NextBytes(data); var back = new byte[data.Length]; var send = Task.Run(async () => { for (int o = 0; o < data.Length;) o += await s.SendAsync(data.AsMemory(o)); }); for (int o = 0; o < back.Length;) { int n = await s.ReceiveAsync(back.AsMemory(o)); if (n == 0) return "kort"; o += n; } await send; return back.AsSpan().SequenceEqual(data) ? "goed" : "anders"; } catch (IOException ex) { return ex.Message[^3..^2]; } }
+    Check("Poortwachter: lokale naam", await Try("pi.local") == "goed" && gate.Of("pi.local") is { Down: >= 300_000, Up: >= 300_000, Count: 1, ByEngine: true, Address: "127.0.0.1" } && seen.Contains("pi.local"));
+    Check("Poortwachter: kapot IPv6 houdt niet op", await Try("mix.local") == "goed");
+    Check("Poortwachter: naam naar het thuisnetwerk", await Try("truc.be") == "2" && gate.Of("truc.be")!.Problem.Contains("home network"));
+    gate.Opened("nas.thuis.be");
+    Check("Poortwachter: eigen site thuis mag", await Try("nas.thuis.be") == "goed" && await Try("api.nas.thuis.be") == "goed" && gate.Of("nas.thuis.be") is { ByEngine: false });
+    names["nas.thuis.be"] = [IPAddress.Parse("192.0.2.1")]; Check("Poortwachter: van thuis naar buiten", await Try("nas.thuis.be") == "2");
+    gate.Opened("draai.be"); names["draai.be"] = [IPAddress.Parse("192.0.2.1"), IPAddress.Loopback]; var slow = Try("draai.be"); await Task.Delay(200); names["draai.be"] = [IPAddress.Loopback]; Check("Poortwachter: eerst buiten, dan thuis", await Try("draai.be") == "2");
+    gate.NetworkChanged(); Check("Poortwachter: ander netwerk", await Try("draai.be") == "goed");
+    Check("Poortwachter: onbekend, geweigerd, DNS", await Try("bestaatniet.be") == "4" && await Try("weg.be") == "2" && await Try("eu.events.data.microsoft.com") == "2" && await Try("dicht.be") == "2" && gate.Of("dicht.be")!.Problem.Contains("DNS"));
+    exit = new(true, null); Check("Poortwachter: VPN weg is dicht", await Try("pi.local") == "2");
+    using (var next = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }) { exit = new(false, new VpnRoute("socks5", "127.0.0.1", next.Port)); Check("Poortwachter: door de VPN", await Try("pi.local") == "goed" && next.Of("pi.local") is not null && gate.Of("pi.local")!.Address == "via the VPN"); }
+    exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", true, [], []) && !EngineServices.Denied("x.events.data.microsoft.com", true, [], ["x.events.data.microsoft.com"]) && !EngineServices.Denied("x.events.data.microsoft.com", false, [], []) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", true, [], []));
+    web.Stop();
+}
+Check("Gedeelde diensten", Domains.Registrable("jan.github.io") == "jan.github.io" && Domains.Registrable("a.jan.github.io") == "jan.github.io" && Domains.Registrable("github.io") == "github.io" && Domains.Registrable("x.y.web.core.windows.net") == "y.web.core.windows.net" && Domains.Registrable("a.bbc.co.uk") == "bbc.co.uk" && Domains.Registrable("jan.blogspot.be") == "jan.blogspot.be" && Domains.Registrable("a.b.be") == "b.be");
 
 // Vertalen.
 string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });

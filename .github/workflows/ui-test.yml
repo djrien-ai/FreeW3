@@ -150,3 +150,6 @@ jobs:
       - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel3', matrix.deel) }}
         shell: powershell
         run: .\test\film.ps1
+      - if: ${{ !contains(github.event.head_commit.message, '[') && contains('alles deel3', matrix.deel) }}
+        shell: powershell
+        run: .\test\motor.ps1

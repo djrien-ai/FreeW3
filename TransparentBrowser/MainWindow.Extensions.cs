@@ -217,8 +217,10 @@ public partial class MainWindow
         var before = _settings.Edge;
         bool cookies = _settings.BlockThirdPartyCookies;
         var window = new SettingsWindow(_settings, _browser?.CoreWebView2?.Source is { } url && IsWebUri(url) ? url : "") { Owner = this };
-        bool saved = window.ShowDialog() == true;
+        window.ShowDialog();
         if (window.FavoritesChanged) FavoritesChanged();
+        // Eerst toepassen wat bewaard is, ook als je daarna iets anders opent.
+        if (window.Saved) await ApplySettingsAsync(before, cookies); else ShowNavigation();
         switch (window.After)
         {
             case "slot": ChangeLock(); return;
@@ -233,8 +235,13 @@ public partial class MainWindow
         if (window.Components) { await OpenComponentsAsync(); return; }
         if (window.Erase) { await EraseAsync(); return; }
         if (window.Page is { } page) { await OpenTabAsync(page); return; }
-        if (saved) { Theme.Apply(_settings.Theme); ShowBasics(); }
-        if (!saved || _environment is null) { ShowNavigation(); return; }
+    }
+
+    private async Task ApplySettingsAsync(EdgeOptions before, bool cookies)
+    {
+        Theme.Apply(_settings.Theme);
+        ShowBasics();
+        if (_environment is null) { ShowNavigation(); return; }
         if (_settings.Edge.Language != before.Language || _settings.BlockThirdPartyCookies != cookies)
         {
             // De taal en de regel voor cookies liggen vast bij het starten van de motor.
