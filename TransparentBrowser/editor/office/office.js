@@ -8,9 +8,7 @@ var Module = {
 (async () => {
   const { $, source, info, save, changed, fail, send } = await import('/editor/fw3.js');
   let port = null, busy = false, seen = false;
-  // LibreOffice zet zijn eigen vlagje soms terug terwijl je al typte, als het na het openen de opmaak afwerkt. Daarom onthouden we het zelf tot het bewaard is.
-  let touched = false, dirty = false;
-  const canvas = Module.canvas, say = text => { if ($('stand').textContent !== text) $('stand').textContent = text; }; // Niet telkens herschrijven: dan slaat een schermlezer haar over.
+  const canvas = Module.canvas, say = text => { if ($('stand').textContent !== text) $('stand').textContent = text; }; // Niet telkens herschrijven: anders leest een schermlezer haar steeds opnieuw.
   const stop = error => { $('laden').hidden = true; changed(false); fail(error); };
   try {
     const { name } = await info();
@@ -25,7 +23,6 @@ var Module = {
     canvas.addEventListener('keydown', e => e.preventDefault());
 
     const ask = (cmd, more = {}) => port.postMessage({ cmd, ...more });
-    for (const kind of ['keydown', 'pointerdown', 'paste', 'drop']) addEventListener(kind, () => { if (!seen) return; touched = true; setTimeout(() => { if (!busy) ask('stand'); }, 100); }, true);
     const store = () => { if (seen && !busy) { busy = true; say('Saving…'); ask('bewaar'); } };
     $('bewaar').onclick = () => { store(); canvas.focus(); };
     $('pdf').onclick = () => { if (seen && !busy) { busy = true; say('Making a pdf…'); ask('pdf'); } };
@@ -49,7 +46,7 @@ var Module = {
             setTimeout(() => { $('laden').hidden = true; canvas.style.visibility = 'visible'; dispatchEvent(new Event('resize')); canvas.focus(); ready(true); seen = window.klaar = true; }, 1000);
             setInterval(() => { if (!busy) ask('stand'); }, 700);
             break;
-          case 'stand': if (!busy) { if (m.gewijzigd && touched) dirty = true; else if (dirty) ask('vuil'); const open = dirty || m.gewijzigd; changed(open); if (open) say('Not saved yet'); else if ($('stand').textContent === 'Not saved yet') say(''); } break;
+          case 'stand': if (!busy) { changed(m.gewijzigd); if (m.gewijzigd) say('Not saved yet'); else if ($('stand').textContent === 'Not saved yet') say(''); } break;
           case 'bewaard':
           case 'pdf': {
             const pdf = m.cmd === 'pdf';
@@ -57,9 +54,9 @@ var Module = {
               const made = FS.readFile(m.path);
               const ok = await save(made, pdf ? name.replace(/\.[^.]+$/, '') + '.pdf' : name, !pdf);
               say(ok ? pdf ? 'Pdf saved' : 'Saved' : 'Not saved yet');
-              // Wat je tijdens het bewaren nog typte, ziet de volgende vraag vanzelf: LibreOffice wist het vlagje bij het bewaren zelf.
-              if (!pdf) { dirty = !ok; changed(!ok); if (!ok) ask('vuil'); }
-            } catch (error) { say('Not saved yet'); if (!pdf) { dirty = true; changed(true); ask('vuil'); } alert(error.message); }
+              if (!pdf && !ok) ask('vuil'); // Gelukt: LibreOffice wist zijn vlagje zelf. Wat je intussen nog typte, blijft zo gemeld.
+              if (!pdf && ok) changed(false);
+            } catch (error) { say('Not saved yet'); if (!pdf) ask('vuil'); alert(error.message); }
             finally { busy = false; if (pdf) try { FS.unlink(m.path); } catch { } }
             break;
           }
