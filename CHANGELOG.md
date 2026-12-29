@@ -3,7 +3,7 @@
 ## 0.25.0
 This version is about security. Thanks to djrien-ai for the careful reports.
 - **Updates itself.** FreeW3 looks once a day, downloads a new version and checks its signature. It is installed when you click Update.
-- **Gatekeeper:** all connections of the closed Microsoft engine now pass through FreeW3. In Pro, Toolbox, Engine traffic shows which servers it contacts by itself, and you can block them. Usage data (telemetry) is blocked by default.
+- **Gatekeeper:** all connections of the closed Microsoft engine now pass through FreeW3. In Pro, Toolbox, Engine traffic shows which servers it contacts by itself, and you can block them. Usage data (telemetry) is blocked by default. **Ask Claude** on that page prepares a question about what can be blocked; you send it and decide yourself, and sites you may have visited are left out.
 - Crash reports of the engine no longer go to Microsoft.
 - **VPN:** Microsoft's installer goes around the VPN. FreeW3 no longer starts it by itself while the VPN is on.
 - A website can no longer reach your router by pointing an ordinary name at your home network.

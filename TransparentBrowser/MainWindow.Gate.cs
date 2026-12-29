@@ -73,6 +73,6 @@ public partial class MainWindow
     private async Task ShowEngineTrafficAsync()
     {
         if (AllTabs.FirstOrDefault(t => t.Inner is EnginePage) is { } open) { await ShowTabAsync(open); return; }
-        await OpenInnerAsync(new EnginePage(_settings, () => _gate, () => _gateState), "Engine traffic");
+        await OpenInnerAsync(new EnginePage(_settings, () => _gate, () => _gateState, text => FillClaude(text, null)), "Engine traffic");
     }
 }

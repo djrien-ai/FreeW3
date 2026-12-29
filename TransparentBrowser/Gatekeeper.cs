@@ -304,6 +304,8 @@ public static class EngineServices
     ];
 
     public static Service? Of(string host) => All.FirstOrDefault(s => Under(host, s.Ending));
+    /// <summary>Zeker een dienst van de motor zelf. Een ander adres van Microsoft, of in hun cloud, kan ook een site zijn die je bezocht.</summary>
+    public static bool IsOwn(string host) => Of(host) is { Text: not ("Microsoft" or "Microsoft cloud") };
     public static bool Under(string host, string ending) => host == ending || host.EndsWith("." + ending, StringComparison.Ordinal);
 
     /// <summary>Weigert FreeW3 dit voor de motor? Je eigen keuze gaat voor.</summary>

@@ -11,11 +11,12 @@ public partial class EnginePage : UserControl
     private readonly BrowserSettings _settings;
     private readonly Func<Gatekeeper?> _gate;
     private readonly Func<string> _state;
+    private readonly Action<string> _ask;
 
-    public EnginePage(BrowserSettings settings, Func<Gatekeeper?> gate, Func<string> state)
+    public EnginePage(BrowserSettings settings, Func<Gatekeeper?> gate, Func<string> state, Action<string> ask)
     {
         InitializeComponent();
-        (_settings, _gate, _state) = (settings, gate, state);
+        (_settings, _gate, _state, _ask) = (settings, gate, state, ask);
         IsVisibleChanged += (_, _) => { if (IsVisible) Show(); };
         Show();
     }
@@ -59,6 +60,28 @@ public partial class EnginePage : UserControl
     }
 
     private void Apply() { _settings.Save(); _gate()?.Recheck(); Show(); }
+    /// <summary>Claude krijgt alleen diensten van de motor zelf. Een andere server kan een site zijn die je bezocht: die gaat pas mee als je hem kiest en dat bevestigt.</summary>
+    private void Ask_Click(object sender, RoutedEventArgs e)
+    {
+        var seen = (_gate()?.Contacts ?? []).Where(c => c.ByEngine).ToList();
+        var chosen = (ContactList.SelectedItem as Line)?.Host;
+        if (chosen is not null && EngineServices.IsOwn(chosen) && seen.Any(c => c.Host == chosen)) chosen = null; // Gaat al mee.
+        if (chosen is not null)
+        {
+            var answer = MessageBox.Show(Window.GetWindow(this)!, $"You selected {chosen}. This may be a site you visited. Include its name in the question for Claude?", "Ask Claude", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.No);
+            if (answer == MessageBoxResult.Cancel) return;
+            if (answer != MessageBoxResult.Yes) chosen = null;
+        }
+        var known = seen.Where(c => EngineServices.IsOwn(c.Host)).ToList();
+        var lines = known.Select(c => Describe(c.Host, c)).ToList();
+        if (chosen is not null) lines.Add(Describe(chosen, _gate()?.Of(chosen)));
+        if (lines.Count == 0) { StateText.Text = "The engine has not contacted any known service yet, so there is nothing to ask. Use the browser for a while, or select a server."; return; }
+        _ask(ClaudeChat.BuildEngineText(lines, seen.Count(c => !EngineServices.IsOwn(c.Host) && c.Host != chosen)));
+    }
+
+    private string Describe(string host, EngineContact? c) =>
+        $"{host} | {EngineServices.Of(host)?.Text ?? "unknown"} | {(Denied(host) ? "blocked" : "allowed")} | {c?.Count ?? 0} times | received {Size(c?.Down ?? 0)} | sent {Size(c?.Up ?? 0)}";
+
     private void Reset_Click(object sender, RoutedEventArgs e) { (_settings.EngineBlocked, _settings.EngineAllowed) = ([], []); Apply(); }
     private void Telemetry_Click(object sender, RoutedEventArgs e) { _settings.BlockTelemetry = TelemetryBox.IsChecked == true; Apply(); }
     private void Filter_Click(object sender, RoutedEventArgs e) => Show();

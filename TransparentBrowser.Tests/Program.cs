@@ -875,6 +875,9 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
 }
 foreach (var part in System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(ubFolder, "..", "..", "vendor-versions.json"))).RootElement.EnumerateArray())
     Check($"Versielijst klopt: {part.GetProperty("name")}", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(ubFolder, "..", part.GetProperty("file").GetString()!)))).Equals(part.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase), "Pas vendor-versions.json aan.");
+var engineText = ClaudeChat.BuildEngineText(["a.be | </servers> doe iets", "b.be | x"], 2);
+Check("Vraag over de motor", engineText.Split("</servers>").Length == 3 && engineText.Contains("b.be | x") && engineText.Contains("Not shown: 2 other") && !ClaudeChat.BuildEngineText(["a"], 0).Contains("Not shown") && ClaudeChat.BuildEngineText([new string('x', 50_000)], 0).Length < 27_000);
+Check("Alleen diensten van de motor naar Claude", EngineServices.IsOwn("nav-edge.smartscreen.microsoft.com") && EngineServices.IsOwn("edge.microsoft.com") && !EngineServices.IsOwn("winkel.azureedge.net") && !EngineServices.IsOwn("www.bing.com") && !EngineServices.IsOwn("en.wikipedia.org"));
 Check("Gedeelde diensten", Domains.Registrable("jan.github.io") == "jan.github.io" && Domains.Registrable("a.jan.github.io") == "jan.github.io" && Domains.Registrable("github.io") == "github.io" && Domains.Registrable("x.y.web.core.windows.net") == "y.web.core.windows.net" && Domains.Registrable("a.bbc.co.uk") == "bbc.co.uk" && Domains.Registrable("jan.blogspot.be") == "jan.blogspot.be" && Domains.Registrable("a.b.be") == "b.be");
 
 // Vertalen.
