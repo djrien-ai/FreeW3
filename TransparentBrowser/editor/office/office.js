@@ -8,7 +8,7 @@ var Module = {
 (async () => {
   const { $, source, info, save, changed, fail, send } = await import('/editor/fw3.js');
   let port = null, busy = false, seen = false;
-  const canvas = Module.canvas, say = text => { $('stand').textContent = text; };
+  const canvas = Module.canvas, say = text => { if ($('stand').textContent !== text) $('stand').textContent = text; }; // Niet telkens herschrijven: anders leest een schermlezer haar steeds opnieuw.
   const stop = error => { $('laden').hidden = true; changed(false); fail(error); };
   try {
     const { name } = await info();
@@ -54,7 +54,7 @@ var Module = {
               const made = FS.readFile(m.path);
               const ok = await save(made, pdf ? name.replace(/\.[^.]+$/, '') + '.pdf' : name, !pdf);
               say(ok ? pdf ? 'Pdf saved' : 'Saved' : 'Not saved yet');
-              if (!pdf) ask(ok ? 'schoon' : 'vuil');
+              if (!pdf && !ok) ask('vuil'); // Gelukt: LibreOffice wist zijn vlagje zelf. Wat je intussen nog typte, blijft zo gemeld.
               if (!pdf && ok) changed(false);
             } catch (error) { say('Not saved yet'); if (!pdf) ask('vuil'); alert(error.message); }
             finally { busy = false; if (pdf) try { FS.unlink(m.path); } catch { } }

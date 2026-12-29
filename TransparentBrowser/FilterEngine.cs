@@ -22,39 +22,81 @@ public enum RequestType
 public sealed class FilterEngine
 {
     private readonly FilterIndex _block = new(), _important = new(), _allow = new(), _pageAllow = new();
+    private readonly FilterIndex _redirect = new(), _noRedirect = new();
     private readonly CosmeticIndex _cosmetic = new();
+    private readonly ScriptIndex _scripts = new();
 
     public int NetworkCount { get; private set; }
     public int CosmeticCount { get; private set; }
+    public int ScriptCount => _scripts.Count;
     public int SkippedCount { get; private set; }
+    /// <summary>Elke regel die we begrijpen, ook een uitzondering of een badfilter.</summary>
+    public int UnderstoodCount { get; private set; }
 
-    public static FilterEngine Load(IEnumerable<string> lists)
+    public static FilterEngine Load(IEnumerable<string> lists) => Load(lists.Select(l => (l, false)));
+
+    /// <param name="lists">Trusted: een lijst van uBlock Origin zelf. Alleen die mag de krachtigste scripts gebruiken.</param>
+    public static FilterEngine Load(IEnumerable<(string Text, bool Trusted)> lists)
     {
         var engine = new FilterEngine();
-        foreach (var list in lists)
-            foreach (var line in list.AsSpan().EnumerateLines())
-                engine.Add(line.Trim().ToString());
+        var all = lists.Select(l => (Lines: FilterConditions.Read(l.Text).ToList(), l.Trusted)).ToList();
+        // Een regel met badfilter schakelt precies die ene andere regel uit, in welke lijst die ook staat.
+        var bad = all.SelectMany(l => l.Lines).Where(IsBadFilter).Select(Normal).ToHashSet();
+        foreach (var (lines, trusted) in all)
+            foreach (var line in lines)
+                if (IsBadFilter(line)) engine.UnderstoodCount++;
+                else if (bad.Count == 0 || !bad.Contains(Normal(line))) engine.Add(line, trusted);
         return engine;
     }
 
+    /// <summary>Alleen als optie: in een adres of een script is het een gewoon woord.</summary>
+    private static bool IsBadFilter(string line) =>
+        line.Contains("badfilter") && line[0] != '!' && CosmeticIndex.FindMarker(line, out _) < 0 && line.LastIndexOf('$') is >= 0 and var at && line[(at + 1)..].Split(',').Contains("badfilter");
+
+    /// <summary>Dezelfde regel met de opties in een vaste volgorde, zonder badfilter.</summary>
+    private static string Normal(string line)
+    {
+        int at = line.LastIndexOf('$');
+        if (at < 0 || line.Contains("##")) return line;
+        var options = line[(at + 1)..].Split(',').Where(o => o != "badfilter").Order(StringComparer.Ordinal).ToList();
+        return options.Count == 0 ? line[..at] : $"{line[..at]}${string.Join(',', options)}";
+    }
+
     /// <summary>True als het verzoek als reclame of tracker geblokkeerd moet worden.</summary>
-    public bool ShouldBlock(string url, string? pageUrl, RequestType type)
+    public bool ShouldBlock(string url, string? pageUrl, RequestType type, string method = "GET") => Decide(url, pageUrl, type, method).Block;
+
+    /// <summary>Redirect: een onschuldig bestand dat de site in de plaats krijgt, want sommige sites haperen als hun script er niet is.</summary>
+    public (bool Block, string? Redirect, bool Trusted) Decide(string url, string? pageUrl, RequestType type, string method = "GET")
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "ws" or "wss"))
-            return false;
+            return default;
         var page = HostOf(pageUrl);
-        var request = new FilterRequest(uri, page, type);
+        var request = new FilterRequest(uri, page, type, method);
 
-        if (_important.Match(request) is not null) return true;
+        if (_important.Match(request) is not null) return Replaced(request);
         var hit = _block.Match(request);
-        if (hit is null) return false;
+        if (hit is null) return default;
         if (pageUrl is not null)
         {
-            if (PageAllows(pageUrl, RequestType.Document)) return false;
-            if (hit.IsGeneric && PageAllows(pageUrl, RequestType.GenericBlock)) return false;
+            if (PageAllows(pageUrl, RequestType.Document)) return default;
+            if (hit.IsGeneric && PageAllows(pageUrl, RequestType.GenericBlock)) return default;
         }
-        return _allow.Match(request) is null;
+        return _allow.Match(request) is null ? Replaced(request) : default;
     }
+
+    private (bool, string?, bool) Replaced(FilterRequest request)
+    {
+        var no = _noRedirect.MatchAll(request).ToList();
+        if (no.Any(f => f.Redirect!.Length == 0)) return (true, null, false);
+        var best = _redirect.MatchAll(request).Where(f => no.All(n => n.Redirect != f.Redirect)).MaxBy(f => f.Priority);
+        return (true, best?.Redirect, best?.Trusted == true);
+    }
+
+    /// <summary>De scripts die op deze site nodig zijn tegen hardnekkige reclame.</summary>
+    public List<string[]> ScriptsFor(string pageUrl) => HostOf(pageUrl) is { } host && !PageAllows(pageUrl, RequestType.Document) ? _scripts.For(host) : [];
+
+    /// <summary>Verbergregels die verder kijken dan css kan, bijvoorbeeld naar de tekst. De pagina voert ze zelf uit.</summary>
+    public List<string> Procedures(string pageUrl) => HostOf(pageUrl) is { } host && !PageAllows(pageUrl, RequestType.Document) && !PageAllows(pageUrl, RequestType.ElemHide) ? _cosmetic.Procedures(host) : [];
 
     /// <summary>CSS die reclameblokken verbergt, voor de klassen en id's die op de pagina voorkomen.</summary>
     public string HidingCss(string pageUrl, IReadOnlyCollection<string> classes, IReadOnlyCollection<string> ids, bool first)
@@ -63,7 +105,7 @@ public sealed class FilterEngine
         if (host is null || PageAllows(pageUrl, RequestType.Document) || PageAllows(pageUrl, RequestType.ElemHide)) return "";
         var css = new StringBuilder();
         foreach (var selector in _cosmetic.Select(host, classes, ids, first, !PageAllows(pageUrl, RequestType.GenericHide)))
-            css.Append(selector).Append("{display:none!important}\n"); // Per selector: één ongeldige breekt de rest niet.
+            css.Append(selector.EndsWith('}') ? selector : selector + "{display:none!important}").Append('\n'); // Per selector: één ongeldige breekt de rest niet.
         return css.ToString();
     }
 
@@ -77,22 +119,31 @@ public sealed class FilterEngine
     /// <summary>Een eigen regel die meteen geldt.</summary>
     public void AddOwn(string line) => Add(line);
 
-    private void Add(string line)
+    private void Add(string line, bool trusted = false)
     {
         if (line.Length < 3 || line[0] == '!' || line.StartsWith("[Adblock", StringComparison.OrdinalIgnoreCase)) return;
 
         int hash = CosmeticIndex.FindMarker(line, out var marker);
         if (hash >= 0)
         {
-            if (_cosmetic.Add(line[..hash], marker, line[(hash + marker.Length)..])) CosmeticCount++;
+            var rest = line[(hash + marker.Length)..];
+            if (rest.StartsWith("+js(")) { if (marker is not ("##" or "#@#") || !_scripts.Add(line[..hash], marker == "#@#", rest, trusted)) SkippedCount++; else UnderstoodCount++; }
+            else if (_cosmetic.Add(line[..hash], marker, rest)) { CosmeticCount++; UnderstoodCount++; }
             else SkippedCount++;
             return;
         }
 
+        if (line.Contains("##") || line.Contains("#@#")) { SkippedCount++; return; } // Een regel voor één pagina van een site: die kennen we niet.
         bool exception = line.StartsWith("@@");
         var filter = NetworkFilter.Parse(exception ? line[2..] : line);
         if (filter is null) { SkippedCount++; return; }
         NetworkCount++;
+        filter.Trusted = trusted;
+        if (filter.Redirect is not null)
+        {
+            (exception ? _noRedirect : _redirect).Add(filter);
+            if (exception || filter.RedirectOnly) return;
+        }
 
         const RequestType pageLevel = RequestType.Document | RequestType.ElemHide | RequestType.GenericHide | RequestType.GenericBlock;
         if (exception)
@@ -110,11 +161,13 @@ public sealed class FilterRequest
     public readonly string? PageHost;
     public readonly RequestType Type;
     public readonly bool ThirdParty;
+    public readonly string Host, Method;
     public readonly int HostStart, HostEnd;
     public readonly List<uint> Tokens = new();
 
-    public FilterRequest(Uri uri, string? pageHost, RequestType type)
+    public FilterRequest(Uri uri, string? pageHost, RequestType type, string method = "GET")
     {
+        (Host, Method) = (uri.IdnHost.ToLowerInvariant(), method.ToLowerInvariant());
         Url = uri.AbsoluteUri;
         LowerUrl = Url.ToLowerInvariant();
         PageHost = pageHost;
@@ -148,18 +201,26 @@ public sealed class NetworkFilter
         ["document"] = RequestType.Document, ["doc"] = RequestType.Document, ["popup"] = RequestType.Popup,
         ["elemhide"] = RequestType.ElemHide, ["ehide"] = RequestType.ElemHide,
         ["generichide"] = RequestType.GenericHide, ["ghide"] = RequestType.GenericHide,
-        ["genericblock"] = RequestType.GenericBlock
+        ["genericblock"] = RequestType.GenericBlock, ["popunder"] = RequestType.Popup, ["all"] = RequestType.Default | RequestType.Document | RequestType.Popup
     };
 
     private string[] _parts = [];
     private bool _hostAnchor, _startAnchor, _endAnchor, _matchCase;
     private bool? _thirdParty;
-    private string[] _include = [], _exclude = [];
+    private string[] _include = [], _exclude = [], _deny = [], _to = [], _notTo = [], _methods = [];
+    private bool? _otherHost;
     private string? _regexText;
     private Regex? _regex;
 
     public RequestType Types { get; private set; } = RequestType.Default;
     public bool Important { get; private set; }
+
+    /// <summary>De naam van het vervangbestand. Leeg bij een uitzondering die alle vervanging verbiedt.</summary>
+    public string? Redirect { get; private set; }
+    public int Priority { get; private set; }
+    /// <summary>redirect-rule: vervangt alleen wat een andere regel al tegenhoudt.</summary>
+    public bool RedirectOnly { get; private set; }
+    public bool Trusted { get; set; }
     public bool IsGeneric => _include.Length == 0;
     public List<string> TokenCandidates { get; } = new();
 
@@ -222,7 +283,29 @@ public sealed class NetworkFilter
                     _include = domains.Where(d => d[0] != '~').ToArray();
                     _exclude = domains.Where(d => d[0] == '~').Select(d => d[1..]).ToArray();
                     break;
-                case var n when n.StartsWith("redirect="): break; // Zonder vervangbestand gewoon blokkeren.
+                case "strict3p" or "strict-third-party": _otherHost = !negated; break;
+                case "strict1p" or "strict-first-party": _otherHost = negated; break;
+                case "_____" or "" or "badfilter": break; // Een streepje dat het einde van de opties duidelijk maakt.
+                case "empty": Redirect = "empty"; break;
+                case "mp4": Redirect = "noop-1s.mp4"; break;
+                case var n when n.StartsWith("reason="): break;
+                case var n when n.StartsWith("denyallow="): _deny = n[10..].Split('|', StringSplitOptions.RemoveEmptyEntries); break;
+                case var n when n.StartsWith("to="):
+                    var places = n[3..].Split('|', StringSplitOptions.RemoveEmptyEntries);
+                    if (places.Any(p => p.StartsWith('/'))) return false;
+                    (_to, _notTo) = (places.Where(p => p[0] != '~').ToArray(), places.Where(p => p[0] == '~').Select(p => p[1..]).ToArray());
+                    break;
+                case var n when n.StartsWith("method="):
+                    _methods = n[7..].Split('|', StringSplitOptions.RemoveEmptyEntries);
+                    if (_methods.Any(m => m[0] == '~')) return false;
+                    break;
+                case "redirect" or "redirect-rule" or "rewrite": (Redirect, RedirectOnly) = ("", true); break;
+                case var n when n.StartsWith("redirect=") || n.StartsWith("redirect-rule=") || n.StartsWith("rewrite="):
+                    var value = option[(option.IndexOf('=') + 1)..];
+                    int colon = value.LastIndexOf(':');
+                    if (colon > 0 && int.TryParse(value[(colon + 1)..], out int priority)) (Priority, value) = (priority, value[..colon]);
+                    (Redirect, RedirectOnly) = (value, n.StartsWith("redirect-rule="));
+                    break;
                 default: return false;
             }
         }
@@ -248,6 +331,10 @@ public sealed class NetworkFilter
     public bool Matches(FilterRequest request)
     {
         if ((Types & request.Type) == 0) return false;
+        if (_methods.Length > 0 && !_methods.Contains(request.Method)) return false;
+        if (_otherHost is { } other && request.PageHost is not null && other == (request.Host == request.PageHost)) return false;
+        if (_deny.Length > 0 && Domains.BestMatch(_deny, request.Host) > 0) return false;
+        if (_to.Length > 0 && Domains.BestMatch(_to, request.Host) <= Domains.BestMatch(_notTo, request.Host) || _to.Length == 0 && _notTo.Length > 0 && Domains.BestMatch(_notTo, request.Host) > 0) return false;
         if (_thirdParty is { } third && third != request.ThirdParty) return false;
         if (_include.Length > 0 || _exclude.Length > 0)
         {
@@ -362,6 +449,8 @@ public sealed class FilterIndex
         else _buckets[bestKey] = [filter];
     }
 
+    public IEnumerable<NetworkFilter> MatchAll(FilterRequest request) => request.Tokens.Distinct().SelectMany(t => _buckets.GetValueOrDefault(t) ?? []).Concat(_rest).Where(f => f.Matches(request)).Distinct();
+
     public NetworkFilter? Match(FilterRequest request)
     {
         foreach (uint token in request.Tokens)
@@ -376,18 +465,20 @@ public sealed class FilterIndex
 
 public sealed class CosmeticIndex
 {
-    private sealed record Rule(string Selector, string[] Exclude);
+    private sealed record Rule(string Selector, string[] Exclude) { public string Shown { get; init; } = Selector; }
 
     private readonly Dictionary<string, List<Rule>> _byClass = new(), _byId = new();
     private readonly List<Rule> _always = new();
     private readonly Dictionary<string, List<Rule>> _byDomain = new();
+    private readonly Dictionary<string, List<Rule>> _procedures = new();
     private readonly Dictionary<string, HashSet<string>> _exceptions = new(); // selector → domeinen ("" = overal)
 
     private static readonly string[] Unsupported =
     [
-        ":has-text(", ":-abp-", ":matches-", ":upward(", ":xpath(", ":style(", ":remove(", ":contains(",
-        ":min-text-length(", ":watch-attr(", ":nth-ancestor(", ":others(", ":if(", ":if-not(", "{", "}"
+        ":-abp-", ":matches-media(", ":matches-prop(", ":shadow(", ":contains(", ":watch-attr(", ":others(", ":if(", ":if-not(", ":nth-ancestor(", "{", "}"
     ];
+
+    private static readonly string[] Procedural = [":has-text(", ":upward(", ":remove(", ":remove-attr(", ":remove-class(", ":matches-path(", ":matches-css(", ":matches-css-before(", ":matches-css-after(", ":matches-attr(", ":min-text-length(", ":xpath("];
 
     public static int FindMarker(string line, out string marker)
     {
@@ -409,6 +500,8 @@ public sealed class CosmeticIndex
 
     public bool Add(string domainText, string marker, string selector)
     {
+        // De eigen schrijfwijze van Adblock Plus voor hetzelfde.
+        if (marker is "#?#" or "#@?#") (marker, selector) = (marker == "#?#" ? "##" : "#@#", selector.Replace(":-abp-has(", ":has(").Replace(":-abp-contains(", ":has-text("));
         if (marker is not ("##" or "#@#") || selector.Length == 0 || selector[0] is '+' or '^'
             || Unsupported.Any(u => selector.Contains(u, StringComparison.Ordinal))) return false;
 
@@ -421,13 +514,24 @@ public sealed class CosmeticIndex
             return true;
         }
 
+        bool procedure = Procedural.Any(p => selector.Contains(p, StringComparison.Ordinal));
+        string shown = selector;
+        if (!procedure && Regex.Match(selector, @"^(.*):style\(([^{}\\]*)\)$") is { Success: true } styled)
+        {
+            // Een lijst mag het uiterlijk aanpassen, maar daarmee nooit iets laten ophalen.
+            if (styled.Groups[1].Value.Contains(":style(") || Regex.IsMatch(styled.Groups[2].Value, @"url\(|image-set|@import|expression", RegexOptions.IgnoreCase)) return false;
+            shown = $"{styled.Groups[1].Value}{{{styled.Groups[2].Value}}}";
+        }
+        else if (selector.Contains(":style(") && Regex.IsMatch(selector, @"url\(|image-set|@import", RegexOptions.IgnoreCase) || !procedure && selector.Contains(":style(")) return false;
+
         var exclude = domains.Where(d => d[0] == '~').Select(d => d[1..]).ToArray();
-        var rule = new Rule(selector, exclude);
+        var rule = new Rule(selector, exclude) { Shown = shown };
+        if (procedure && domains.All(d => d[0] == '~')) return false; // Overal in de tekst zoeken zou elke pagina vertragen.
         bool specific = false;
         foreach (var d in domains.Where(d => d[0] != '~'))
         {
             specific = true;
-            AddTo(_byDomain, d, rule);
+            AddTo(procedure ? _procedures : _byDomain, d, rule);
         }
         if (specific) return true;
 
@@ -453,8 +557,11 @@ public sealed class CosmeticIndex
             foreach (var i in ids) if (_byId.TryGetValue(i, out var list)) rules = rules.Concat(list);
         }
         return rules.Where(r => Domains.BestMatch(r.Exclude, host) == 0 && !IsExcepted(r.Selector, host))
-            .Select(r => r.Selector).Distinct();
+            .Select(r => r.Shown).Distinct();
     }
+
+    public List<string> Procedures(string host) => Domains.Suffixes(host).SelectMany(n => _procedures.GetValueOrDefault(n) ?? [])
+        .Where(r => Domains.BestMatch(r.Exclude, host) == 0 && !IsExcepted(r.Selector, host)).Select(r => r.Selector).Distinct().ToList();
 
     private bool IsExcepted(string selector, string host) =>
         _exceptions.TryGetValue(selector, out var domains)

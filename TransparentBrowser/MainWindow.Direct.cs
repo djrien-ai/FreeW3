@@ -10,14 +10,38 @@ namespace TransparentBrowser;
 // Downloads gaan rechtstreeks versleuteld naar Files. Zonder dit schrijft de browsermotor eerst een leesbaar bestand.
 public partial class MainWindow
 {
-    private async Task CatchDownloadsAsync(BrowserTab tab, CoreWebView2 core)
+    /// <summary>Spreekt met de motor over de pagina zelf, of over één ingebed kader. Een kader van een andere site heeft zijn eigen lijn.</summary>
+    private sealed record EngineLine(CoreWebView2 Core, string Session)
     {
-        core.GetDevToolsProtocolEventReceiver("Fetch.requestPaused").DevToolsProtocolEventReceived += (_, args) => OnPaused(tab, core, args.ParameterObjectAsJson);
-        await core.CallDevToolsProtocolMethodAsync("Fetch.enable", """{"patterns":[{"urlPattern":"*","resourceType":"Document","requestStage":"Response"}]}""");
+        public Task<string> CallAsync(string method, string arguments) =>
+            Session.Length == 0 ? Core.CallDevToolsProtocolMethodAsync(method, arguments) : Core.CallDevToolsProtocolMethodForSessionAsync(Session, method, arguments);
+
+        /// <summary>Zonder op antwoord te wachten. Wat je na elkaar stuurt, komt in die volgorde aan.</summary>
+        public void Send(string method, string arguments)
+        {
+            try { _ = CallAsync(method, arguments).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); }
+            catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { } // De pagina, het kader of de worker is al weg.
+        }
     }
 
-    private async void OnPaused(BrowserTab tab, CoreWebView2 core, string json)
+    private const string PauseDocuments = """{"patterns":[{"urlPattern":"*","resourceType":"Document","requestStage":"Response"}]}""";
+
+    private async Task CatchDownloadsAsync(BrowserTab tab, CoreWebView2 core)
     {
+        core.GetDevToolsProtocolEventReceiver("Fetch.requestPaused").DevToolsProtocolEventReceived += (_, args) => OnPaused(tab, new EngineLine(core, args.SessionId ?? ""), args.ParameterObjectAsJson);
+        core.GetDevToolsProtocolEventReceiver("Target.attachedToTarget").DevToolsProtocolEventReceived += (_, args) => OnAttached(tab, core, args.ParameterObjectAsJson);
+        core.GetDevToolsProtocolEventReceiver("Target.detachedFromTarget").DevToolsProtocolEventReceived += (_, args) => OnDetached(tab, args.ParameterObjectAsJson);
+        // Na een herstart van de motor zijn de oude lijnen en scripts weg.
+        tab.Frames.Clear();
+        tab.AdScripts.Clear();
+        await core.CallDevToolsProtocolMethodAsync("Page.enable", "{}");
+        await core.CallDevToolsProtocolMethodAsync("Fetch.enable", PauseDocuments);
+        if (!tab.ForTool) await core.CallDevToolsProtocolMethodAsync("Target.setAutoAttach", FollowParts);
+    }
+
+    private async void OnPaused(BrowserTab tab, EngineLine line, string json)
+    {
+        var core = line.Core;
         string id = "";
         bool ours = false;
         try
@@ -25,6 +49,8 @@ public partial class MainWindow
             using var data = JsonDocument.Parse(json);
             var root = data.RootElement;
             id = root.GetProperty("requestId").GetString()!;
+            // De pagina wacht hier even: zo komen de scripts tegen reclame zeker vóór die van de site aan.
+            if (!tab.ForTool) ArmScripts(tab, core, root.GetProperty("request").GetProperty("url").GetString()!);
             if (_settings.Container && !tab.ForTool && root.TryGetProperty("responseStatusCode", out var status) && root.TryGetProperty("responseHeaders", out var list))
             {
                 var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -34,11 +60,11 @@ public partial class MainWindow
                 if (answer.IsDownload && tab.LeaveDownload != answer.Url)
                 {
                     var asked = request.GetProperty("headers").EnumerateObject().ToDictionary(h => h.Name, h => h.Value.GetString() ?? "");
-                    if (answer.Length <= DownloadAnswer.Small) { ours = true; await TakeFromTabAsync(tab, core, id, answer, asked); return; }
+                    if (answer.Length <= DownloadAnswer.Small) { ours = true; await TakeFromTabAsync(tab, line, id, answer, asked); return; }
                     if (answer.Repeatable)
                     {
                         ours = tab.Caught = true;
-                        await FailAsync(core, id);
+                        await FailAsync(line, id);
                         await FetchApartAsync(tab, core, answer, asked);
                         return;
                     }
@@ -47,28 +73,28 @@ public partial class MainWindow
             }
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or COMException or ArgumentException) { if (ours) return; }
-        if (id.Length > 0) try { await core.CallDevToolsProtocolMethodAsync("Fetch.continueRequest", JsonSerializer.Serialize(new { requestId = id })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { } // De pagina is al weg.
+        if (id.Length > 0) try { await line.CallAsync("Fetch.continueRequest", JsonSerializer.Serialize(new { requestId = id })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { } // De pagina is al weg.
     }
 
-    private static async Task FailAsync(CoreWebView2 core, string id)
+    private static async Task FailAsync(EngineLine line, string id)
     {
-        try { await core.CallDevToolsProtocolMethodAsync("Fetch.failRequest", JsonSerializer.Serialize(new { requestId = id, errorReason = "Aborted" })); }
+        try { await line.CallAsync("Fetch.failRequest", JsonSerializer.Serialize(new { requestId = id, errorReason = "Aborted" })); }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { }
     }
 
     /// <summary>Kleinere bestanden: het antwoord zelf lezen, dus ook als je het maar één keer mag ophalen.</summary>
-    private async Task TakeFromTabAsync(BrowserTab tab, CoreWebView2 core, string id, DownloadAnswer answer, Dictionary<string, string> asked)
+    private async Task TakeFromTabAsync(BrowserTab tab, EngineLine line, string id, DownloadAnswer answer, Dictionary<string, string> asked)
     {
         string handle = "";
         using var left = new CancellationTokenSource(); // De pagina of de motor is weg.
         HttpClient? http = null;
         try
         {
-            var ask = answer.AskAgain ? await AskerAsync(core, answer, asked) : null;
+            var ask = answer.AskAgain ? await AskerAsync(line.Core, answer, asked) : null;
             await StoreAsync(tab, answer, holds: true, async (gate, active, stop) =>
             {
                 active.PageGone = left.Cancel;
-                using (var taken = JsonDocument.Parse(await core.CallDevToolsProtocolMethodAsync("Fetch.takeResponseBodyAsStream", JsonSerializer.Serialize(new { requestId = id })))) handle = taken.RootElement.GetProperty("stream").GetString()!;
+                using (var taken = JsonDocument.Parse(await line.CallAsync("Fetch.takeResponseBodyAsStream", JsonSerializer.Serialize(new { requestId = id })))) handle = taken.RootElement.GetProperty("stream").GetString()!;
                 var read = JsonSerializer.Serialize(new { handle, size = 1 << 20 });
                 var pieces = new PiecesStream(async cancel =>
                 {
@@ -78,7 +104,7 @@ public partial class MainWindow
                     try
                     {
                         either.Token.ThrowIfCancellationRequested();
-                        piece = await (await Dispatcher.InvokeAsync(() => core.CallDevToolsProtocolMethodAsync("IO.read", read))).WaitAsync(either.Token);
+                        piece = await (await Dispatcher.InvokeAsync(() => line.CallAsync("IO.read", read))).WaitAsync(either.Token);
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException || ex is OperationCanceledException && !cancel.IsCancellationRequested) { throw new IOException("The page was left before the file was complete. Download it again."); }
                     using var json = JsonDocument.Parse(piece);
@@ -101,8 +127,8 @@ public partial class MainWindow
         {
             http?.Dispose();
             tab.Caught = !left.IsCancellationRequested;
-            if (handle.Length > 0) try { await core.CallDevToolsProtocolMethodAsync("IO.close", JsonSerializer.Serialize(new { handle })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { }
-            await FailAsync(core, id); // Voor de pagina is het klaar; die blijft gewoon staan.
+            if (handle.Length > 0) try { await line.CallAsync("IO.close", JsonSerializer.Serialize(new { handle })); } catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException) { }
+            await FailAsync(line, id); // Voor de pagina is het klaar; die blijft gewoon staan.
         }
     }
 

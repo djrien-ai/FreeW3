@@ -10,7 +10,7 @@ using System.Windows.Media;
 
 namespace TransparentBrowser;
 
-// De knop Tools, de snelkoppelingen ernaast, en land en provider in het netwerkpaneel.
+// De Toolbox, de snelkoppelingen ernaast, en land en provider in het netwerkpaneel.
 public partial class MainWindow
 {
     private const string ToolFormat = "TransparentBrowser.Tool";
@@ -18,15 +18,51 @@ public partial class MainWindow
 
     // ---- Menu en snelkoppelingen ----
 
+    /// <summary>Alles wat in de Toolbox staat en op de balk kan.</summary>
+    /// <param name="Pro">In Basic staat dit niet in het menu. Op de balk blijft het wel staan.</param>
+    private sealed record BoxItem(string Id, string Group, string Name, string Icon, string Info, Action Open, bool Pro = false);
+
+    private List<BoxItem>? _box;
+
+    private List<BoxItem> Box => _box ??=
+    [
+        new("cookies", "Protect", "Cookies", "\uE8EC", "View, erase or protect cookies per site.", () => Cookies_Click(this, new()), true),
+        new("firewall", "Protect", "Firewall", "\uEA18", "Rules for what sites may fetch.", () => Firewall_Click(this, new()), true),
+        new("passwords", "Protect", "Passwords", "\uE8D7", "All passwords you saved in FreeW3.", () => _ = ShowPasswordsAsync()),
+        new("adapter", "Network", "Network settings", "\uE839", "Windows network settings: IP address, DNS and MAC address.", () => Network_Click(this, new()), true),
+        .. NetTools.All.Select(t => new BoxItem(t.Id, "Network", t.Name, t.Icon, t.Info, () => OpenTool(t), true)),
+        new("ssh", "Apps", "SSH terminal", "\uE756", "Sign in to a server or device.", () => _ = ShowSshAsync()),
+        new("torrents", "Apps", "Torrents", "\uE896", "Download torrents straight into FreeW3.", () => _ = ShowTorrentsAsync()),
+        new("irc", "Apps", "IRC", "\uE8BD", "Chat on IRC.", () => _ = ShowIrcAsync()),
+        new("tor", "Apps", "Tor Browser", "\uE774", "Starts the real Tor Browser.", () => _ = OpenInTorAsync(null)),
+        new("translate", "Apps", "Translate page", "\uE8C1", "Translates the open page on this PC (Ctrl+Shift+Y).", ShowTranslateBar),
+        new("components", "FreeW3", "Components", "\uE74C", "ZetaOffice, VLC, Tor Browser and more: add, update or remove.", () => _ = OpenComponentsAsync()),
+        new("open", "FreeW3", "Open file from PC", "\uE8E5", "Opens a file of this PC in FreeW3 (Ctrl+O).", AskOpenFile),
+        new("help", "FreeW3", "Help and FAQ", "\uE897", "How everything works (F1).", () => _ = OpenTabAsync(StartPage.Help))
+    ];
+
     private void Tools_Click(object sender, RoutedEventArgs e)
     {
         if (ToolsPopup.IsOpen) { ToolsPopup.IsOpen = false; return; }
         ToolsPanel.Children.Clear();
-        foreach (var tool in NetTools.All) ToolsPanel.Children.Add(ToolButton(tool, inMenu: true));
+        // Vier naast elkaar: zo past alles ook op een laag scherm zonder schuiven.
+        int columns = SystemParameters.WorkArea.Width >= 980 ? 4 : 3;
+        ToolsScroll.MaxHeight = Math.Max(200, SystemParameters.WorkArea.Height - 240);
+        foreach (var group in Box.Where(i => _strictMode || !i.Pro).GroupBy(i => i.Group))
+        {
+            var head = new TextBlock { Text = group.Key, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, ToolsPanel.Children.Count == 0 ? 2 : 10, 0, 3) };
+            head.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            System.Windows.Automation.AutomationProperties.SetHeadingLevel(head, System.Windows.Automation.AutomationHeadingLevel.Level2);
+            ToolsPanel.Children.Add(head);
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = columns, Margin = new Thickness(0, 0, 10, 0) };
+            foreach (var item in group) grid.Children.Add(BoxElement(item, inMenu: true));
+            ToolsPanel.Children.Add(grid);
+        }
+        KeepFirewallViews();
         // Alleen als je net een regel van Claude kopieerde, staat er een knop bij.
-        _advice = LineOnClipboard();
+        _advice = _strictMode ? LineOnClipboard() : "";
         AdviceButton.Visibility = _advice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AdviceButton.Content = new TextBlock { Text = $"Open copied suggestion: {_advice.Trim('`', ' ')}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 470 };
+        AdviceButton.Content = new TextBlock { Text = $"Open copied suggestion: {_advice.Trim('`', ' ')}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 680 };
         ToolsPopup.IsOpen = true;
     }
 
@@ -59,31 +95,49 @@ public partial class MainWindow
     /// <summary>Wat je zelf op de balk zet, blijft ook in Basic staan.</summary>
     private void ShowShortcuts()
     {
-        foreach (var old in ButtonBar.Children.OfType<Button>().Where(b => b.DataContext is Tool).ToList()) ButtonBar.Children.Remove(old);
+        foreach (var old in Shortcuts()) ButtonBar.Children.Remove(old);
         int at = ButtonBar.Children.IndexOf(ToolsButton) + 1;
-        foreach (var tool in _settings.ToolShortcuts.Select(id => NetTools.All.FirstOrDefault(t => t.Id == id)).OfType<Tool>())
-            ButtonBar.Children.Insert(at++, ToolButton(tool, inMenu: false));
+        foreach (var item in _settings.ToolShortcuts.Select(id => Box.FirstOrDefault(t => t.Id == id)).OfType<BoxItem>())
+            ButtonBar.Children.Insert(at++, BoxElement(item, inMenu: false));
+        KeepFirewallViews();
     }
 
-    private Button ToolButton(Tool tool, bool inMenu)
+    /// <summary>Vergeet schuiven die nergens meer staan.</summary>
+    private void KeepFirewallViews()
     {
-        var icon = new TextBlock { Text = tool.Icon, FontSize = 14, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-        var name = new TextBlock { Text = inMenu ? tool.Name : tool.Name.Split(" (")[0], VerticalAlignment = VerticalAlignment.Center };
-        var button = new Button
-        {
-            DataContext = tool, ToolTip = tool.Info, Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, name } },
-            Margin = inMenu ? new Thickness(2) : new Thickness(6, 0, 0, 6),
-            Width = inMenu ? 250 : double.NaN, HorizontalContentAlignment = inMenu ? HorizontalAlignment.Left : HorizontalAlignment.Center
-        };
-        System.Windows.Automation.AutomationProperties.SetName(button, tool.Name);
-        System.Windows.Automation.AutomationProperties.SetAutomationId(button, (inMenu ? "Tool_" : "Snel_") + tool.Id);
-        button.Click += (_, _) => { ToolsPopup.IsOpen = false; OpenTool(tool); };
+        _firewallViews.RemoveAll(v => !Shortcuts().Contains(v.Area) && !ToolsPanel.Children.OfType<Panel>().Any(p => p.Children.Contains(v.Area)));
+        ShowFirewall();
+    }
 
-        bool pinned = _settings.ToolShortcuts.Contains(tool.Id);
+    private FrameworkElement BoxElement(BoxItem item, bool inMenu)
+    {
+        FirewallView? firewall = null;
+        Button button;
+        if (item.Id == "firewall")
+        {
+            _firewallViews.Add(firewall = MakeFirewallView());
+            button = firewall.Button;
+        }
+        else
+        {
+            var icon = new TextBlock { Text = item.Icon, FontSize = 14, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+            var name = new TextBlock { Text = inMenu ? item.Name : item.Name.Split(" (")[0], VerticalAlignment = VerticalAlignment.Center };
+            button = new Button { ToolTip = item.Info, Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, name } } };
+            if (inMenu) (button.HorizontalAlignment, button.HorizontalContentAlignment) = (HorizontalAlignment.Stretch, HorizontalAlignment.Left);
+            System.Windows.Automation.AutomationProperties.SetName(button, item.Name);
+            System.Windows.Automation.AutomationProperties.SetAutomationId(button, (inMenu ? "Tool_" : "Snel_") + item.Id);
+        }
+        FrameworkElement element = firewall is null ? button : firewall.Area;
+        element.DataContext = item;
+        element.Margin = inMenu ? new Thickness(2) : new Thickness(6, 0, 0, 6);
+        if (inMenu) element.MinWidth = 222;
+        button.Click += (_, _) => { ToolsPopup.IsOpen = false; item.Open(); };
+
+        bool pinned = _settings.ToolShortcuts.Contains(item.Id);
         var pin = new MenuItem { Header = pinned ? "Remove from bar" : "Put on bar" };
-        pin.Click += (_, _) => PlaceShortcut(tool.Id, pinned ? null : _settings.ToolShortcuts.Count);
-        button.ContextMenu = new ContextMenu { Items = { pin } };
+        pin.Click += (_, _) => PlaceShortcut(item.Id, pinned ? null : _settings.ToolShortcuts.Count);
+        element.ContextMenu = new ContextMenu { Items = { pin } };
 
         Point? pressed = null;
         button.PreviewMouseLeftButtonDown += (_, e) => pressed = e.GetPosition(button);
@@ -94,14 +148,14 @@ public partial class MainWindow
             var moved = e.GetPosition(button) - start;
             if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             pressed = null;
-            DragTool(button, tool, inMenu);
+            DragTool(button, item, inMenu);
         };
-        return button;
+        return element;
     }
 
     private bool _dropped;
 
-    private void DragTool(Button button, Tool tool, bool fromMenu)
+    private void DragTool(Button button, BoxItem tool, bool fromMenu)
     {
         bool cancelled = false;
         void Watch(object s, QueryContinueDragEventArgs e) => cancelled |= e.EscapePressed;
@@ -129,10 +183,8 @@ public partial class MainWindow
         // Een streepje toont waar de snelkoppeling komt.
         var shortcuts = Shortcuts();
         int index = DropIndex(e);
-        // In Basic is de knop Tools er niet; dan komt het streepje voor de eerste snelkoppeling.
         var place = index > 0 ? shortcuts[index - 1].TranslatePoint(new Point(shortcuts[index - 1].ActualWidth + 2, 0), ButtonArea)
-            : _strictMode || shortcuts.Count == 0 ? ToolsButton.TranslatePoint(new Point(ToolsButton.ActualWidth + 2, 0), ButtonArea)
-            : shortcuts[0].TranslatePoint(new Point(-4, 0), ButtonArea);
+            : ToolsButton.TranslatePoint(new Point(ToolsButton.ActualWidth + 2, 0), ButtonArea);
         DropMark.Margin = new Thickness(place.X, place.Y, 0, 0);
         DropMark.Visibility = Visibility.Visible;
     }
@@ -148,7 +200,7 @@ public partial class MainWindow
         PlaceShortcut(id, current >= 0 && current < index ? index - 1 : index);
     }
 
-    private List<Button> Shortcuts() => ButtonBar.Children.OfType<Button>().Where(b => b.DataContext is Tool).ToList();
+    private List<FrameworkElement> Shortcuts() => ButtonBar.Children.OfType<FrameworkElement>().Where(b => b.DataContext is BoxItem).ToList();
 
     /// <summary>De plaats in de rij; de balk kan over meer regels lopen.</summary>
     private int DropIndex(DragEventArgs e)
@@ -164,8 +216,8 @@ public partial class MainWindow
 
     private void PlaceShortcut(string id, int? index)
     {
-        if (NetTools.All.All(t => t.Id != id)) return;
-        _settings.ToolShortcuts.RemoveAll(s => s == id || NetTools.All.All(t => t.Id != s));
+        if (Box.All(t => t.Id != id)) return;
+        _settings.ToolShortcuts.RemoveAll(s => s == id || Box.All(t => t.Id != s));
         if (index is { } i) _settings.ToolShortcuts.Insert(Math.Clamp(i, 0, _settings.ToolShortcuts.Count), id);
         _settings.Save();
         ShowShortcuts();

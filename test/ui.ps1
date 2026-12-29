@@ -22,6 +22,7 @@ function Click($e) { if (-not $e) { Say 'FOUT element niet gevonden'; return }; 
   $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Status { (Id (Main) 'StatusText').Current.Name }
 function Address { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
+function Menu($naam) { $e = $null; for ($i = 0; $i -lt 6 -and -not $e; $i++) { if (-not (El $A::RootElement $A::AutomationIdProperty 'Tool_help')) { Click (Id (Main) 'ToolsButton') }; sleep 1; $e = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))) | ? { $_.Current.AutomationId -match '^(Tool_|FirewallButton)' -and $_.Current.Name -like $naam } | select -First 1 }; if ($e) { Click $e } else { Say "FOUT niet in de Toolbox: $naam" }; sleep 3 }
 function Go($u) { (Id (Main) 'AddressBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($u); Click (Nm (Main) 'Go') }
 function Buttons { ('AdBlockButton','VpnButton','PrivacyButton','StrictModeButton','EngineButton','BackButton','ForwardButton','FavoriteButton' | % { $b = Id (Main) $_; "$($b.Current.Name)[$($b.Current.IsEnabled)]" }) -join ' ' }
 function Pro($aan) { $b = Id (Main) 'StrictModeButton'; if (($b.Current.Name -eq 'Pro: ON') -ne $aan) { Click $b; sleep 2 } }
@@ -56,7 +57,7 @@ Click (Id (Main) 'PrivacyButton'); sleep 15; Say "== privacy uit: $(Status) | $(
 Click (Id (Main) 'PrivacyButton'); sleep 15; Say "== privacy aan: $(Status) | $(Buttons)"
 Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'StepButton'); sleep 1; Go 'https://example.com/?strikt'; sleep 4; $c = Nm $A::RootElement 'Allow'; Say "== strikt vraagt: $([bool]$c)"; Shot 'strikt'
 $n=0; while (($c = Nm $A::RootElement 'Cancel / block') -and $n -lt 40) { Click $c; $n++; sleep -m 700 }; Say "vensters: $n"; Click (Id (Main) 'StrictModeButton'); sleep 1
-Pro $true; $btn = Id (Main) 'NetworkButton'; $j = Start-Job { }; $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); sleep 3; Shot 'netwerk'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); sleep 2; Pro $false
+Pro $true; Menu 'Network settings'; Shot 'netwerk'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); sleep 2; Pro $false
 Click (Id (Main) 'EngineButton'); sleep 25; Say "== motor: $(Status)"
 Click (Id (Main) 'StrictModeButton'); sleep 1; Click (Id (Main) 'FloatButton'); sleep 2; (Main).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close(); sleep 4; Say "== gesloten: draait nog=$(-not $p.HasExited)"
 Say ((Get-Content "$data\settings.json" -Raw) -replace '\s+', ' ')

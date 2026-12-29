@@ -261,3 +261,14 @@ ZetaOffice (allotropia), based on LibreOffice: Mozilla Public License 2.0, https
 Translation languages (Mozilla, the models of Firefox): Mozilla Public License 2.0, https://github.com/mozilla/translations
 Sandboxie Classic: GNU General Public License v3.0, https://github.com/sandboxie-plus/Sandboxie
 LibreOffice, VLC and Tor Browser: see the makers' own licenses in their folders
+
+==============================================================================
+
+uBlock Origin (scripts and replacement files in the folder adblock, functions unmodified)
+https://github.com/gorhill/uBlock
+Copyright (C) 2014-present Raymond Hill and contributors
+GNU General Public License v3.0; the full text is in the file LICENSE and in adblock/uBlock-LICENSE.txt
+
+Filter lists that FreeW3 downloads, each from its own maker:
+EasyList, EasyPrivacy, EasyList Dutch: GPL-3.0 or CC BY-SA 3.0, https://easylist.to
+uBlock filters: GPL-3.0, https://github.com/uBlockOrigin/uAssets

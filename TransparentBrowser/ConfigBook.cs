@@ -88,7 +88,7 @@ public static class ConfigBook
     [
         new("HomePage", "Address that opens at startup and in a new tab.") { Check = v => Uri.TryCreate(v, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? null : "Use a full address, for example https://www.example.com/." },
         new("Theme", "Appearance of the window.") { Choices = BrowserSettings.Themes },
-        new("ProMode", "Pro Mode with the network panel, Tools, Cookies and Firewall."),
+        new("ProMode", "Pro Mode with the network panel, and Cookies, Firewall and network tools in the Toolbox."),
         new("PanelTab", "Last selected tab in the network panel.") { Elsewhere = "the network panel", Internal = true },
         new("ShowFavoritesBar", "Favorites bar below the address bar."),
         new("Favorites", "Your favorites.") { Elsewhere = "Favorites" },
@@ -122,7 +122,7 @@ public static class ConfigBook
         new("TranslateTo", "The language you want to read pages in, for example nl. Empty: the language of Windows.") { Check = Word },
         new("TorrentOnlyVpn", "Torrents only work with the VPN on."), new("Torrent", "Speed, queue, seeding and the rest.") { Elsewhere = "Torrents, Settings", Internal = true, Hidden = true },
         new("IrcServer", "IRC server.") { Check = Host }, new("IrcPort", "IRC port.") { Min = 1, Max = 65535 }, new("IrcSecure", "Use an encrypted connection for IRC."), new("IrcNick", "Nickname on IRC.") { Check = Word }, new("IrcChannels", "Channels to open.") { Check = Short },
-        new("ToolShortcuts", "Shortcuts next to Tools.") { Elsewhere = "the Tools menu" }, new("WakeAddress", "Last MAC address used with Wake-on-LAN.") { Elsewhere = "Wake-on-LAN" },
+        new("ToolShortcuts", "Shortcuts next to Toolbox.") { Elsewhere = "the Toolbox" }, new("WakeAddress", "Last MAC address used with Wake-on-LAN.") { Elsewhere = "Wake-on-LAN" },
         new("ShowPlaces", "Country and provider in the network panel."), new("TrafficFloating", "Network panel in a separate window.") { Elsewhere = "the network panel", Internal = true }, new("TrafficMaximized", "Separate network panel maximized.") { Elsewhere = "the network panel", Internal = true },
         new("TrafficWidth", "Width of the network panel.") { Elsewhere = "the network panel", Internal = true }, new("TrafficBounds", "Position of the separate network panel.") { Elsewhere = "the network panel", Internal = true },
         new("Extensions", "Your extensions.") { Elsewhere = "Extensions" }, new("ExtensionsInPrivate", "Extensions also with Privacy on.") { Elsewhere = "Extensions" },

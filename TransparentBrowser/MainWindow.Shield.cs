@@ -1,6 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Windows;
 
 namespace TransparentBrowser;
@@ -33,6 +34,35 @@ public partial class MainWindow
             if (script.Length > 0) tab.ShieldScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException) { } // Het tabblad is al dicht.
+    }
+
+    // Een nieuwe worker of een kader van een andere site wacht tot FreeW3 het heeft gezien.
+    private const string FollowParts = """{"autoAttach":true,"waitForDebuggerOnStart":true,"flatten":true,"filter":[{"type":"worker"},{"type":"shared_worker"},{"type":"service_worker"},{"type":"iframe"}]}""";
+
+    private void OnAttached(BrowserTab tab, CoreWebView2 core, string json)
+    {
+        try
+        {
+            using var args = JsonDocument.Parse(json);
+            var line = new EngineLine(core, args.RootElement.GetProperty("sessionId").GetString()!);
+            // Niet op antwoord wachten: de motor voert alles in deze volgorde uit, en de laatste regel moet er hoe dan ook komen.
+            try
+            {
+                var type = args.RootElement.GetProperty("targetInfo").GetProperty("type").GetString() ?? "";
+                if (type == "iframe") FollowFrame(tab, line);
+                else if (_shieldTemplate is not null && _settings.FingerprintShield && IsWebUri(core.Source))
+                    line.Send("Runtime.evaluate", JsonSerializer.Serialize(new { expression = Disguise.Script(_shieldTemplate, _shieldSecret, _settings.ShieldOffSites, PlainEdge, new Uri(core.Source).GetLeftPart(UriPartial.Authority)) }));
+                line.Send("Target.setAutoAttach", FollowParts);
+            }
+            finally { line.Send("Runtime.runIfWaitingForDebugger", "{}"); }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or JsonException or KeyNotFoundException) { } // Het tabblad is al dicht.
+    }
+
+    private static void OnDetached(BrowserTab tab, string json)
+    {
+        using var args = JsonDocument.Parse(json);
+        if (args.RootElement.TryGetProperty("sessionId", out var session)) tab.Frames.Remove(session.GetString()!);
     }
 
     private void DisguiseRequest(CoreWebView2HttpRequestHeaders headers)

@@ -22,30 +22,6 @@ public partial class MainWindow
         if (tab.Inner is CheckPage check) _closingChecks.Add(check.CloseAsync());
     }
 
-    private void Apps_Click(object sender, RoutedEventArgs e)
-    {
-        var menu = new System.Windows.Controls.ContextMenu { PlacementTarget = AppsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, FontFamily = SystemFonts.MessageFontFamily, FontSize = 14 };
-        void Add(string text, string keys, Action action)
-        {
-            var item = new System.Windows.Controls.MenuItem { Header = text, InputGestureText = keys };
-            item.Click += (_, _) => action();
-            menu.Items.Add(item);
-        }
-        Add("Open file from PC…", "Ctrl+O", AskOpenFile);
-        Add("Files in FreeW3", "Ctrl+J", () => _ = ShowFilesAsync());
-        menu.Items.Add(new System.Windows.Controls.Separator());
-        Add("Translate page", "Ctrl+Shift+Y", ShowTranslateBar);
-        Add("Passwords", "", () => _ = ShowPasswordsAsync());
-        Add("SSH terminal", "", () => _ = ShowSshAsync());
-        Add("Torrents", "", () => _ = ShowTorrentsAsync());
-        Add("IRC", "", () => _ = ShowIrcAsync());
-        Add("Tor Browser", "", () => _ = OpenInTorAsync(null));
-        Add("Components: ZetaOffice, VLC and more", "", () => _ = OpenComponentsAsync());
-        menu.Items.Add(new System.Windows.Controls.Separator());
-        Add("Help and FAQ", "F1", () => _ = OpenTabAsync(StartPage.Help));
-        menu.IsOpen = true;
-    }
-
     // ---- VLC ----
 
     /// <summary>Formaten die de browser zeker niet kent, gaan meteen naar VLC.</summary>
