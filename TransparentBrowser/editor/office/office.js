@@ -10,7 +10,7 @@ var Module = {
   let port = null, busy = false, seen = false;
   // LibreOffice zet zijn eigen vlagje soms terug terwijl je al typte, als het na het openen de opmaak afwerkt. Daarom onthouden we het zelf tot het bewaard is.
   let touched = false, dirty = false;
-  const canvas = Module.canvas, say = text => { $('stand').textContent = text; };
+  const canvas = Module.canvas, say = text => { if ($('stand').textContent !== text) $('stand').textContent = text; }; // Niet telkens herschrijven: dan slaat een schermlezer haar over.
   const stop = error => { $('laden').hidden = true; changed(false); fail(error); };
   try {
     const { name } = await info();
