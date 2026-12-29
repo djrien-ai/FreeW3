@@ -60,6 +60,7 @@ public partial class MainWindow
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { StatusText.Text = $"Nothing erased: {ex.Message}"; return; }
 
         _leaving = true;
+        _leaveStop.Cancel();
         _historyTimer.Stop();
         if (Vault.Exists(VaultFile)) DeviceKey.Forget(Secrets.Vault?.Slot.DeviceData);
         Log.Enabled = () => false;

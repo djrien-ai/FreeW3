@@ -19,6 +19,7 @@ public partial class MainWindow
     private VpnRoute? _route;
     private bool _engineRestartNeeded;
     private readonly SemaphoreSlim _exclusiveGate = new(1, 1); // Eén ingreep op de motor tegelijk.
+    private readonly CancellationTokenSource _leaveStop = new();
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -56,6 +57,7 @@ public partial class MainWindow
     /// <summary>Start de motor en heropent de tabbladen van voor de herstart, of de startpagina.</summary>
     private async Task StartBrowserAsync()
     {
+        if (_leaving || _closing) return;
         ReadTabs();
         if (_tabs.Count == 0 && _waiting.Count > 0)
         {
@@ -151,6 +153,7 @@ public partial class MainWindow
         e.Cancel = true;
         if (_leaving) return;
         _leaving = true;
+        _leaveStop.Cancel();
         foreach (var tab in AllTabs) tab.Shut();
         _consent?.Close();
         IsEnabled = false;
@@ -358,7 +361,8 @@ public partial class MainWindow
         StatusText.Text = "Updating filter lists…";
         foreach (var url in _settings.FilterLists) AddTraffic($"BROWSER  GET     {url}");
         using var http = VpnRoute.CreateHttpClient(_route);
-        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force);
+        var errors = await _lists.UpdateAsync(_settings.FilterLists, http, force, _leaveStop.Token);
+        if (_leaving || _closing) return;
         _filters = await Task.Run(() => _lists.LoadCached(_settings.FilterLists));
         foreach (var error in errors) AddTraffic($"LIST-ERROR {error}");
         StatusText.Text = $"Ad blocker: {_filters.NetworkCount:N0} blocking and {_filters.CosmeticCount:N0} hiding rules"
@@ -488,6 +492,7 @@ public partial class MainWindow
     {
         StopDirect(); // Wat nog langs de oude weg loopt, stopt vóór er iets verandert.
         await StopBrowserAsync();
+        if (_leaving || _closing) return;
         _settings.VpnEnabled = enable;
         _settings.Save();
         ShowButtons();
@@ -502,6 +507,7 @@ public partial class MainWindow
     {
         // Privé en gewoon gebruiken elk hun eigen opslag; daarvoor moet de motor opnieuw starten.
         await StopBrowserAsync();
+        if (_leaving || _closing) return;
         EndExpertSession(); // Een sessie is helemaal privé of helemaal niet.
         _firewallHits.Clear();
         if (_settings.PrivacyEnabled) ClosePrivateTabs();
@@ -564,6 +570,7 @@ public partial class MainWindow
         await RunExclusiveAsync(async () =>
         {
             await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
+            if (_leaving || _closing) return;
             _history.Remove(_history.Entries.ToList());
             ForgetClosed();
             foreach (var tab in AllTabs) tab.Visit = null;
@@ -670,14 +677,18 @@ public partial class MainWindow
         try { await action(); }
         catch (Exception ex)
         {
+            if (_leaving || _closing) return;
             StatusText.Text = $"Failed: {ex.Message}";
             MessageBox.Show(this, ex.Message, "That did not work", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
-            foreach (var button in buttons) button.IsEnabled = true;
-            ShowButtons();
-            foreach (var page in AllTabs.Select(t => t.Inner).OfType<ConfigPage>()) if (page.IsVisible) page.ShowList();
+            if (!_leaving && !_closing)
+            {
+                foreach (var button in buttons) button.IsEnabled = true;
+                ShowButtons();
+                foreach (var page in AllTabs.Select(t => t.Inner).OfType<ConfigPage>()) if (page.IsVisible) page.ShowList();
+            }
         }
     }
 
