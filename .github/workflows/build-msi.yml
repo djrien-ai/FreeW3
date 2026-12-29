@@ -129,11 +129,11 @@ jobs:
       - name: Sign and publish
         shell: pwsh
         env:
-          SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          SIGNING_KEY: ${{ secrets.FREEW3SECRET }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if (-not $env:SIGNING_KEY) { throw "The secret UPDATE_SIGNING_KEY is missing." }
+          if (-not $env:SIGNING_KEY) { throw "The secret FREEW3SECRET is missing." }
           $version = ([xml](Get-Content installer\Product.wxs)).Wix.Package.Version
           .\tools\onderteken.ps1 -Msi "msi\FreeW3-$version-x64.msi" -Version $version -Out uit
           gh release create "v$version" (Get-ChildItem uit).FullName --title "FreeW3 Browser $version" --notes-file uit-notes.md --target $env:GITHUB_SHA

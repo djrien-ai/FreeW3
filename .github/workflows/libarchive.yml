@@ -1,0 +1,23 @@
+name: Build libarchive
+
+# Bouwt de uitpakker voor archieven opnieuw uit de bron en zet de uitkomst in de tak waarop dit draait. Nooit rechtstreeks op main.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/**']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: ${{ github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[libarchive]')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD/tools/libarchive:/werk" -w /werk emscripten/emsdk:5.0.7 bash bouw.sh
+      - run: |
+          cp tools/libarchive/uit/* TransparentBrowser/editor/archief/
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add TransparentBrowser/editor/archief
+          git diff --cached --quiet || { git commit -m "libarchive: gebouwd uit de bron ($GITHUB_RUN_ID)"; git push; }

@@ -201,12 +201,12 @@ public partial class MainWindow
                     if (feed.Seen.Count > 1000) feed.Seen.RemoveRange(0, feed.Seen.Count - 1000);
                     TorrentWindows.FeedItems[feed] = items;
                 }
-                catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or System.Xml.XmlException or InvalidOperationException or UriFormatException) { TorrentPageOpen?.Say($"RSS {feed.Url}: {ex.Message}"); }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException or System.Xml.XmlException or InvalidOperationException or UriFormatException) { TorrentPageOpen?.Say($"RSS {feed.Url}: {ex.Message}"); }
             }
             _settings.Save();
             if (TorrentEngine.Any && !TorrentEngine.Running) await RestartTorrentsAsync();
         }
-        catch (IOException ex) { TorrentPageOpen?.Say(ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { TorrentPageOpen?.Say(ex.Message); }
         finally { _feedsBusy = false; }
     }
 

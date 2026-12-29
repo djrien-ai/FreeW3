@@ -154,6 +154,7 @@ public partial class MainWindow : Window
             return;
         }
         if (uri.Scheme is not ("http" or "https" or "ws" or "wss")) return; // Bestanden van een extensie e.d.: geen netwerkverkeer.
+        _gate?.Asked(uri.IdnHost);
         var detail = $"type: {context}, page: {(Uri.TryCreate(core.Source, UriKind.Absolute, out var page) ? page.Host : "unknown")}";
         DisguiseRequest(e.Request.Headers);
 
@@ -196,15 +197,15 @@ public partial class MainWindow : Window
             // Een vorig venster kan intussen een regel voor dit adres hebben opgeslagen.
             if (ApplyWithoutPrompt(tab, core, e, ruleKey, method, shownUrl, detail)) return;
 
-            var bytes = await ReadAndRestoreBodyAsync(e.Request);
-            var text = bytes.Length <= MaxBodyBytes ? EditableRequest.DecodeText(bytes) : null;
+            var (bytes, size) = await ReadAndRestoreBodyAsync(e.Request);
+            var text = bytes is not null && size <= MaxBodyBytes ? EditableRequest.DecodeText(bytes) : null;
             var original = new EditableRequest(uriText, method, e.Request.Headers.ToList(), text);
             var dialog = new ConsentWindow(new RequestPreview
             {
                 Url = shownUrl,
                 Context = context,
                 Headers = ReadHeaders(e.Request),
-                Body = text is null ? $"[not plain text or too large to show: {bytes.Length:N0} bytes]"
+                Body = text is null ? $"[not plain text or too large to show: {size:N0} bytes]"
                     : text.Length == 0 ? "(no request body)" : Redactor.Body(text),
                 BodyNote = text is null ? "Note: you do not see what is in this request, for example a file." : ""
             }, original, AskClaude) { Owner = this };
@@ -295,15 +296,22 @@ public partial class MainWindow : Window
     /// <summary>
     /// Leest de inhoud. WebView2 geeft een stroom die maar één keer gelezen kan worden, dus daarna krijgt het verzoek een exacte kopie terug.
     /// </summary>
-    private static async Task<byte[]> ReadAndRestoreBodyAsync(CoreWebView2WebResourceRequest request)
+    /// <returns>De inhoud, of null als ze te groot is om te tonen; dan blijft ze onaangeroerd.</returns>
+    private static async Task<(byte[]? Bytes, long Size)> ReadAndRestoreBodyAsync(CoreWebView2WebResourceRequest request)
     {
-        using var stream = request.Content;
-        if (stream is null) return [];
-        var memory = new MemoryStream();
-        await stream.CopyToAsync(memory);
-        var bytes = memory.ToArray();
-        request.Content = new MemoryStream(bytes);
-        return bytes;
+        var stream = request.Content;
+        if (stream is null) return ([], 0);
+        long size = -1;
+        try { size = stream.Length; } catch (Exception ex) when (ex is NotSupportedException or NotImplementedException or System.Runtime.InteropServices.COMException) { } // Niet elke stroom weet hoe lang ze is.
+        if (size > MaxBodyBytes) return (null, size);
+        using (stream)
+        {
+            var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            // Zonder extra kopie: een grote upload staat zo hoogstens één keer in het geheugen.
+            request.Content = new MemoryStream(memory.GetBuffer(), 0, (int)memory.Length, false);
+            return (memory.Length > MaxBodyBytes ? null : memory.ToArray(), memory.Length);
+        }
     }
 
     private static string ReadHeaders(CoreWebView2WebResourceRequest request)

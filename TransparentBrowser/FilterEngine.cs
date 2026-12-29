@@ -579,13 +579,27 @@ public static class Domains
     // Benadering van de Public Suffix List: genoeg om bv. bbc.co.uk en ugent.ac.be juist te herkennen.
     public static IEnumerable<string> SecondLevels => SecondLevel;
     private static readonly HashSet<string> SecondLevel =
-        ["co", "com", "net", "org", "ac", "gov", "edu", "or", "ne", "go", "gob", "gouv", "nom", "mil", "sch", "ltd", "plc", "me", "in", "id", "web"];
+        ["co", "com", "net", "org", "ac", "gov", "edu", "or", "ne", "go", "gob", "gouv", "nom", "mil", "sch", "ltd", "plc", "me", "in", "id", "web", "blogspot"];
+
+    /// <summary>Diensten waar iedereen een eigen site onder krijgt: jan.github.io en piet.github.io horen niet bij elkaar.</summary>
+    public static readonly HashSet<string> Shared =
+    [
+        "github.io", "githubusercontent.com", "gitlab.io", "bitbucket.io", "codeberg.page", "sourceforge.io", "readthedocs.io", "gitbook.io",
+        "pages.dev", "workers.dev", "r2.dev", "trycloudflare.com", "vercel.app", "netlify.app", "herokuapp.com", "onrender.com", "fly.dev", "deno.dev", "up.railway.app", "surge.sh",
+        "azurewebsites.net", "azurestaticapps.net", "azureedge.net", "cloudapp.net", "blob.core.windows.net", "web.core.windows.net",
+        "web.app", "firebaseapp.com", "appspot.com", "a.run.app", "translate.goog", "blogspot.com", "cloudfront.net", "s3.amazonaws.com", "elasticbeanstalk.com", "amplifyapp.com",
+        "wordpress.com", "weebly.com", "wixsite.com", "webflow.io", "framer.app", "framer.website", "carrd.co", "myshopify.com", "neocities.org", "glitch.me", "repl.co", "replit.app", "replit.dev",
+        "streamlit.app", "hf.space", "lovable.app", "webcontainer.io", "ngrok.io", "ngrok.app", "ngrok-free.app", "ngrok.dev",
+        "duckdns.org", "dyndns.org", "ddns.net", "hopto.org", "zapto.org", "no-ip.org", "myfritz.net", "synology.me", "eu.org"
+    ];
 
     public static string Registrable(string host)
     {
         if (host.Length == 0 || host.Contains(':') || char.IsAsciiDigit(host[^1])) return host; // IP-adres
         var labels = host.Split('.');
         if (labels.Length <= 2) return host;
+        for (int parts = 2; parts <= 4 && parts < labels.Length; parts++)
+            if (Shared.Contains(string.Join('.', labels[^parts..]))) return string.Join('.', labels[^(parts + 1)..]);
         int take = labels[^1].Length == 2 && SecondLevel.Contains(labels[^2]) ? 3 : 2;
         return string.Join('.', labels[^take..]);
     }

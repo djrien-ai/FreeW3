@@ -107,6 +107,25 @@ public static class Updater
         catch { Secrets.Wipe(target); throw; }
     }
 
+    /// <summary>Een versie die al eerder is opgehaald en nog klopt, of null.</summary>
+    public static UpdateOffer? Waiting(string folder, string key, Version current)
+    {
+        var target = Path.Combine(folder, "freew3");
+        if (!Directory.Exists(target)) return null;
+        try
+        {
+            if (Read(File.ReadAllBytes(Path.Combine(target, ManifestName)), File.ReadAllText(Path.Combine(target, SignatureName)), key, current) is { } offer)
+            {
+                using var file = File.OpenRead(Path.Combine(target, offer.File));
+                Task.Run(() => MatchAsync(file, offer)).GetAwaiter().GetResult();
+                return offer;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        try { Secrets.Wipe(target); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // Oud of beschadigd.
+        return null;
+    }
+
     private static async Task MatchAsync(Stream file, UpdateOffer offer, CancellationToken stop = default)
     {
         if (file.Length != offer.Size || !Convert.ToHexString(await SHA256.HashDataAsync(file, stop)).Equals(offer.Sha256, StringComparison.OrdinalIgnoreCase))

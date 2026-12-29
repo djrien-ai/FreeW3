@@ -234,6 +234,7 @@ public partial class MainWindow
         _firewallHits.RemoveAll(h => h.Site.Length == 0 && h.Target == target);
         RefreshFirewall();
         var url = tab.MainNavigation;
+        ChoseSite(url);
         Dispatcher.InvokeAsync(() => { if (!tab.IsClosed) core.Navigate(url); });
     }
 
