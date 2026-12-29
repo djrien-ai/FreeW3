@@ -70,6 +70,7 @@ public partial class MainWindow
     /// <summary>De weg naar buiten is veranderd: wat nog langs de oude ging, stopt.</summary>
     private void StopDirect()
     {
+        _updateStop.Cancel();
         _signInStop?.Cancel();
         _addingLanguage?.Cancel();
         foreach (var tab in AllTabs) if (tab.Translation is { Online: not null } job) { job.Stop.Cancel(); job.Text = "Stopped, because the connection changed. Press Translate to go on."; }

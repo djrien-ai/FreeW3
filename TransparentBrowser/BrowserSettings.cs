@@ -153,6 +153,8 @@ public sealed class BrowserSettings
     /// <summary>Servers die je zelf blokkeerde of net toeliet voor de motor.</summary>
     public List<string> EngineBlocked { get; set; } = [];
     public List<string> EngineAllowed { get; set; } = [];
+    /// <summary>Sites met een gewone naam die op je thuisnetwerk staan en die je zelf opende.</summary>
+    public List<string> HomeSites { get; set; } = [];
     public bool AutoUpdateApp { get; set; } = true; // Alleen zoeken; installeren doe je zelf.
     public DateTime LastAppCheckUtc { get; set; }
     public bool KeepPages { get; set; } = true;

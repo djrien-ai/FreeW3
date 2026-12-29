@@ -64,6 +64,8 @@ public partial class SettingsWindow : Window
         foreach (var button in (Button[])[ImportButton, ImportChromeButton])
             if (EdgeImport.FindProfile(EdgeImport.UserData((string)button.Tag)) is null) (button.IsEnabled, button.Content) = (false, $"No {button.Tag} profile found");
         _filled = Filled();
+        // Ook bij het kruisje of Alt+F4.
+        Closing += (_, e) => { if (!_leaving && !Saved && !Leave()) e.Cancel = true; };
     }
 
     private void Fill(EdgeOptions options)
@@ -133,6 +135,7 @@ public partial class SettingsWindow : Window
     // ---- Niet-bewaarde wijzigingen ----
 
     private string _filled = "";
+    private bool _leaving;
 
     /// <summary>Alles wat je hier kan invullen, als één tekst.</summary>
     private string Filled()
@@ -159,7 +162,7 @@ public partial class SettingsWindow : Window
         switch (MessageBox.Show(this, "You changed settings that are not saved yet. Save them first?", "Settings", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
         {
             case MessageBoxResult.Yes: return Save();
-            case MessageBoxResult.No: return true;
+            case MessageBoxResult.No: return _leaving = true;
             default: return false;
         }
     }

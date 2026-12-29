@@ -15,7 +15,8 @@ public partial class MainWindow
         _gate?.Dispose();
         _gate = null;
         if (!_settings.Gatekeeper) { _gateState = "The gatekeeper is off (about:config, Gatekeeper). FreeW3 does not see what the engine does by itself."; return; }
-        if (_route is { Scheme: "https" }) { _gateState = "The gatekeeper does not work with an https proxy. The engine uses your proxy directly."; return; }
+        // Een http-proxy laat vaak alleen poort 443 door zoals wij het vragen; de motor kan er zelf beter mee overweg.
+        if (_route is { Scheme: not "socks5" }) { _gateState = "The gatekeeper does not work with an http proxy. The engine uses your proxy directly."; return; }
         if (_route is null && UsesSystemProxy()) { _gateState = "Windows uses a proxy on this network. The engine follows it directly, so the gatekeeper is off."; return; }
         try
         {
@@ -25,6 +26,13 @@ public partial class MainWindow
                 await Task.Delay(3000); // Vraagt een pagina er zo meteen om, dan is het geen eigen contact van de motor.
                 if (contact.ByEngine) await Dispatcher.InvokeAsync(() => AddTraffic($"ENGINE   CONNECT {contact.Host}", EngineServices.Of(contact.Host)?.Text ?? "no page asked for this"));
             };
+            foreach (var host in _ownSites.Concat(_settings.HomeSites)) _gate.Opened(host);
+            _gate.AtHome += host => Dispatcher.InvokeAsync(() =>
+            {
+                if (_settings.PrivacyEnabled || _settings.HomeSites.Contains(host)) return;
+                _settings.HomeSites = [.. _settings.HomeSites.TakeLast(199), host];
+                _settings.Save();
+            });
             _gateState = "The gatekeeper is on.";
         }
         catch (SocketException ex)
@@ -32,6 +40,23 @@ public partial class MainWindow
             _gateState = $"The gatekeeper could not start: {ex.Message}";
             Log.Error(Log.Problem, _gateState);
         }
+    }
+
+    private readonly HashSet<string> _ownSites = [];
+
+    /// <summary>Jij koos dit adres, niet een website.</summary>
+    private void ChoseSite(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
+        if (_ownSites.Count > 2000) _ownSites.Clear();
+        _ownSites.Add(uri.IdnHost);
+        _gate?.Opened(uri.IdnHost);
+    }
+
+    /// <summary>Een pagina op je eigen netwerk mag wel naar je andere toestellen verwijzen, bijvoorbeeld een overzicht van je servers.</summary>
+    private void FollowFromHome(string from, string to)
+    {
+        if (_gate is { } gate && Uri.TryCreate(from, UriKind.Absolute, out var page) && page.Scheme is ("http" or "https") && gate.IsAtHome(page.IdnHost)) ChoseSite(to);
     }
 
     private static bool UsesSystemProxy()

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using TransparentBrowser;
 // Alleen voor de test tegen de echte iperf3: "iperf-los client poort upload|download" of "iperf-los server poort".
 if (args is ["iperf-los", ..])
@@ -855,6 +856,18 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     gate.Opened("draai.be"); names["draai.be"] = [IPAddress.Parse("192.0.2.1"), IPAddress.Loopback]; var slow = Try("draai.be"); await Task.Delay(200); names["draai.be"] = [IPAddress.Loopback]; Check("Poortwachter: eerst buiten, dan thuis", await Try("draai.be") == "2");
     gate.NetworkChanged(); Check("Poortwachter: ander netwerk", await Try("draai.be") == "goed");
     Check("Poortwachter: onbekend, geweigerd, DNS", await Try("bestaatniet.be") == "4" && await Try("weg.be") == "2" && await Try("eu.events.data.microsoft.com") == "2" && await Try("dicht.be") == "2" && gate.Of("dicht.be")!.Problem.Contains("DNS"));
+    {
+        bool shut = false; var home = new List<string>();
+        using var strict = new Gatekeeper(() => new(false, null), h => shut && h == "pi.local") { Resolve = gate.Resolve }; strict.AtHome += home.Add;
+        var way = new VpnRoute("socks5", "127.0.0.1", strict.Port);
+        async Task<bool> Alive(Socket s) { try { await s.SendAsync(new byte[] { 7 }); using var soon = new CancellationTokenSource(3000); return await s.ReceiveAsync(new byte[1], soon.Token) == 1; } catch (Exception ex) when (ex is SocketException or OperationCanceledException) { return false; } }
+        using var lijnA = await Socks.ConnectAsync(way, "pi.local", webPort, default); using var lijnB = await Socks.ConnectAsync(way, "mix.local", webPort, default); bool leefden = await Alive(lijnA) && await Alive(lijnB);
+        shut = true; strict.Recheck(); Check("Poortwachter: blokkeren stopt wat openstond, de rest loopt door", leefden && !await Alive(lijnA) && await Alive(lijnB));
+        strict.Dispose(); Check("Poortwachter: gestopt is alles dicht", !await Alive(lijnB));
+        using var again = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }; again.AtHome += home.Add; names["thuis2.be"] = [IPAddress.Loopback]; var road = new VpnRoute("socks5", "127.0.0.1", again.Port);
+        again.Asked("thuis2.be"); bool refused = false; try { (await Socks.ConnectAsync(road, "thuis2.be", webPort, default)).Dispose(); } catch (IOException) { refused = true; }
+        again.Opened("thuis2.be"); (await Socks.ConnectAsync(road, "thuis2.be", webPort, default)).Dispose(); Check("Poortwachter: alleen wie jij zelf opent, mag thuis staan", refused && home is ["thuis2.be"] && again.IsAtHome("thuis2.be"));
+    }
     exit = new(true, null); Check("Poortwachter: VPN weg is dicht", await Try("pi.local") == "2");
     using (var next = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }) { exit = new(false, new VpnRoute("socks5", "127.0.0.1", next.Port)); Check("Poortwachter: door de VPN", await Try("pi.local") == "goed" && next.Of("pi.local") is not null && gate.Of("pi.local")!.Address == "via the VPN"); }
     exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", true, [], []) && !EngineServices.Denied("x.events.data.microsoft.com", true, [], ["x.events.data.microsoft.com"]) && !EngineServices.Denied("x.events.data.microsoft.com", false, [], []) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", true, [], []));
@@ -1121,7 +1134,7 @@ foreach (bool local in (bool[])[true, false])
         for (int i = 0; i < 100 && seed.OpenConnections > 0; i++) await Task.Delay(100); // De vorige ronde kan nog even openstaan.
         knocks = 0; await closed.AddAsync("", tfile); await closed.StartAsync(null); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{doorPort}"); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{seedPort}");
         for (int i = 0; i < 80 && (local ? knocks == 0 : i < 40); i++) await Task.Delay(100);
-        Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0);
+        Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0, $"geklopt {knocks}, bij de zaaier {seed.OpenConnections}: {string.Join(" ", (await seed.GetPeersAsync()).Select(p => $"{p.Uri} {p.ConnectionDirection}"))}");
     }
 // ---- Torrent: instellingen, wachtrij, kiezen en zelf delen ----
 {

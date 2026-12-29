@@ -43,7 +43,7 @@ public partial class MainWindow
             return;
         }
         if (newTab) await OpenTabAsync(new Uri(address).AbsoluteUri);
-        else core!.Navigate(new Uri(address).AbsoluteUri);
+        else { ChoseSite(address); core!.Navigate(new Uri(address).AbsoluteUri); }
     }
 
     private void ShowAddress(string url) => AddressBox.Text = StartPage.Shown(url);

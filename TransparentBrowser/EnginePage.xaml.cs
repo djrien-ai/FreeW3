@@ -55,12 +55,12 @@ public partial class EnginePage : UserControl
         _settings.EngineBlocked = [.. _settings.EngineBlocked.Where(h => h != host), .. block ? new[] { host } : []];
         _settings.EngineAllowed = [.. _settings.EngineAllowed.Where(h => h != host)];
         if (!block && Denied(host)) _settings.EngineAllowed = [.. _settings.EngineAllowed, host];
-        _settings.Save();
-        Show();
+        Apply();
     }
 
-    private void Reset_Click(object sender, RoutedEventArgs e) { (_settings.EngineBlocked, _settings.EngineAllowed) = ([], []); _settings.Save(); Show(); }
-    private void Telemetry_Click(object sender, RoutedEventArgs e) { _settings.BlockTelemetry = TelemetryBox.IsChecked == true; _settings.Save(); Show(); }
+    private void Apply() { _settings.Save(); _gate()?.Recheck(); Show(); }
+    private void Reset_Click(object sender, RoutedEventArgs e) { (_settings.EngineBlocked, _settings.EngineAllowed) = ([], []); Apply(); }
+    private void Telemetry_Click(object sender, RoutedEventArgs e) { _settings.BlockTelemetry = TelemetryBox.IsChecked == true; Apply(); }
     private void Filter_Click(object sender, RoutedEventArgs e) => Show();
     private void Refresh_Click(object sender, RoutedEventArgs e) => Show();
 }

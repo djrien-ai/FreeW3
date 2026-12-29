@@ -74,6 +74,7 @@ public partial class MainWindow
             ShowButtons();
             StatusText.Text = "A new engine version is ready. Click 'Update' to switch.";
         });
+        ChoseSite(_settings.HomePage);
         await ShowTabAsync(_tab ?? _tabs[Math.Min(_resume, _tabs.Count - 1)]);
         foreach (var window in _floats.ToList()) await LoadFloatAsync(window);
         ShowPanel();
@@ -208,7 +209,8 @@ public partial class MainWindow
             if (CatchesSignIn(tab, args) || AllowsFromPage(tab, core, args) || TakesOver(tab, core, args) || RefusesRedirect(tab, core, args)) return;
             if (!args.IsRedirected) { tab.Caught = false; HandOver(tab); }
             LeaveTranslation(tab);
-            if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var opened) && opened.Host.Length > 0) _gate?.Opened(opened.IdnHost);
+            if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var opened) && opened.Host.Length > 0) _gate?.Asked(opened.IdnHost);
+            FollowFromHome(core.Source, args.Uri);
             DropRights(tab);
             ArmScripts(tab, core, args.Uri);
             _ = GuardSocketsAsync(tab, core);
@@ -567,6 +569,9 @@ public partial class MainWindow
         {
             await WithCoreAsync(async core => { await core.Profile.ClearBrowsingDataAsync(); return true; });
             _history.Remove(_history.Entries.ToList());
+            _settings.HomeSites = [];
+            _ownSites.Clear();
+            _settings.Save();
             ForgetClosed();
             foreach (var tab in AllTabs) tab.Visit = null;
             _history.Save();

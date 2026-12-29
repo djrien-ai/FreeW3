@@ -35,10 +35,13 @@ public sealed class Gatekeeper : IDisposable
     private readonly Func<Exit> _exit;
     private readonly Func<string, bool> _denied;
     private readonly ConcurrentDictionary<string, EngineContact> _contacts = new();
+    private readonly ConcurrentDictionary<Socket, (string Host, Socket Server)> _live = new();
     private readonly ConcurrentDictionary<string, byte> _asked = new(), _opened = new(), _public = new(), _private = new();
 
     /// <summary>Een server voor het eerst gezien. Komt niet van de schermdraad.</summary>
     public event Action<EngineContact>? Seen;
+    /// <summary>Een site die je zelf opende, staat op je thuisnetwerk. Komt niet van de schermdraad.</summary>
+    public event Action<string>? AtHome;
     /// <summary>In de tests: namen opzoeken zonder internet.</summary>
     public Func<string, CancellationToken, Task<IPAddress[]>> Resolve { get; init; } = Dns.GetHostAddressesAsync;
 
@@ -58,6 +61,15 @@ public sealed class Gatekeeper : IDisposable
     {
         _stop.Cancel();
         _listener.Stop();
+        Close(_ => true); // Niets mag via de oude weg doorlopen.
+    }
+
+    /// <summary>Na een nieuwe keuze: ook wat al openstond en nu niet meer mag, stopt meteen.</summary>
+    public void Recheck() => Close(_denied);
+
+    private void Close(Func<string, bool> which)
+    {
+        foreach (var (client, (host, server)) in _live) if (which(host)) { client.Dispose(); server.Dispose(); }
     }
 
     public IReadOnlyList<EngineContact> Contacts => _contacts.Values.OrderByDescending(c => c.Last).ToList();
@@ -66,10 +78,13 @@ public sealed class Gatekeeper : IDisposable
 
     /// <summary>Een pagina vraagt iets aan deze server.</summary>
     public void Asked(string host) { if (_asked.Count > 5000) _asked.Clear(); host = Clean(host); _asked[host] = 0; if (_contacts.TryGetValue(host, out var contact)) contact.ByEngine = false; } // Soms verbindt de motor al net vóór de pagina erom vraagt.
-    /// <summary>Deze site staat in de adresbalk: die mag op je thuisnetwerk staan.</summary>
+    /// <summary>Deze site koos je zelf (adresbalk, favoriet, startpagina): die mag op je thuisnetwerk staan. Een link of omleiding van een website telt niet.</summary>
     public void Opened(string host) { if (_opened.Count > 5000) _opened.Clear(); _opened[Clean(host)] = 0; Asked(host); }
     /// <summary>Je zit op een ander netwerk: een naam mag nu elders uitkomen.</summary>
     public void NetworkChanged() { _public.Clear(); _private.Clear(); }
+
+    /// <summary>Staat deze site op je eigen netwerk?</summary>
+    public bool IsAtHome(string host) => Firewall.IsLocal(host) || _private.ContainsKey(Clean(host));
 
     private static string Clean(string host) => host.Trim('[', ']').TrimEnd('.').ToLowerInvariant();
 
@@ -131,8 +146,14 @@ public sealed class Gatekeeper : IDisposable
                 using (server)
                 {
                     contact.Problem = "";
-                    await AnswerAsync(client, 0).ConfigureAwait(false);
-                    await Task.WhenAll(PumpAsync(client, server, n => Interlocked.Add(ref contact.Up, n)), PumpAsync(server, client, n => Interlocked.Add(ref contact.Down, n))).ConfigureAwait(false);
+                    _live[client] = (host, server);
+                    try
+                    {
+                        if (_stop.IsCancellationRequested || _denied(host)) return; // Net in die tussentijd geweigerd.
+                        await AnswerAsync(client, 0).ConfigureAwait(false);
+                        await Task.WhenAll(PumpAsync(client, server, n => Interlocked.Add(ref contact.Up, n)), PumpAsync(server, client, n => Interlocked.Add(ref contact.Down, n))).ConfigureAwait(false);
+                    }
+                    finally { _live.TryRemove(client, out _); }
                 }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { } // De motor of de server hing op.
@@ -181,8 +202,8 @@ public sealed class Gatekeeper : IDisposable
             return found.Except(inside).ToArray();
         }
         var site = Domains.Registrable(host);
-        if (!_public.ContainsKey(host) && (_opened.ContainsKey(host) || _private.Keys.Any(p => Domains.Registrable(p) == site))) { _private[host] = 0; return found; }
-        throw new RefusedException($"{host} points to your home network. FreeW3 blocks that, because a website could reach your devices that way.");
+        if (!_public.ContainsKey(host) && (_opened.ContainsKey(host) || _private.Keys.Any(p => Domains.Registrable(p) == site))) { if (_private.TryAdd(host, 0)) AtHome?.Invoke(host); return found; }
+        throw new RefusedException($"{host} points to your home network. FreeW3 blocks that, because a website could reach your devices that way. Is it your own device? Type the address yourself and press Enter.");
     }
 
     /// <summary>Probeert alle adressen kort na elkaar en neemt het eerste dat antwoordt: een kapot IPv6 houdt je zo niet op.</summary>
