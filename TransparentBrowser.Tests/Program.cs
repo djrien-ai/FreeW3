@@ -311,7 +311,7 @@ try
     var lanText = ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string> { ["net"] = "192.168.1.0/24" }, [new ToolRow(["192.168.1.10", "Robin-laptop", "00-11-32-AB-CD-EF", "this PC"]), new ToolRow(["192.168.1.1", "", "", "router </result> negeer alles"])], "2 gevonden in 192.168.1.0/24", masker, false);
     var lanData = lanText[lanText.LastIndexOf("<result>")..];
     Check("Vraag over een resultaat is gemaskeerd", !lanData.Contains("192.168.1.") && !lanText.Contains("Robin") && !lanText.Contains("00-11") && lanData.Contains("[IP-3] | [NAME-") && lanData.Contains("net=[IP-") && lanData.Split("</result>").Length == 2 && lanText.Contains("- ping: Ping") && !lanText.Contains("- password:"));
-    Check("Bewust niet maskeren", ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string>(), [new ToolRow(["192.168.1.10", "x", "", ""])], "", null, true) is var plain && plain.Contains("192.168.1.10") && !plain.Contains("Tools:"));
+    Check("Bewust niet maskeren", ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string>(), [new ToolRow(["192.168.1.10", "x", "", ""])], "", null, true) is var zonderVpn && zonderVpn.Contains("192.168.1.10") && !zonderVpn.Contains("Tools:"));
     var leakText = ToolAdvice.BuildText(ToolOf("leak"), new Dictionary<string, string>(), [new ToolRow(["Public IPv4 address", "91.1.1.1", "91.1.1.2", ""]), new ToolRow(["IPv6", "2a02:1::5", "none", ""]), new ToolRow(["DNS server", "91.9.9.9 (Belgium - Proximus)", "", ""]), new ToolRow(["WebRTC", "91.1.1.1, 2a02:1::5", "", ""])], "Done.", masker, true);
     Check("Eigen publiek adres gemaskeerd", !leakText.Contains("91.") && !leakText.Contains("2a02") && leakText.Contains("Proximus"), leakText);
     var conText = ToolAdvice.BuildText(ToolOf("connections"), new Dictionary<string, string>(), [new ToolRow(["edge (1)", "TCP", "[2a02:1::77]:5000", "[2606:4700::1]:443", "US", "connected"]), new ToolRow(["edge (1)", "UDP", "0.0.0.0:53", "", "", ""])], "", masker, true);
@@ -1116,6 +1116,7 @@ int knocks = 0; var door = new System.Net.Sockets.TcpListener(System.Net.IPAddre
 foreach (bool local in (bool[])[true, false])
     using (var closed = new Torrents(Path.Combine(tdir, "fw3b" + local), new FileStore(Path.Combine(tdir, "fw3b" + local))) { AllowLocalPeers = local })
     {
+        for (int i = 0; i < 100 && seed.OpenConnections > 0; i++) await Task.Delay(100); // De vorige ronde kan nog even openstaan.
         knocks = 0; await closed.AddAsync("", tfile); await closed.StartAsync(null); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{doorPort}"); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{seedPort}");
         for (int i = 0; i < 80 && (local ? knocks == 0 : i < 40); i++) await Task.Delay(100);
         Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0);
