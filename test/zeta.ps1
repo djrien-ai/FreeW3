@@ -66,10 +66,10 @@ function Kader($titel, $n = 40) { $c = New-Object System.Windows.Automation.AndC
 function Vraag($titel, $knop) { $d = Kader $titel; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; MuisOp (El $d $A::AutomationIdProperty $knop); sleep 1 }
 function Dialoog($titel, $pad) { $d = Dlg $titel 30; if (-not $d) { Say "FOUT geen venster $titel"; Shot 'none'; return }; sleep 1; Toets ('^a' + $pad.Replace('~','{~}')); Toets '{ENTER}'; sleep 2 }
 function Wacht($w, $id, $patroon, $n = 120) { for ($i=0; $i -lt $n; $i++) { if (-not $w) { sleep 1; $w = Main; continue }; $x = Id $w $id; if ($x -and $x.Current.Name -match $patroon) { break }; sleep 1 }; "$($x.Current.Name)" }
-function Bestanden { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -like 'Files in FreeW3*' } | select -First 1; MuisOp $m; sleep 3 }
+function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 function Kies($naam) { $r = Lijst | ? { $_.Current.Name -eq $naam }; if (-not $r) { Say "FOUT $naam niet in de lijst"; return }; $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); sleep 1 }
 function Wacht($s) { for ($i = 0; $i -lt $s; $i++) { if (-not (Id (Main) 'DownloadStateText')) { return $i }; sleep 1 }; "nog bezig: $(Rij)" }
-function Bestanden { Click (Id (Main) 'AppsButton'); sleep 1; $m = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::MenuItem))) | ? { $_.Current.Name -like 'Files in FreeW3*' } | select -First 1; MuisOp $m; sleep 3 }
+function Bestanden { Click (Id (Main) 'FilesButton'); sleep 3 }
 Say '== documenten in een tabblad'
 $m = (Resolve-Path .\test\monsters).Path; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
 Zet '{"SettingsVersion":12,"AutoUpdateEngine":false,"AutoUpdateApp":false,"IctBasics":false,"AdBlockEnabled":false,"FilterLists":[]}'
@@ -85,11 +85,11 @@ foreach ($f in 'brief.docx','som.xlsx') {
   sleep 5; Shot "ze-$($f -replace '\W','')"; Say "$f open na $([int]$klok.Elapsed.TotalSeconds) s"
   $k = $A::RootElement.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Save'))) | ? { -not $_.Current.IsOffscreen -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | select -First 1
   if (-not $k) { Say "FOUT geen knop Save bij $f"; continue }
-  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; sleep 3; Say "$f na typen: $(Tekst)"; Shot "ze-$($f -replace '\W','')-getypt"
+  $r = $k.Current.BoundingRectangle; Muis ($r.X + 300) ($r.Y + 330); Toets 'NIEUWEREGEL'; if ($f -like '*.xlsx') { Toets '{ENTER}' }; $klok.Restart(); while ($klok.Elapsed.TotalSeconds -lt 15 -and (Tekst) -notmatch 'Not saved yet') { sleep -m 300 }; Say "$f na typen: $(Tekst) na $([Math]::Round($klok.Elapsed.TotalSeconds, 1)) s"; $weg = 0; for ($q = 0; $q -lt 12; $q++) { sleep -m 400; if ((Tekst) -notmatch 'Not saved yet') { $weg++ } }; Say "$f melding verdwenen: $weg keer"; Shot "ze-$($f -replace '\W','')-getypt"
   Toets '^s'; sleep 5; Say "$f na Ctrl+S: $(Tekst)"; Shot "ze-$($f -replace '\W','')-bewaard"
 }
 Say "leesbaar op schijf: $((Leesbaar | ? { $_ -notmatch 'monsters' }) -join ', ')."
 Bestanden; Kies 'brief.docx'; Click (Id (Main) 'ExportButton'); Dialoog 'Export to your PC' 'C:\uit-brief.docx'; sleep 2
 Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead('C:\uit-brief.docx'); $l = New-Object IO.StreamReader ($z.Entries | ? { $_.FullName -eq 'word/document.xml' }).Open(); $x = $l.ReadToEnd(); $z.Dispose(); Say "bewaard document: oud $($x.Contains('KROKODIL')) nieuw $($x.Contains('NIEUWEREGEL'))"
 Get-Process msedgewebview2 | sort WorkingSet64 -Descending | select -First 3 | % { Say "geheugen $([int]($_.WorkingSet64 / 1MB)) MB" }
-$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx na Ctrl\+S: .*Saved', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
+$p.Kill(); sleep 2; Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue; Klaar @('onderdeel na .*Added: version 24', 'brief.docx na typen: .*Not saved yet', 'brief.docx melding verdwenen: 0 keer', 'som.xlsx melding verdwenen: 0 keer', 'brief.docx na Ctrl\+S: ^?Saved$|brief.docx na Ctrl\+S: Saved$', 'leesbaar op schijf: \.$', 'bewaard document: oud True nieuw True')
