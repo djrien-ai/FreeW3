@@ -49,14 +49,22 @@ public partial class EnginePage : UserControl
 
     private void Block_Click(object sender, RoutedEventArgs e)
     {
-        if (ContactList.SelectedItem is not Line { Host: var host }) return;
-        bool block = !Denied(host);
-        if (block && EngineServices.Of(host) is { Keep: true } service && MessageBox.Show(Window.GetWindow(this)!, $"{host}\n{service.Text}.\n\nBlocking this makes browsing less safe. Block it anyway?", "Engine traffic", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (ContactList.SelectedItem is Line { Host: var host } && Toggle(Window.GetWindow(this)!, _settings, _gate(), host)) Show();
+    }
+
+    /// <summary>Weigert een server voor de motor, of laat hem weer toe. Onwaar als je je bedenkt.</summary>
+    public static bool Toggle(Window owner, BrowserSettings settings, Gatekeeper? gate, string host)
+    {
+        bool Denied() => EngineServices.Denied(host, settings.BlockTelemetry, settings.EngineBlocked, settings.EngineAllowed);
+        bool block = !Denied();
+        if (block && EngineServices.Of(host) is { Keep: true } service && MessageBox.Show(owner, $"{host}\n{service.Text}.\n\nBlocking this makes browsing less safe. Block it anyway?", "Engine traffic", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return false;
         // Een nieuwe lijst: de poortwachter leest ze op een andere draad.
-        _settings.EngineBlocked = [.. _settings.EngineBlocked.Where(h => h != host), .. block ? new[] { host } : []];
-        _settings.EngineAllowed = [.. _settings.EngineAllowed.Where(h => h != host)];
-        if (!block && Denied(host)) _settings.EngineAllowed = [.. _settings.EngineAllowed, host];
-        Apply();
+        settings.EngineBlocked = [.. settings.EngineBlocked.Where(h => h != host), .. block ? new[] { host } : []];
+        settings.EngineAllowed = [.. settings.EngineAllowed.Where(h => h != host)];
+        if (!block && Denied()) settings.EngineAllowed = [.. settings.EngineAllowed, host];
+        settings.Save();
+        gate?.Recheck();
+        return true;
     }
 
     private void Apply() { _settings.Save(); _gate()?.Recheck(); Show(); }

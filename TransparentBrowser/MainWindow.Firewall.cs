@@ -240,22 +240,63 @@ public partial class MainWindow
 
     // ---- Regel maken vanuit het verkeer ----
 
-    private void TrafficMenu_Opened(object sender, RoutedEventArgs e)
+    /// <summary>Het menu hangt af van de regel: een verzoek van een pagina, van de motor of van FreeW3 zelf.</summary>
+    private void TrafficMenu_Opening(object sender, ContextMenuEventArgs e)
     {
-        bool one = TrafficList.SelectedItem is TrafficEntry { Host.Length: > 0, Page.Length: > 0, Kind: not "Own" };
-        foreach (var item in ((ContextMenu)sender).Items.OfType<MenuItem>()) item.IsEnabled = one;
-        if (one && TrafficList.SelectedItem is TrafficEntry entry)
+        var menu = TrafficList.ContextMenu!;
+        menu.Items.Clear();
+        if (TrafficList.SelectedItem is not TrafficEntry entry) { e.Handled = true; return; }
+        void Add(string id, string text, Action run)
         {
-            string target = Firewall.TargetOf(entry.Host), site = Firewall.TargetOf(entry.Page);
-            (DenyHereItem.Header, DenyAllItem.Header, AllowHereItem.Header) = ($"Deny {target} on {site}", $"Deny {target} everywhere", $"Allow {target} on {site}");
+            var item = new MenuItem { Header = text.Replace("_", "__") }; // Een los streepje zou een sneltoets worden.
+            System.Windows.Automation.AutomationProperties.SetAutomationId(item, "Traffic" + id);
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
         }
+        var chosen = TrafficList.SelectedItems.Cast<TrafficEntry>().OrderBy(t => t.Time).ToList();
+        if (chosen.Count > 1) { Add("Copy", $"Copy {chosen.Count} lines", () => CopyTraffic(string.Join(Environment.NewLine, chosen.Select(Whole)))); return; }
+        var host = entry.Host;
+        if (entry.Kind == "Engine")
+        {
+            bool denied = EngineServices.Denied(host, _settings.BlockTelemetry, _settings.EngineBlocked, _settings.EngineAllowed);
+            Add("Engine", $"{(denied ? "Allow" : "Block")} {host} for the engine", () =>
+            {
+                if (!EnginePage.Toggle(this, _settings, _gate, host)) return;
+                foreach (var page in AllTabs.Select(t => t.Inner).OfType<EnginePage>()) page.Show();
+                StatusText.Text = _gate is null ? $"Saved, but it has no effect now. {_gateState}" : $"{host} is now {(denied ? "allowed" : "blocked")} for the engine.";
+            });
+            Add("EnginePage", "Open Engine traffic", () => _ = ShowEngineTrafficAsync());
+        }
+        else if (host.Length > 0 && entry.Page.Length > 0 && entry.Kind != "Own")
+        {
+            string target = Firewall.TargetOf(host), site = Firewall.TargetOf(entry.Page);
+            void Rule(string place, bool allow)
+            {
+                _settings.SetFirewallRule(place, target, allow);
+                FirewallChanged();
+                StatusText.Text = $"Firewall rule added. {_settings.FirewallRules[^1]}.";
+            }
+            Add("DenyHere", $"Deny {target} on {site}", () => Rule(site, false));
+            Add("DenyAll", $"Deny {target} everywhere", () => Rule(Firewall.Everywhere, false));
+            Add("AllowHere", $"Allow {target} on {site}", () => Rule(site, true));
+        }
+        if (host.Length > 0)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            Add("Only", $"Show only {host}", () => TrafficSearch.Text = $"host:{host}");
+            Add("Hide", $"Hide {host}", () => TrafficSearch.Text = $"{TrafficSearch.Text.Trim()} -host:{host}".Trim());
+            if (NetTools.All.FirstOrDefault(t => t.Id == "whois") is { } whois) Add("Whois", $"Look up {host}", () => OpenTool(whois, new() { ["host"] = host.Trim('[', ']') }));
+        }
+        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+        if (host.Length > 0) Add("CopyAddress", "Copy address", () => CopyTraffic(entry.Link));
+        Add("Copy", "Copy line", () => CopyTraffic(Whole(entry)));
+
+        static string Whole(TrafficEntry t) => string.Join("   ", new[] { t.Line, t.Detail, t.Answer }.Where(x => x.Length > 0));
     }
 
-    private void TrafficRule_Click(object sender, RoutedEventArgs e)
+    private void CopyTraffic(string text)
     {
-        if (TrafficList.SelectedItem is not TrafficEntry entry) return;
-        _settings.SetFirewallRule(sender == DenyAllItem ? Firewall.Everywhere : Firewall.TargetOf(entry.Page), Firewall.TargetOf(entry.Host), sender == AllowHereItem);
-        FirewallChanged();
-        StatusText.Text = $"Firewall rule added. {_settings.FirewallRules[^1]}.";
+        try { Clipboard.SetText(text); StatusText.Text = "Copied."; }
+        catch (System.Runtime.InteropServices.COMException) { StatusText.Text = "The clipboard is in use by another program. Try again."; }
     }
 }
