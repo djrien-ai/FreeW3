@@ -31,7 +31,10 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
     public string Page { get; } = detail.IndexOf("page: ", StringComparison.Ordinal) is >= 0 and var start ? detail[(start + 6)..].Split(',')[0] : "";
 
     public string Host { get; } = text.IndexOf("://", StringComparison.Ordinal) is > 0 and var at
-        && Uri.TryCreate(text[(text.LastIndexOf(' ', at) + 1)..].Split(' ')[0], UriKind.Absolute, out var uri) ? uri.Host : "";
+        && Uri.TryCreate(text[(text.LastIndexOf(' ', at) + 1)..].Split(' ')[0], UriKind.Absolute, out var uri) ? uri.Host : text.StartsWith("ENGINE ", StringComparison.Ordinal) ? text[(text.LastIndexOf(' ') + 1)..] : "";
+
+    /// <summary>Soort inhoud volgens de motor, zoals Script of Image.</summary>
+    public string Type { get; } = detail.StartsWith("type: ", StringComparison.Ordinal) ? detail[6..].Split(',')[0] : "";
 
     public string Kind => text.Split(' ', 2)[0] switch
     {
@@ -40,6 +43,7 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
         "BLOCK" or "BLOCK*" or "INSPECT-ERROR" or "LIST-ERROR" => "Blocked",
         "EDITED" => "Edited",
         "BROWSER" => "Own",
+        "ENGINE" => "Engine",
         _ => ""
     };
 

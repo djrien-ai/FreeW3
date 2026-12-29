@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.1
+- **Traffic, right-click:** every line now has a menu. Block or allow a server for the engine, show only or hide a server, look it up, or copy the line. Lines of the engine and of FreeW3 itself showed an empty menu before.
+- **Traffic, filters:** choose the type of content, only third parties, what the engine does by itself or what FreeW3 does. Search with `host:` and `page:`, and clear all filters at once.
+
 ## 0.25.0
 This version is about security. Thanks to djrien-ai for the careful reports.
 - **Updates itself.** FreeW3 looks once a day, downloads a new version and checks its signature. It is installed when you click Update.

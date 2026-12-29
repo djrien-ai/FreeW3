@@ -391,7 +391,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                         <ComboBox x:Name="TrafficKind" DockPanel.Dock="Right" Width="172" Margin="6,0,0,0" SelectionChanged="TrafficFilter_Changed" AutomationProperties.Name="Type of traffic"/>
                         <Grid>
-                            <TextBox x:Name="TrafficSearch" TextChanged="TrafficFilter_Changed" AutomationProperties.Name="Filter traffic" ToolTip="Searches address, type and response. You can use several words; a minus in front excludes, such as -font"/>
+                            <TextBox x:Name="TrafficSearch" TextChanged="TrafficFilter_Changed" AutomationProperties.Name="Filter traffic" ToolTip="Searches address, type and response. You can use several words; a minus in front excludes, such as -font. host:example.com and page:example.com look only at the server or the site you visit."/>
                             <TextBlock Text="Filter, e.g. script -google" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -404,6 +404,9 @@
                     </DockPanel>
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                         <CheckBox x:Name="TrafficHere" Content="This site only" Margin="0,0,10,4" Checked="TrafficFilter_Changed" Unchecked="TrafficFilter_Changed"/>
+                        <CheckBox x:Name="TrafficThird" Content="Third parties" Margin="0,0,10,4" Checked="TrafficFilter_Changed" Unchecked="TrafficFilter_Changed" ToolTip="Only requests to other sites than the one you visit"/>
+                        <ComboBox x:Name="TrafficType" Width="172" Margin="0,0,6,4" SelectionChanged="TrafficFilter_Changed" AutomationProperties.Name="Type of content"/>
+                        <Button x:Name="ClearFiltersButton" Content="Clear filters" Margin="0,0,6,4" Visibility="Collapsed" Click="ClearFilters_Click"/>
                         <Button x:Name="ExportButton" Content="Export ▾" Margin="0,0,6,4" Click="ExportTraffic_Click" ToolTip="Saves the lines you see now, or only the selected ones"/>
                         <Button Content="Clear" Margin="0,0,6,4" Click="ClearTraffic_Click" ToolTip="Clears the list. A running Pro session in the history then starts again too."/>
                         <Button Content="Ask Claude" Margin="0,0,10,4" Click="AskClaude_Click" ToolTip="Prepares a question about the selected lines for Claude"/>
@@ -411,14 +414,10 @@
                     </WrapPanel>
                     <TextBox x:Name="TrafficDetail" DockPanel.Dock="Bottom" Height="200" Margin="0,8,0,0" IsReadOnly="True" Visibility="Collapsed" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                              VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Request details"/>
-                    <ListBox x:Name="TrafficList" SelectionChanged="TrafficList_SelectionChanged" SelectionMode="Extended" ItemTemplate="{StaticResource TrafficRow}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
+                    <ListBox x:Name="TrafficList" SelectionChanged="TrafficList_SelectionChanged" ContextMenuOpening="TrafficMenu_Opening" SelectionMode="Extended" ItemTemplate="{StaticResource TrafficRow}" FontFamily="Cascadia Mono, Consolas" FontSize="12"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto">
                         <ListBox.ContextMenu>
-                            <ContextMenu Opened="TrafficMenu_Opened">
-                                <MenuItem x:Name="DenyHereItem" Click="TrafficRule_Click"/>
-                                <MenuItem x:Name="DenyAllItem" Click="TrafficRule_Click"/>
-                                <MenuItem x:Name="AllowHereItem" Click="TrafficRule_Click"/>
-                            </ContextMenu>
+                            <ContextMenu/>
                         </ListBox.ContextMenu>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
