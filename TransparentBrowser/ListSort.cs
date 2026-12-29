@@ -37,7 +37,11 @@ public static class ListSort
     private static void Apply(ListView list)
     {
         if (list.GetValue(StateProperty) is not State state || CollectionViewSource.GetDefaultView(list.ItemsSource) is not ListCollectionView view) return;
-        view.CustomSort = state.Column?.DisplayMemberBinding is Binding { Path.Path: { } path } ? new ListOrder(row => Read(row, path), state.Down) : null;
+        var path = (state.Column?.DisplayMemberBinding as Binding)?.Path.Path;
+        view.LiveSortingProperties.Clear();
+        if (path is not null) view.LiveSortingProperties.Add(path); // Een lopende torrent verandert in dezelfde regel en schuift dan mee.
+        view.CustomSort = path is null ? null : new ListOrder(row => Read(row, path), state.Down);
+        if (view.CanChangeLiveSorting) view.IsLiveSorting = path is not null;
     }
 
     /// <summary>Leest dezelfde waarde als de kolom: "Naam", "Row.Name" of "[2]".</summary>

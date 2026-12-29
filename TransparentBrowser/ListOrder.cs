@@ -18,8 +18,8 @@ public sealed partial class ListOrder(Func<object, object?> read, bool down) : I
 
     private static readonly string[] Dates = ["dd/MM/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm", "dd/MM/yyyy", "HH:mm:ss", "HH:mm", "d MMMM yyyy"];
 
-    [GeneratedRegex(@"^([+-]?\d+(?:[.,]\d+)?)\s*(%|B|kB|MB|GB|TB|ms|s)?(?:/s)?$", RegexOptions.IgnoreCase)] private static partial Regex Amount();
-    [GeneratedRegex(@"^(?:(\d+) ?d)? ?(?:(\d+) ?h)? ?(?:(\d+) ?m(?:in)?)? ?(?:(\d+) ?s)?$")] private static partial Regex Duration();
+    [GeneratedRegex(@"^([+-]?[0-9]+(?:[.,][0-9]+)?)\s*(%|B|kB|MB|GB|TB|ms|s)?(?:/s)?$", RegexOptions.IgnoreCase)] private static partial Regex Amount();
+    [GeneratedRegex(@"^(?:([0-9]+) ?d)? ?(?:([0-9]+) ?h)? ?(?:([0-9]+) ?m(?:in)?)? ?(?:([0-9]+) ?s)?$")] private static partial Regex Duration();
 
     /// <summary>Groep en waarde; een getal komt vóór tekst.</summary>
     private static (int Group, double Value) Weigh(string text)
