@@ -34,7 +34,8 @@ public sealed class TrafficEntry(DateTime time, string text, string detail = "",
         && Uri.TryCreate(text[(text.LastIndexOf(' ', at) + 1)..].Split(' ')[0], UriKind.Absolute, out var uri) ? uri.Host : text.StartsWith("ENGINE ", StringComparison.Ordinal) ? text[(text.LastIndexOf(' ') + 1)..] : "";
 
     /// <summary>Het adres om te kopiëren. In een foutregel staat er nog uitleg achter.</summary>
-    public string Link => text.Split(' ').FirstOrDefault(word => word.Contains("://"))?.TrimEnd(':') ?? Host;
+    public string Link => text.Split(' ').FirstOrDefault(word => word.Contains("://")) is { } word
+        ? text.StartsWith("LIST-ERROR ", StringComparison.Ordinal) && word.EndsWith(':') ? word[..^1] : word : Host;
 
     /// <summary>Soort inhoud volgens de motor, zoals Script of Image.</summary>
     public string Type { get; } = detail.StartsWith("type: ", StringComparison.Ordinal) ? detail[6..].Split(',')[0] : "";

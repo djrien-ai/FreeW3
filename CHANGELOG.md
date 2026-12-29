@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.25.1
+- **Sort any list** by clicking a column title: A to Z, Z to A, then the normal order again. Sizes, dates and numbers sort by value.
 - **Traffic, right-click:** every line now has a menu. Block or allow a server for the engine, show only or hide a server, look it up, or copy the line. Lines of the engine and of FreeW3 itself showed an empty menu before.
 - **Traffic, filters:** choose the type of content, only third parties, what the engine does by itself or what FreeW3 does. Search with `host:` and `page:`, and clear all filters at once.
 

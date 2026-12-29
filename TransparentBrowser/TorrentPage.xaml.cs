@@ -157,7 +157,7 @@ public partial class TorrentPage : UserControl
     private async void Up_Click(object sender, RoutedEventArgs e) => await EachAsync(id => _torrents.MoveAsync(id, -1));
     private async void Down_Click(object sender, RoutedEventArgs e) { foreach (var row in Selected.AsEnumerable().Reverse()) await _torrents.MoveAsync(row.Id, 1); await RefreshAsync(); }
     private void List_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Delete && Selected.Count > 0) Remove_Click(sender, e); }
-    private void List_DoubleClick(object sender, MouseButtonEventArgs e) { if (_torrents.Saved.FirstOrDefault(t => t.Id == Current) is { Choose: true }) ChooseFiles(Current); else Details.SelectedIndex = 1; }
+    private void List_DoubleClick(object sender, MouseButtonEventArgs e) { if (e.OriginalSource is not DependencyObject source || ItemsControl.ContainerFromElement(List, source) is null) return; if (_torrents.Saved.FirstOrDefault(t => t.Id == Current) is { Choose: true }) ChooseFiles(Current); else Details.SelectedIndex = 1; }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)
     {
