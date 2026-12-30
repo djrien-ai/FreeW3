@@ -20,7 +20,7 @@ if ($kiezen.ShowDialog() -ne 'OK') { Write-Host 'Stopped. No key was saved.'; re
 [Windows.Forms.Clipboard]::SetText($prive)
 Write-Host ''
 Write-Host '1. The PRIVATE key is on your clipboard. Paste it only on the GitHub page that opens now:'
-Write-Host '   Name:   UPDATE_SIGNING_KEY'
+Write-Host '   Name:   FREEW3SECRET'
 Write-Host '   Secret: paste with Ctrl+V, then Add secret'
 Write-Host '   Never give it to anyone, not even in a chat.'
 Start-Process 'https://github.com/enasnimai/FreeW3/settings/secrets/actions/new'

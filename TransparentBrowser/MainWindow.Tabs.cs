@@ -30,6 +30,7 @@ public partial class MainWindow
             StatusText.Text = "The browser engine is not running now. Check the VPN or click 'Update'.";
             return null;
         }
+        if (url is not null) ChoseSite(url);
         var tab = new BrowserTab(url) { ForClaude = forClaude };
         _tabs.Insert(_tab is null ? _tabs.Count : _tabs.IndexOf(_tab) + 1, tab);
         try

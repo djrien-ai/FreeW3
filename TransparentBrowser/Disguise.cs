@@ -26,5 +26,5 @@ public static partial class Disguise
     /// <param name="top">Alleen voor een worker: de site van het tabblad. Een pagina zoekt dat zelf uit.</param>
     public static string Script(string template, string secret, IEnumerable<string> off, bool plain, string? top = null) => template
         .Replace("__SECRET__", JsonSerializer.Serialize(secret)).Replace("__OFF__", JsonSerializer.Serialize(off))
-        .Replace("__SECOND__", JsonSerializer.Serialize(Domains.SecondLevels)).Replace("__PLAIN__", plain ? "true" : "false").Replace("__TOP__", JsonSerializer.Serialize(top));
+        .Replace("__SECOND__", JsonSerializer.Serialize(Domains.SecondLevels)).Replace("__SHARED__", JsonSerializer.Serialize(Domains.Shared)).Replace("__PLAIN__", plain ? "true" : "false").Replace("__TOP__", JsonSerializer.Serialize(top));
 }

@@ -25,16 +25,27 @@ public sealed record VpnRoute(string Scheme, string Host, int Port)
     }
 
     /// <summary>Opstartopties voor de WebView2-motor.</summary>
-    public static string BrowserArguments(VpnRoute? route)
+    /// <param name="hideLocal">Zonder VPN: videobellen toont alleen het openbare adres, niet de adressen van je thuisnetwerk.</param>
+    /// <param name="gate">De poort van onze eigen poortwachter; 0 als die niet draait.</param>
+    public static string BrowserArguments(VpnRoute? route, bool hideLocal = true, int gate = 0)
     {
-        if (route is null) return "";
-        return string.Join(' ',
-            $"--proxy-server=\"{route.Address}\"",
-            // Geen DNS-vragen buiten de tunnel om: de proxy zoekt namen op.
-            $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE {route.Host}\"",
+        var arguments = new List<string>();
+        if (gate > 0 || route is not null)
+        {
+            var proxy = gate > 0 ? new VpnRoute("socks5", "127.0.0.1", gate) : route!;
+            arguments.Add($"--proxy-server=\"{proxy.Address}\"");
+            // Geen DNS-vragen buiten de doorgang om: de andere kant zoekt namen op.
+            arguments.Add($"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE {proxy.Host}{(gate > 0 ? " , EXCLUDE localhost , EXCLUDE *.localhost" : "")}\"");
+            arguments.Add("--disable-quic"); // Gaat niet door een proxy; zo probeert de motor het ook niet.
+        }
+        if (route is not null)
+        {
             // WebRTC mag het echte IP-adres niet rechtstreeks via UDP tonen.
-            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-            "--webrtc-ip-handling-policy=disable_non_proxied_udp");
+            arguments.Add("--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
+            arguments.Add("--webrtc-ip-handling-policy=disable_non_proxied_udp");
+        }
+        else if (hideLocal) arguments.Add("--webrtc-ip-handling-policy=default_public_interface_only");
+        return string.Join(' ', arguments);
     }
 
     public static HttpClient CreateHttpClient(VpnRoute? route, bool redirect = true) =>

@@ -6,9 +6,21 @@ namespace TransparentBrowser;
 /// <summary>Filteren en exporteren van de verkeerslijst. Adressen en headers zijn al gemaskeerd voor ze in de lijst komen.</summary>
 public static class TrafficFilter
 {
-    public static readonly string[] Kinds = ["Everything", "Allowed", "Everything denied", "Ads and trackers", "Firewall", "Blocked by you", "Edited", "Errors (4xx and 5xx)"];
+    public static readonly string[] Kinds = ["Everything", "Allowed", "Everything denied", "Ads and trackers", "Firewall", "Blocked by you", "Edited", "Errors (4xx and 5xx)", "Engine by itself", "FreeW3 itself"];
+    public static readonly string[] Types = ["All content", "Pages and frames", "Scripts", "Styles and fonts", "Images", "Audio and video", "Data (fetch, sockets)", "Other"];
 
-    public static bool Match(TrafficEntry entry, string search, int kind, string site)
+    private static int TypeOf(string type) => type switch
+    {
+        "" => -1, // Geen verzoek van een pagina.
+        "Document" => 1, "Script" => 2, "Stylesheet" or "Font" => 3, "Image" => 4, "Media" or "TextTrack" => 5,
+        "XmlHttpRequest" or "Fetch" or "EventSource" or "Websocket" => 6, _ => 7
+    };
+
+    /// <summary>Een heel domein met wat eronder valt; zonder punt is een stuk van de naam genoeg.</summary>
+    private static bool Named(string host, string wanted) => wanted.Length == 0
+        || (wanted.Contains('.') ? EngineServices.Under(host.ToLowerInvariant(), wanted.ToLowerInvariant()) : host.Contains(wanted, StringComparison.OrdinalIgnoreCase));
+
+    public static bool Match(TrafficEntry entry, string search, int kind, string site, int type = 0, bool thirdParties = false)
     {
         bool fits = kind switch
         {
@@ -19,21 +31,27 @@ public static class TrafficFilter
             5 => entry.Kind == "Blocked",
             6 => entry.Kind == "Edited",
             7 => entry.Answer.Length >= 3 && entry.Answer[0] is '4' or '5' && char.IsDigit(entry.Answer[1]) && char.IsDigit(entry.Answer[2]),
+            8 => entry.Kind == "Engine",
+            9 => entry.Kind == "Own",
             _ => true
         };
+        if (type > 0 && TypeOf(entry.Type) != type) return false;
+        if (thirdParties && (entry.Host.Length == 0 || entry.Page is "" or "unknown" || Domains.Registrable(entry.Host) == Domains.Registrable(entry.Page))) return false;
         if (!fits || site.Length > 0 && Domains.Registrable(entry.Page) != site) return false;
         // Elk woord moet ergens voorkomen; een min ervoor sluit uit.
         return search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
         {
             bool not = word.Length > 1 && word[0] == '-';
             var wanted = not ? word[1..] : word;
+            if (wanted.StartsWith("host:", StringComparison.OrdinalIgnoreCase)) return wanted.Length == 5 || not != Named(entry.Host, wanted[5..]);
+            if (wanted.StartsWith("page:", StringComparison.OrdinalIgnoreCase)) return wanted.Length == 5 || not != Named(entry.Page, wanted[5..]);
             return not != (entry.Line.Contains(wanted, StringComparison.OrdinalIgnoreCase) || entry.Detail.Contains(wanted, StringComparison.OrdinalIgnoreCase) || entry.Answer.Contains(wanted, StringComparison.OrdinalIgnoreCase));
         });
     }
 
     public static string Result(TrafficEntry entry) => entry.Kind switch
     {
-        "Ad" => "ad denied", "Firewall" => "firewall denied", "Blocked" => "blocked", "Edited" => "edited", "Own" => "FreeW3 itself", _ => "allowed"
+        "Ad" => "ad denied", "Firewall" => "firewall denied", "Blocked" => "blocked", "Edited" => "edited", "Own" => "FreeW3 itself", "Engine" => "engine by itself", _ => "allowed"
     };
 
     /// <summary>Met puntkomma's, zoals Excel met Belgische of Nederlandse instellingen verwacht.</summary>

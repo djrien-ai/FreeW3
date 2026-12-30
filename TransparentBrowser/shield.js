@@ -1,7 +1,7 @@
 // Draait in elke pagina en in elke worker vóór de scripts van de site. Maakt je pc minder herkenbaar:
 // elke site krijgt per sessie een eigen, lichtjes andere vingerafdruk, en de motor stelt zich voor als gewone Edge.
 (() => {
-  const SECRET = __SECRET__, OFF = __OFF__, SECOND = new Set(__SECOND__), PLAIN = __PLAIN__, TOP = __TOP__; // TOP: de site van het tabblad, alleen ingevuld in een worker.
+  const SECRET = __SECRET__, OFF = __OFF__, SECOND = new Set(__SECOND__), SHARED = new Set(__SHARED__), PLAIN = __PLAIN__, TOP = __TOP__; // TOP: de site van het tabblad, alleen ingevuld in een worker.
   const window = globalThis;
   // Een worker wacht nog op zijn script: 'location' aanraken laat de motor daar vastlopen.
   if (!TOP && (!/^(https?|about|blob|data):$/.test(location.protocol) || location.host.endsWith('.transparentbrowser.internal'))) return;
@@ -15,7 +15,10 @@
   let host = '';
   try { host = new URL(top).hostname.toLowerCase(); } catch { }
   const labels = host.split('.');
-  const site = /[\d\]]$/.test(host) || labels.length < 3 ? host : labels.slice(labels.at(-1).length === 2 && SECOND.has(labels.at(-2)) ? -3 : -2).join('.');
+  // Net als in FreeW3 zelf: jan.github.io en piet.github.io zijn twee sites.
+  const shared = [2, 3, 4].find(n => n < labels.length && SHARED.has(labels.slice(-n).join('.')));
+  const size = shared ? shared + 1 : labels.length > 2 && labels.at(-1).length === 2 && SECOND.has(labels.at(-2)) ? 3 : 2;
+  const site = /[\d\]]$/.test(host) || labels.length < 3 ? host : labels.slice(-size).join('.');
 
   // De functies zelf moeten er gewoon uitzien.
   const method = (owner, key, run) => {

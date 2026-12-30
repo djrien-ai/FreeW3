@@ -22,6 +22,7 @@ public partial class App : Application
         }
         DispatcherUnhandledException += (_, args) => Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{args.Exception}");
         AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception ex && !Dispatcher.CheckAccess()) Log.Error(Log.Crashed, $"FreeW3 has crashed.\n{ex}"); };
+        ListSort.Start();
         // Geen enkel venster hoger of breder dan het scherm.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
         {

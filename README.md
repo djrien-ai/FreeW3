@@ -16,22 +16,25 @@ Get the MSI from [Releases](https://github.com/enasnimai/FreeW3/releases). Windo
 ## What it does
 - **Ad blocker**, protection against trackers and third-party cookies, and a private mode
 - **VPN for this browser only**, with WireGuard or a proxy. If it drops, traffic stops.
+- **Gatekeeper** that shows which servers the closed browser engine contacts by itself, and lets you block them
 - **Firewall** per site, type and port, which keeps websites away from your home network
 - **Translates pages on your own PC**; the text goes nowhere
 - **Downloads encrypted straight away** and a **lock** with password, USB key and recovery code
-- **Password vault** and **encrypted backups**, also to your own Nextcloud, Google Drive or OneDrive
+- **Password vault** and **encrypted backups**, also to your own Nextcloud or WebDAV server (Google Drive and OneDrive are planned)
 - **Fingerprint protection** and permissions per site
 - **18 network tools**, an **SSH terminal**, a pdf editor, torrents and IRC
 - **Checks programs** before you trust them, and can run them in isolation
 - **Favorites** that you can tidy up and sync with your own Nextcloud
 - Opens photos, archives and 3D models itself, and edits Word and Excel files in a tab
 - You can add ZetaOffice, VLC, Tor Browser and Sandboxie yourself
+- **Updates itself** after you say yes; every version is checked against a signature
 - **Help** that explains every part (F1)
 
 [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 ## Limitations
-- The engine is Microsoft's. It uses SmartScreen to ask whether addresses are dangerous; you can turn that off.
+- The engine is Microsoft's. It uses SmartScreen to ask whether addresses are dangerous; you can turn that off. FreeW3 passes the connections of the engine through its own gatekeeper, so you can see and block the servers it talks to, but nobody outside Microsoft can check what happens inside. According to Microsoft, an app cannot turn off all diagnostic data of WebView2.
+- WebRTC (video calls) and Microsoft's installer do not pass through the gatekeeper.
 - FreeW3 does not make you anonymous. The fingerprint protection makes recognizing you harder, not impossible. For anonymity, use Tor Browser.
 - The firewall does not see every connection: WebSockets to other sites and traffic from some background scripts are missing.
 - Your virus scanner checks downloads up to 64 MB in memory, but cannot look into the encrypted files later. No check proves that a file is safe.
@@ -52,4 +55,4 @@ dotnet run --project .\TransparentBrowser\TransparentBrowser.csproj             
 Every change on `main` runs the tests and builds the MSI with GitHub Actions. On branches starting with `test/`, a script operates the real program on Windows. The folders are still called TransparentBrowser, after the old name of the project. Comments in the source code are in Dutch.
 
 ## License
-FreeW3 is licensed under the [GNU General Public License v3.0](LICENSE). The licenses of the components used are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). The name and logo are not covered by that license: a modified version must use a different name and icon, see [TRADEMARK.md](TRADEMARK.md). FreeW3 is not affiliated with Microsoft or Anthropic.
+FreeW3 is licensed under the [GNU General Public License v3.0](LICENSE). The licenses of the components used are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), and the versions of what is included in the source in [vendor-versions.json](vendor-versions.json). The name and logo are not covered by that license: a modified version must use a different name and icon, see [TRADEMARK.md](TRADEMARK.md). FreeW3 is not affiliated with Microsoft or Anthropic.

@@ -1,0 +1,27 @@
+name: Check the signing key
+
+# Alleen nagaan of het geheim bij de publieke sleutel in update.json hoort. Toont niets van de sleutel.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/**']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sleutel]') }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env:
+          SIGNING_KEY: ${{ secrets.FREEW3SECRET }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:SIGNING_KEY) { throw 'The secret FREEW3SECRET is missing.' }
+          $key = [Security.Cryptography.ECDsa]::Create(); $read = 0
+          try { $key.ImportPkcs8PrivateKey([Convert]::FromBase64String($env:SIGNING_KEY.Trim()), [ref]$read) } catch { throw 'The secret is not a private key. Paste the whole content of FreeW3-signing-key.txt.' }
+          if ([Convert]::ToBase64String($key.ExportSubjectPublicKeyInfo()) -ne (Get-Content TransparentBrowser\update.json -Raw | ConvertFrom-Json).key) { throw 'The secret does not match the public key in update.json.' }
+          'The private and public key belong together.'

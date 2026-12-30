@@ -1,0 +1,13 @@
+# Meegeleverde bibliotheken blijven byte voor byte gelijk, ook op Windows: vendor-versions.json bewaart hun controlegetal.
+TransparentBrowser/pdfjs/build/pdf.mjs -text
+TransparentBrowser/pdfjs/pdf-lib/pdf-lib.esm.min.js -text
+TransparentBrowser/editor/monaco/vs/kotlin-IUYPiTV8.js -text
+TransparentBrowser/editor/three/three.js -text
+TransparentBrowser/editor/archief/libarchive.wasm -text
+TransparentBrowser/editor/archief/worker-bundle.js -text
+TransparentBrowser/editor/foto/utif.js -text
+TransparentBrowser/editor/foto/libheif.mjs -text
+TransparentBrowser/editor/office/zeta.js -text
+TransparentBrowser/terminal/xterm.js -text
+TransparentBrowser/translate/worker/bergamot-translator-worker.wasm -text
+TransparentBrowser/adblock/scriptlets.json -text

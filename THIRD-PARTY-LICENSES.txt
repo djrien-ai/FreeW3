@@ -4,7 +4,7 @@ For these components the license is with the files themselves:
 - pdf.js and pdf-lib: folder pdfjs
 - Monaco Editor: folder editor/monaco
 - three.js: folder editor/three
-- libarchive.js 2.0.2 (with libarchive): folder editor/archief
+- libarchive.js 2.0.2 (with libarchive 3.8.9, zlib, bzip2, xz and Mbed TLS): folder editor/archief
 - UTIF.js 4.1.0 and libheif 1.23.7 (LGPL-3.0, source: https://github.com/strukturag/libheif and https://github.com/catdad-experiments/libheif-js): folder editor/foto
 - wireproxy: wireproxy-LICENSE.txt
 - .NET, WPF and Microsoft Edge WebView2 SDK: folder licenses
