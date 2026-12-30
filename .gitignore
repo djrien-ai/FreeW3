@@ -7,3 +7,5 @@ publish/
 update-proef/
 installer/Proef.wxs
 uit-notes.md
+
+tools/libarchive/uit/

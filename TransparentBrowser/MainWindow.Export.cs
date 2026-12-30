@@ -20,6 +20,8 @@ public partial class MainWindow
         TrafficList.ItemsSource = _trafficView;
         TrafficKind.ItemsSource = TrafficFilter.Kinds;
         TrafficKind.SelectedIndex = 0;
+        TrafficType.ItemsSource = TrafficFilter.Types;
+        TrafficType.SelectedIndex = 0;
         if (_trafficView is ICollectionViewLiveShaping live)
         {
             live.LiveFilteringProperties.Add(nameof(TrafficEntry.Below)); // Een fout is pas bekend als het antwoord binnen is.
@@ -34,11 +36,20 @@ public partial class MainWindow
     {
         if (_trafficView is null) return;
         string search = TrafficSearch.Text.Trim();
-        int kind = Math.Max(0, TrafficKind.SelectedIndex);
+        int kind = Math.Max(0, TrafficKind.SelectedIndex), type = Math.Max(0, TrafficType.SelectedIndex);
+        bool third = TrafficThird.IsChecked == true;
         _trafficSite = TrafficHere.IsChecked == true ? VisiblePage is { } core && Uri.TryCreate(core.Source, UriKind.Absolute, out var uri) ? Domains.Registrable(uri.Host) : "-" : "";
         var site = _trafficSite;
-        _trafficView.Filter = search.Length == 0 && kind == 0 && site.Length == 0 ? null : o => TrafficFilter.Match((TrafficEntry)o, search, kind, site);
+        _trafficView.Filter = search.Length == 0 && kind == 0 && site.Length == 0 && type == 0 && !third ? null : o => TrafficFilter.Match((TrafficEntry)o, search, kind, site, type, third);
+        ClearFiltersButton.Visibility = _trafficView.Filter is null ? Visibility.Collapsed : Visibility.Visible;
         ShowTrafficCount();
+    }
+
+    private void ClearFilters_Click(object sender, RoutedEventArgs e)
+    {
+        TrafficSearch.Text = "";
+        (TrafficKind.SelectedIndex, TrafficType.SelectedIndex) = (0, 0);
+        TrafficHere.IsChecked = TrafficThird.IsChecked = false;
     }
 
     /// <summary>"Alleen deze site" volgt de pagina die je bekijkt.</summary>

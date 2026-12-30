@@ -76,7 +76,8 @@ public partial class HistoryPage : UserControl
         DetailBox.Text = entry?.Rows is null ? "" : string.Join(Environment.NewLine, entry.Rows.Select(r => string.Join("   ", r)).Prepend($"{entry.Title}, {entry.Time:dd/MM/yyyy HH:mm}   {entry.Detail}"));
     }
 
-    private void List_MouseDoubleClick(object sender, MouseButtonEventArgs e) => Open_Click(sender, e);
+    private void List_MouseDoubleClick(object sender, MouseButtonEventArgs e) { if (OnRow(e)) Open_Click(sender, e); }
+    private bool OnRow(MouseButtonEventArgs e) => e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(List, source) is not null; // Niet op een kolomtitel.
 
     private void List_KeyDown(object sender, KeyEventArgs e)
     {

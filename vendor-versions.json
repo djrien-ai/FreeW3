@@ -1,0 +1,86 @@
+[
+  {
+    "name": "pdf.js",
+    "version": "6.5.438",
+    "source": "https://github.com/mozilla/pdf.js",
+    "file": "pdfjs/build/pdf.mjs",
+    "sha256": "f1ee2b86d34109a9d3475b23f26882e1c8df38e051a74e4f1e8fd72c9a51885a"
+  },
+  {
+    "name": "pdf-lib",
+    "version": "1.17.1",
+    "source": "https://github.com/Hopding/pdf-lib",
+    "file": "pdfjs/pdf-lib/pdf-lib.esm.min.js",
+    "sha256": "a4eb247afbb2d445e4b0e2ed1e4bee9dd8c7f3a26f5965b9e11afb615d4c53f5"
+  },
+  {
+    "name": "Monaco Editor",
+    "version": "0.58.0",
+    "source": "https://github.com/microsoft/monaco-editor",
+    "file": "editor/monaco/vs/kotlin-IUYPiTV8.js",
+    "sha256": "e30cf3e62994e7c32847542a791504eadf029dbc092594e2e057e79fe17c0159"
+  },
+  {
+    "name": "three.js",
+    "version": "0.188.0",
+    "source": "https://github.com/mrdoob/three.js",
+    "file": "editor/three/three.js",
+    "sha256": "f756dfc3dd8c3447b7d7de6af40a7da7e6d79e9b37c61105dfe86ba065cfec4b"
+  },
+  {
+    "name": "libarchive",
+    "version": "3.8.9",
+    "source": "https://github.com/libarchive/libarchive",
+    "file": "editor/archief/libarchive.wasm",
+    "sha256": "12f2a8ef4598d5745ab492f0811a5cb9f6f4bfcf619675509e932f6f5d126d76"
+  },
+  {
+    "name": "libarchive.js",
+    "version": "2.0.2 (commit 0989c1a), rebuilt by tools/libarchive/bouw.sh with zlib 1.4, bzip2 1.0.8, xz 5.8.5 and Mbed TLS 3.6.8",
+    "source": "https://github.com/nika-begiashvili/libarchivejs",
+    "file": "editor/archief/worker-bundle.js",
+    "sha256": "5f7f7cb7eaeb8c8c85056a7d0a74d32d444255d7e20ba2fb58f114abf4c7658e"
+  },
+  {
+    "name": "UTIF.js",
+    "version": "4.1.0",
+    "source": "https://github.com/photopea/UTIF.js",
+    "file": "editor/foto/utif.js",
+    "sha256": "df0c870fea42a950af7ebf65bc14fa217ce29d8b661d8ad0abbd2c713b32a17d"
+  },
+  {
+    "name": "libheif",
+    "version": "1.23.7",
+    "source": "https://github.com/catdad-experiments/libheif-js",
+    "file": "editor/foto/libheif.mjs",
+    "sha256": "14edb3c35672a4d535e53ec0335863d83f206fe7ed32ce10fdd73c397ab5fec0"
+  },
+  {
+    "name": "zetajs",
+    "version": "1.2.0",
+    "source": "https://github.com/allotropia/zetajs",
+    "file": "editor/office/zeta.js",
+    "sha256": "b70ee7022908822c512535bbf43c4e44c297acc364e7542abba0d3071f5f9bfd"
+  },
+  {
+    "name": "xterm.js",
+    "version": "6.0.0",
+    "source": "https://github.com/xtermjs/xterm.js",
+    "file": "terminal/xterm.js",
+    "sha256": "98d0973151aff2991d335b1adbbdac2e14da26341abe329d677d4c0034402bdf"
+  },
+  {
+    "name": "Bergamot translator",
+    "version": "0.4.5+4917c11",
+    "source": "https://github.com/browsermt/bergamot-translator",
+    "file": "translate/worker/bergamot-translator-worker.wasm",
+    "sha256": "95a2b58dd6773bf1b3f345d71f9149928b9f75f4ec9c9064c0b3e42c298671b2"
+  },
+  {
+    "name": "uBlock Origin scripts",
+    "version": "commit 72e9dff4",
+    "source": "https://github.com/gorhill/uBlock",
+    "file": "adblock/scriptlets.json",
+    "sha256": "7eeda948cdad1bbeba977a550ace9878d0f245713f736bd6f8d67897dbe81a11"
+  }
+]

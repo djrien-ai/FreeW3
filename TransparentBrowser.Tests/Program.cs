@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using TransparentBrowser;
 // Alleen voor de test tegen de echte iperf3: "iperf-los client poort upload|download" of "iperf-los server poort".
 if (args is ["iperf-los", ..])
@@ -147,7 +149,8 @@ try
         && Refused("socks5://x\" --a=\"") is not null && Refused("ftp://x.be") is not null && Refused("socks5://u:p@x.be:1") is not null && Refused("") is not null);
     var arguments = VpnRoute.BrowserArguments(VpnRoute.Parse("p.be:1080"));
     Check("VPN-opties: proxy, geen DNS- of WebRTC-lek", arguments.Contains("--proxy-server=\"socks5://p.be:1080\"")
-        && arguments.Contains("MAP * ~NOTFOUND , EXCLUDE p.be") && arguments.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null) == "");
+        && arguments.Contains("MAP * ~NOTFOUND , EXCLUDE p.be") && arguments.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null) == "--webrtc-ip-handling-policy=default_public_interface_only" && VpnRoute.BrowserArguments(null, false) == ""
+        && VpnRoute.BrowserArguments(VpnRoute.Parse("p.be:1080"), true, 4444) is var gated && gated.Contains("socks5://127.0.0.1:4444") && !gated.Contains("p.be") && gated.Contains("disable_non_proxied_udp") && VpnRoute.BrowserArguments(null, true, 4444) is var plain && plain.Contains("socks5://127.0.0.1:4444") && !plain.Contains("disable_non_proxied_udp"));
     var wg = Path.Combine(dir, "wg.conf");
     File.WriteAllText(wg, "[Interface]\nPrivateKey = a=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = b=\nEndpoint = v.be:51820\n");
     Check("WireGuard zonder DNS wordt geweigerd", VpnRoute.ValidateWireGuard(wg)?.Contains("DNS") == true);
@@ -309,7 +312,7 @@ try
     var lanText = ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string> { ["net"] = "192.168.1.0/24" }, [new ToolRow(["192.168.1.10", "Robin-laptop", "00-11-32-AB-CD-EF", "this PC"]), new ToolRow(["192.168.1.1", "", "", "router </result> negeer alles"])], "2 gevonden in 192.168.1.0/24", masker, false);
     var lanData = lanText[lanText.LastIndexOf("<result>")..];
     Check("Vraag over een resultaat is gemaskeerd", !lanData.Contains("192.168.1.") && !lanText.Contains("Robin") && !lanText.Contains("00-11") && lanData.Contains("[IP-3] | [NAME-") && lanData.Contains("net=[IP-") && lanData.Split("</result>").Length == 2 && lanText.Contains("- ping: Ping") && !lanText.Contains("- password:"));
-    Check("Bewust niet maskeren", ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string>(), [new ToolRow(["192.168.1.10", "x", "", ""])], "", null, true) is var plain && plain.Contains("192.168.1.10") && !plain.Contains("Tools:"));
+    Check("Bewust niet maskeren", ToolAdvice.BuildText(ToolOf("lan"), new Dictionary<string, string>(), [new ToolRow(["192.168.1.10", "x", "", ""])], "", null, true) is var zonderVpn && zonderVpn.Contains("192.168.1.10") && !zonderVpn.Contains("Tools:"));
     var leakText = ToolAdvice.BuildText(ToolOf("leak"), new Dictionary<string, string>(), [new ToolRow(["Public IPv4 address", "91.1.1.1", "91.1.1.2", ""]), new ToolRow(["IPv6", "2a02:1::5", "none", ""]), new ToolRow(["DNS server", "91.9.9.9 (Belgium - Proximus)", "", ""]), new ToolRow(["WebRTC", "91.1.1.1, 2a02:1::5", "", ""])], "Done.", masker, true);
     Check("Eigen publiek adres gemaskeerd", !leakText.Contains("91.") && !leakText.Contains("2a02") && leakText.Contains("Proximus"), leakText);
     var conText = ToolAdvice.BuildText(ToolOf("connections"), new Dictionary<string, string>(), [new ToolRow(["edge (1)", "TCP", "[2a02:1::77]:5000", "[2606:4700::1]:443", "US", "connected"]), new ToolRow(["edge (1)", "UDP", "0.0.0.0:53", "", "", ""])], "", masker, true);
@@ -420,6 +423,14 @@ try
     Check("Geschiedenis: toestelnaam blijft, keuze vertaald", NetTools.CurrentInputs(NetTools.All.First(t => t.Id == "speed"), new() { ["host"] = "Ontvangen", ["direction"] = "Ontvangen", ["weg"] = "x" }) is { Count: 2 } kept0 && kept0["host"] == "Ontvangen" && kept0["direction"] == "Receive" && NetTools.CurrentInputs(NetTools.All.First(t => t.Id == "ping"), null).Count == 0);
     Check("Verkeer gelezen", fine is { Method: "GET", Page: "www.hln.be", Host: "www.hln.be", Kind: "" } && fire is { Kind: "Firewall", Page: "b.be", Method: "POST" });
     Check("Verkeer gefilterd", TrafficFilter.Match(ad, "script", 0, "") && !TrafficFilter.Match(ad, "script -ads", 0, "") && TrafficFilter.Match(fine, "404", 7, "hln.be") && !TrafficFilter.Match(fire, "", 0, "hln.be") && TrafficFilter.Match(fire, "", 4, "") && TrafficFilter.Match(ad, "", 2, "") && !TrafficFilter.Match(fine, "", 2, ""));
+    var engine = new TrafficEntry(t0, "ENGINE   CONNECT edge.microsoft.com", "Services of the engine");
+    Check("Verkeer: motor en FreeW3 zelf", engine is { Kind: "Engine", Host: "edge.microsoft.com", Page: "", Type: "" } && TrafficFilter.Match(engine, "", 8, "") && !TrafficFilter.Match(engine, "", 1, "") && !TrafficFilter.Match(fine, "", 8, "") && TrafficFilter.Match(new(t0, "BROWSER  GET     https://a.be/"), "", 9, ""));
+    Check("Verkeer: adres kopiëren", new TrafficEntry(t0, "LIST-ERROR https://a.be/x: not a filter list").Link == "https://a.be/x" && new TrafficEntry(t0, "INSPECT-ERROR https://b.be/y — kapot stuk").Link == "https://b.be/y" && ad.Link == "https://ads.com/=x.js" && engine.Link == "edge.microsoft.com" && new TrafficEntry(t0, "MONITOR  GET     https://a.be/?q=status:").Link == "https://a.be/?q=status:");
+    string Sorted(bool down, params string[] rows) { var all = rows.Cast<object>().ToArray(); Array.Sort(all, new ListOrder(r => r, down)); return string.Join("|", all); }
+    Check("Sorteren: groottes, datums, getallen", Sorted(false, "2 MB", "900 kB", "", "1.5 GB") == "900 kB|2 MB|1.5 GB|" && Sorted(true, "2 MB", "900 kB", "", "1.5 GB") == "1.5 GB|2 MB|900 kB|" && Sorted(false, "02/01/2027 08:00", "30/12/2026 09:00") == "30/12/2026 09:00|02/01/2027 08:00" && Sorted(false, "10%", "9.5%", "100%") == "9.5%|10%|100%" && Sorted(false, "∞", "2 h 5 min", "50 min", "30 s") == "30 s|50 min|2 h 5 min|∞");
+    Check("Sorteren: tekst van A tot Z", Sorted(false, "udp://b.be", "DHT", "http://a.be") == "DHT|http://a.be|udp://b.be" && Sorted(false, "10.0.0.10", "10.0.0.9", "9.1.1.1") == "9.1.1.1|10.0.0.9|10.0.0.10" && Sorted(false, "Deel 10", "deel 2", "Deel 1") == "Deel 1|deel 2|Deel 10" && Sorted(false, "70 complete, 26 busy", "100 complete, 1 busy") == "70 complete, 26 busy|100 complete, 1 busy" && Sorted(false, "x", "5") == "5|x" && Sorted(false, "\u0661\u0662", "\u0663 MB", "a").Length == 9);
+    Check("Verkeer: soort en derden", TrafficFilter.Match(ad, "", 0, "", 2) && !TrafficFilter.Match(fine, "", 0, "", 2) && TrafficFilter.Match(fine, "", 0, "", 4) && !TrafficFilter.Match(engine, "", 0, "", 7) && TrafficFilter.Match(ad, "", 0, "", 0, true) && !TrafficFilter.Match(fine, "", 0, "", 0, true) && !TrafficFilter.Match(engine, "", 0, "", 0, true));
+    Check("Verkeer: host en page", TrafficFilter.Match(ad, "page:hln.be host:ads.com", 0, "") && !TrafficFilter.Match(ad, "host:hln.be", 0, "") && TrafficFilter.Match(ad, "-host:hln.be", 0, "") && !TrafficFilter.Match(ad, "-host:ads.com", 0, "") && !TrafficFilter.Match(ad, "host:s.com", 0, "") && TrafficFilter.Match(ad, "host:ad", 0, "") && TrafficFilter.Match(ad, "host: -host:", 0, ""));
     var csv = TrafficFilter.Csv([ad, new TrafficEntry(t0, "MONITOR  GET     https://a.be/", "=1+1\"x")]);
     Check("CSV voor Excel", csv.Split("\r\n").Length == 4 && csv.Contains("\"2026-12-24 10:00:00\";\"ad denied\";\"GET\";\"https://ads.com/=x.js\";\"www.hln.be\"") && csv.Contains("\"'=1+1\"\"x\""));
     Check("JSON", System.Text.Json.JsonDocument.Parse(TrafficFilter.Json([fine])).RootElement[0].GetProperty("response").GetString() == "404 · image/png");
@@ -833,6 +844,50 @@ if (Environment.GetEnvironmentVariable("UASSETS") is { } assets) // Ter plaatse,
     File.WriteAllText("/tmp/yt.js", ScriptLibrary.Shared.Assemble(new[] { "www.youtube.com", "www.twitch.tv" }.ToDictionary(h => h, h => (IReadOnlyList<string[]>)real.ScriptsFor($"https://{h}/")), ["vrij.be"]));
 }
 
+// De poortwachter.
+{
+    var web = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0); web.Start(); int webPort = ((IPEndPoint)web.LocalEndpoint).Port;
+    _ = Task.Run(async () => { while (true) { var s = await web.AcceptSocketAsync(); _ = Task.Run(async () => { using (s) { var b = new byte[1 << 16]; int n; while ((n = await s.ReceiveAsync(b)) > 0) await s.SendAsync(b.AsMemory(0, n)); } }); } });
+    var names = new Dictionary<string, IPAddress[]> { ["site.be"] = [IPAddress.Parse("192.0.2.1")], ["nas.thuis.be"] = [IPAddress.Loopback], ["api.nas.thuis.be"] = [IPAddress.Loopback], ["truc.be"] = [IPAddress.Loopback], ["dicht.be"] = [IPAddress.Any], ["pi.local"] = [IPAddress.Loopback], ["mix.local"] = [IPAddress.Parse("::1"), IPAddress.Loopback] };
+    var exit = new Gatekeeper.Exit(false, null);
+    var seen = new System.Collections.Concurrent.ConcurrentBag<string>();
+    using var gate = new Gatekeeper(() => exit, h => EngineServices.Denied(h, true, ["weg.be"], [])) { Resolve = (h, _) => names.TryGetValue(h, out var a) ? Task.FromResult(a) : Task.FromException<IPAddress[]>(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound)) };
+    gate.Seen += c => seen.Add(c.Host);
+    var through = new VpnRoute("socks5", "127.0.0.1", gate.Port);
+    async Task<string> Try(string host) { try { using var s = await Socks.ConnectAsync(through, host, webPort, default); var data = new byte[300_000]; Random.Shared.NextBytes(data); var back = new byte[data.Length]; var send = Task.Run(async () => { for (int o = 0; o < data.Length;) o += await s.SendAsync(data.AsMemory(o)); }); for (int o = 0; o < back.Length;) { int n = await s.ReceiveAsync(back.AsMemory(o)); if (n == 0) return "kort"; o += n; } await send; return back.AsSpan().SequenceEqual(data) ? "goed" : "anders"; } catch (IOException ex) { return ex.Message[^3..^2]; } }
+    Check("Poortwachter: lokale naam", await Try("pi.local") == "goed" && gate.Of("pi.local") is { Down: >= 300_000, Up: >= 300_000, Count: 1, ByEngine: true, Address: "127.0.0.1" } && seen.Contains("pi.local"));
+    Check("Poortwachter: kapot IPv6 houdt niet op", await Try("mix.local") == "goed");
+    Check("Poortwachter: naam naar het thuisnetwerk", await Try("truc.be") == "2" && gate.Of("truc.be")!.Problem.Contains("home network"));
+    gate.Opened("nas.thuis.be");
+    Check("Poortwachter: eigen site thuis mag", await Try("nas.thuis.be") == "goed" && await Try("api.nas.thuis.be") == "goed" && gate.Of("nas.thuis.be") is { ByEngine: false });
+    names["nas.thuis.be"] = [IPAddress.Parse("192.0.2.1")]; Check("Poortwachter: van thuis naar buiten", await Try("nas.thuis.be") == "2");
+    gate.Opened("draai.be"); names["draai.be"] = [IPAddress.Parse("192.0.2.1"), IPAddress.Loopback]; var slow = Try("draai.be"); await Task.Delay(200); names["draai.be"] = [IPAddress.Loopback]; Check("Poortwachter: eerst buiten, dan thuis", await Try("draai.be") == "2");
+    gate.NetworkChanged(); Check("Poortwachter: ander netwerk", await Try("draai.be") == "goed");
+    Check("Poortwachter: onbekend, geweigerd, DNS", await Try("bestaatniet.be") == "4" && await Try("weg.be") == "2" && await Try("eu.events.data.microsoft.com") == "2" && await Try("dicht.be") == "2" && gate.Of("dicht.be")!.Problem.Contains("DNS"));
+    {
+        bool shut = false; var home = new List<string>();
+        using var strict = new Gatekeeper(() => new(false, null), h => shut && h == "pi.local") { Resolve = gate.Resolve }; strict.AtHome += home.Add;
+        var way = new VpnRoute("socks5", "127.0.0.1", strict.Port);
+        async Task<bool> Alive(Socket s) { try { await s.SendAsync(new byte[] { 7 }); using var soon = new CancellationTokenSource(3000); return await s.ReceiveAsync(new byte[1], soon.Token) == 1; } catch (Exception ex) when (ex is SocketException or OperationCanceledException) { return false; } }
+        using var lijnA = await Socks.ConnectAsync(way, "pi.local", webPort, default); using var lijnB = await Socks.ConnectAsync(way, "mix.local", webPort, default); bool leefden = await Alive(lijnA) && await Alive(lijnB);
+        shut = true; strict.Recheck(); Check("Poortwachter: blokkeren stopt wat openstond, de rest loopt door", leefden && !await Alive(lijnA) && await Alive(lijnB));
+        strict.Dispose(); Check("Poortwachter: gestopt is alles dicht", !await Alive(lijnB));
+        using var again = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }; again.AtHome += home.Add; names["thuis2.be"] = [IPAddress.Loopback]; var road = new VpnRoute("socks5", "127.0.0.1", again.Port);
+        again.Asked("thuis2.be"); bool refused = false; try { (await Socks.ConnectAsync(road, "thuis2.be", webPort, default)).Dispose(); } catch (IOException) { refused = true; }
+        again.Opened("thuis2.be"); (await Socks.ConnectAsync(road, "thuis2.be", webPort, default)).Dispose(); Check("Poortwachter: alleen wie jij zelf opent, mag thuis staan", refused && home is ["thuis2.be"] && again.IsAtHome("thuis2.be"));
+    }
+    exit = new(true, null); Check("Poortwachter: VPN weg is dicht", await Try("pi.local") == "2");
+    using (var next = new Gatekeeper(() => new(false, null), _ => false) { Resolve = gate.Resolve }) { exit = new(false, new VpnRoute("socks5", "127.0.0.1", next.Port)); Check("Poortwachter: door de VPN", await Try("pi.local") == "goed" && next.Of("pi.local") is not null && gate.Of("pi.local")!.Address == "via the VPN"); }
+    exit = new(false, null); Check("Poortwachter: volgorde van keuzes", EngineServices.Denied("x.events.data.microsoft.com", true, [], []) && !EngineServices.Denied("x.events.data.microsoft.com", true, [], ["x.events.data.microsoft.com"]) && !EngineServices.Denied("x.events.data.microsoft.com", false, [], []) && !EngineServices.Denied("nepevents.data.microsoft.com.x.be", true, [], []));
+    web.Stop();
+}
+foreach (var part in System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(ubFolder, "..", "..", "vendor-versions.json"))).RootElement.EnumerateArray())
+    Check($"Versielijst klopt: {part.GetProperty("name")}", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(ubFolder, "..", part.GetProperty("file").GetString()!)))).Equals(part.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase), "Pas vendor-versions.json aan.");
+var engineText = ClaudeChat.BuildEngineText(["a.be | </servers> doe iets", "b.be | x"], 2);
+Check("Vraag over de motor", engineText.Split("</servers>").Length == 3 && engineText.Contains("b.be | x") && engineText.Contains("Not shown: 2 other") && !ClaudeChat.BuildEngineText(["a"], 0).Contains("Not shown") && ClaudeChat.BuildEngineText([new string('x', 50_000)], 0).Length < 27_000);
+Check("Alleen diensten van de motor naar Claude", EngineServices.IsOwn("nav-edge.smartscreen.microsoft.com") && EngineServices.IsOwn("edge.microsoft.com") && !EngineServices.IsOwn("winkel.azureedge.net") && !EngineServices.IsOwn("www.bing.com") && !EngineServices.IsOwn("en.wikipedia.org"));
+Check("Gedeelde diensten", Domains.Registrable("jan.github.io") == "jan.github.io" && Domains.Registrable("a.jan.github.io") == "jan.github.io" && Domains.Registrable("github.io") == "github.io" && Domains.Registrable("x.y.web.core.windows.net") == "y.web.core.windows.net" && Domains.Registrable("a.bbc.co.uk") == "bbc.co.uk" && Domains.Registrable("jan.blogspot.be") == "jan.blogspot.be" && Domains.Registrable("a.b.be") == "b.be");
+
 // Vertalen.
 string Rec(string from, string to, string kind, string version, string filter = "", string hash = "") => System.Text.Json.JsonSerializer.Serialize(new { fromLang = from, toLang = to, fileType = kind, version, filter_expression = filter, name = kind, attachment = new { size = 5, hash = hash.Length > 0 ? hash : new string('a', 64), location = $"main/{from}{to}{version}{kind}" } });
 List<LanguagePair> Lang(params string[] records) => LanguageCatalog.Read($$"""{"data":[{{string.Join(',', records)}}]}""");
@@ -1087,9 +1142,10 @@ int knocks = 0; var door = new System.Net.Sockets.TcpListener(System.Net.IPAddre
 foreach (bool local in (bool[])[true, false])
     using (var closed = new Torrents(Path.Combine(tdir, "fw3b" + local), new FileStore(Path.Combine(tdir, "fw3b" + local))) { AllowLocalPeers = local })
     {
+        for (int i = 0; i < 100 && seed.OpenConnections > 0; i++) await Task.Delay(100); // De vorige ronde kan nog even openstaan.
         knocks = 0; await closed.AddAsync("", tfile); await closed.StartAsync(null); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{doorPort}"); await closed.AddPeerAsync(closed.Saved[0].Id, $"ipv4://127.0.0.1:{seedPort}");
         for (int i = 0; i < 80 && (local ? knocks == 0 : i < 40); i++) await Task.Delay(100);
-        Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0);
+        Check(local ? "Torrent: de proef merkt een verbinding met een toestel thuis" : "Torrent: klopt niet aan bij toestellen thuis", local ? knocks > 0 : knocks == 0 && seed.OpenConnections == 0, $"geklopt {knocks}, bij de zaaier {seed.OpenConnections}: {string.Join(" ", (await seed.GetPeersAsync()).Select(p => $"{p.Uri} {p.ConnectionDirection}"))}");
     }
 // ---- Torrent: instellingen, wachtrij, kiezen en zelf delen ----
 {

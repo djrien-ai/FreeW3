@@ -8,10 +8,12 @@
   <ItemGroup>
     <Compile Include="..\TransparentBrowser\Redactor.cs" />
     <Compile Include="..\TransparentBrowser\Log.cs" />
+    <Compile Include="..\TransparentBrowser\ListOrder.cs" />
     <Compile Include="..\TransparentBrowser\OpenRequest.cs" />
     <Compile Include="..\TransparentBrowser\OfficeSuite.cs" />
     <Compile Include="..\TransparentBrowser\DocPage.cs" />
     <Compile Include="..\TransparentBrowser\Languages.cs" />
+    <Compile Include="..\TransparentBrowser\Gatekeeper.cs" />
     <Compile Include="..\TransparentBrowser\Scriptlets.cs" />
     <Compile Include="..\TransparentBrowser\Isolation.cs" />
     <Compile Include="..\TransparentBrowser\ProgramFacts.cs" />
