@@ -83,7 +83,7 @@ public partial class MainWindow
             core.NavigationCompleted += Loaded;
             await core.CallDevToolsProtocolMethodAsync("Page.reload", JsonSerializer.Serialize(new { ignoreCache = true, scriptToEvaluateOnLoad = "try{localStorage.clear();sessionStorage.clear()}catch{}" }));
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or ArgumentException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or JsonException or ArgumentException or System.Runtime.InteropServices.COMException or TimeoutException)
         {
             StatusText.Text = $"Could not reset: {ex.Message}";
         }
