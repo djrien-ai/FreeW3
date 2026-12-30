@@ -111,7 +111,7 @@ public partial class MainWindow
         if (_settings.Edge.Language.Length > 0) options.Language = _settings.Edge.Language;
         try
         {
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -121,7 +121,7 @@ public partial class MainWindow
             using var http = VpnRoute.CreateHttpClient(_route);
             http.Timeout = TimeSpan.FromMinutes(5);
             await EngineUpdater.InstallAsync(http, Path.Combine(DataFolder, "updates"), _leaveStop.Token);
-            return await CoreWebView2Environment.CreateAsync(null, folder, options);
+            return await CoreWebView2Environment.CreateAsync(null, folder, options).WaitAsync(EngineLimit);
         }
     }
 

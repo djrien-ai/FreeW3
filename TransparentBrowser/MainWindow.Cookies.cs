@@ -37,7 +37,7 @@ public partial class MainWindow
         _environment is not null && AnyCore is { } core ? action(core) : InBrowserAsync("about:blank", action, default);
 
     private Task<List<CookieItem>> LoadCookiesAsync() =>
-        WithCoreAsync(async core => CookieItem.Parse(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}")));
+        WithCoreAsync(async core => CookieItem.Parse(await core.CallDevToolsProtocolMethodAsync("Network.getAllCookies", "{}").WaitAsync(EngineLimit)));
 
     /// <param name="sites">Van deze sites gaan ook de andere opgeslagen gegevens weg.</param>
     private Task RemoveCookiesAsync(IReadOnlyCollection<CookieItem> cookies, IReadOnlyCollection<string> sites) => RemoveCookiesAsync(cookies, sites, Cores.Select(c => c.Source).ToList());
